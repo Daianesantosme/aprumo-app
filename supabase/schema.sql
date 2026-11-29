@@ -450,6 +450,8 @@ create policy chk_ins on public.checkins for insert
 drop policy if exists chk_del on public.checkins;
 create policy chk_del on public.checkins for delete using (eh_admin());
 
--- Visitante sem login não acessa nada
+-- Visitante sem login não acessa nada; usuário logado passa pelas regras acima
 revoke all on all tables in schema public from anon;
-grant execute on function public.equipe(uuid) to authenticated;
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant execute on all functions in schema public to authenticated;
