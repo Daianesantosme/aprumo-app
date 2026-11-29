@@ -4,7 +4,7 @@ const hojeISO = new Date().toISOString().slice(0, 10);
 const dia = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const DB = {
   perfis: [
-    { id: 'u-adm', nome: 'Daiane Santos', email: 'falecom@daianesantos.com.br', papel: 'admin', area: null, ativo: true },
+    { id: 'u-adm', nome: 'Daiane Santos', email: 'falecom@daianesantos.com.br', papel: 'admin', area: 'planejamento', areas: ['planejamento', 'mentoria', 'perfil'], ativo: true },
     { id: 'u-fis', nome: 'Linaldo Nascimento', email: 'linaldo@exemplo.com', papel: 'profissional', area: 'fisio', organizacao: null, ativo: true },
     { id: 'u-nut', nome: 'Moacir Almeida', email: 'moacir@exemplo.com', papel: 'profissional', area: 'nutri', organizacao: null, ativo: true },
     { id: 'u-son', nome: 'Ernesto Loureiro', email: 'ernesto@exemplo.com', papel: 'profissional', area: 'sono', organizacao: null, ativo: true },
@@ -199,9 +199,11 @@ const client = {
     if (nome === 'parceiro_painel') return { data: DB.parceiros_atleta.filter((x) => x.parceiro_id === uid && x.ativo).map((x) => ({ atleta_id: x.atleta_id, nome: atletaDe(x.atleta_id)?.nome, resumo: x.resumo, provas: DB.provas.filter((p) => p.atleta_id === x.atleta_id && p.data >= hojeISO) })), error: null };
     if (nome === 'vagas_restantes') { const e = DB.eventos.find((x) => x.id === p_evento); return { data: e?.vagas ? e.vagas - DB.inscricoes.filter((i) => i.evento_id === p_evento && i.status === 'confirmado').length : null, error: null }; }
     if (nome === 'lista_inscritos') return { data: DB.inscricoes.filter((i) => i.evento_id === p_evento).map((i) => ({ ...i, nome: atletaDe(i.atleta_id)?.nome })), error: null };
-    return { data: DB.vinculos.filter((v) => v.ativo && v.atleta_id === p_atleta).map((v) => ({ area: v.area, nome: nomeDe(v.profissional_id), organizacao: DB.perfis.find((p) => p.id === v.profissional_id)?.organizacao, desde: v.inicio })), error: null };
+    const dir = direitosDe(p_atleta);
+    const adm = DB.perfis.filter((p) => p.papel === 'admin' && p.ativo).flatMap((p) => (p.areas || []).filter((x) => dir.includes(x)).map((x) => ({ area: x, nome: p.nome, organizacao: null, desde: null })));
+    return { data: [...adm, ...DB.vinculos.filter((v) => v.ativo && v.atleta_id === p_atleta).map((v) => ({ area: v.area, nome: nomeDe(v.profissional_id), organizacao: DB.perfis.find((p) => p.id === v.profissional_id)?.organizacao, desde: v.inicio }))], error: null };
   },
-  storage: { from: () => ({ upload: async () => ({ error: null }), remove: async () => ({}), createSignedUrl: async () => ({ data: { signedUrl: 'https://exemplo.com' } }) }) },
+  storage: { from: () => ({ list: async () => ({ data: [] }), upload: async () => ({ error: null }), remove: async () => ({}), createSignedUrl: async () => ({ data: { signedUrl: 'https://exemplo.com' } }) }) },
 };
 return { client, entrar: (id) => { uid = id; } };
 })();

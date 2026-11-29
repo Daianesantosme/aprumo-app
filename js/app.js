@@ -23,6 +23,26 @@ const AREAS = {
 };
 const AREAS_DAIANE = ['planejamento', 'mentoria', 'perfil'];
 const AREAS_EQUIPE = ['treino', 'fisio', 'nutri', 'sono', 'recuperacao'];
+// Áreas acumuladas: cada pessoa pode responder por várias áreas (perfis.areas). "area" = a principal.
+const areasDe = (p) => (p?.areas?.length ? p.areas : (p?.area ? [p.area] : []));
+const minhasAreas = () => areasDe(S.perfil);
+// Seletor de várias áreas (caixas de marcar). el.valor() devolve a lista na ordem marcada.
+function seletorAreas(valor = [], permitidas = Object.keys(AREAS)) {
+  const ordem = [...valor];
+  const el = h('div', { class: 'areas-sel' }, permitidas.map((k) => {
+    const cb = h('input', { type: 'checkbox', checked: valor.includes(k) });
+    cb.addEventListener('change', () => { const i = ordem.indexOf(k); if (cb.checked && i < 0) ordem.push(k); if (!cb.checked && i >= 0) ordem.splice(i, 1); });
+    return h('label', { class: 'check mini-check' }, cb, AREAS[k]);
+  }));
+  el.valor = () => ordem.filter((k) => permitidas.includes(k));
+  return el;
+}
+function validaAreas(papel, areas) {
+  if (papel === 'profissional' && !areas.length) return 'Marque pelo menos uma área para o profissional.';
+  if (papel === 'profissional' && areas.some((x) => AREAS_DAIANE.includes(x))) return 'Planejamento, Pilar Mental e Identificação de perfil ficam com a admin por enquanto. Para um profissional, use treino, fisioterapia, nutrição, sono ou recuperação.';
+  if (['atleta', 'pendente'].includes(papel) && areas.length) return 'Atleta não tem áreas. Desmarque as áreas.';
+  return null;
+}
 const DIREITOS = { ...AREAS, coletivo: 'Treinos coletivos' };
 const WHATS = '5521965919904';
 const LINK_AGENDA = 'https://bookings.cloud.microsoft/book/AprumoEndurance@daianesantos.com.br/';
@@ -287,7 +307,7 @@ function desenhaTopo() {
   const links = [];
   const p = S.perfil;
   if (p?.papel === 'admin') links.push(['', 'Painel'], ['atletas', 'Atletas'], ['calendario', 'Calendário'], ['coletivos', 'Coletivos'], ['produtos', 'Produtos'], ['equipe', 'Equipe']);
-  if (p?.papel === 'profissional') { links.push(['', 'Meus atletas']); if (p.area === 'treino') links.push(['coletivos', 'Coletivos']); }
+  if (p?.papel === 'profissional') { links.push(['', 'Meus atletas']); if (areasDe(p).includes('treino')) links.push(['coletivos', 'Coletivos']); }
   if (p?.papel === 'parceiro') links.push(['', 'Meus atletas']);
   if (p?.papel === 'atleta') links.push(['', 'Início']);
   $topo.append(h('div', { class: 'barra' },
@@ -529,14 +549,20 @@ async function apagarArquivosAtleta(id) {
 async function adminEquipeAtleta(a, corpo) {
   const [vinculos, profs, dir] = await Promise.all([
     q(sb.from('vinculos').select('*,perfis(nome,organizacao)').eq('atleta_id', a.id).order('criado_em', { ascending: false })),
-    q(sb.from('perfis').select('id,nome,area,organizacao').eq('papel', 'profissional').eq('ativo', true).order('nome')),
+    q(sb.from('perfis').select('id,nome,area,areas,organizacao').eq('papel', 'profissional').eq('ativo', true).order('nome')),
     q(sb.rpc('direitos', { p_atleta: a.id })),
   ]);
+  const admins = await q(sb.from('perfis').select('id,nome,area,areas').eq('papel', 'admin').eq('ativo', true));
   const direitos = dir || [];
   limpa(corpo);
-  const daDaiane = AREAS_DAIANE.filter((x) => direitos.includes(x));
-  poe(corpo, h('div', { class: 'card' }, h('div', { class: 'linha' }, h('strong', null, 'Daiane Santos'),
-    daDaiane.length ? daDaiane.map(chipArea) : h('span', { class: 'mudo' }, 'Nenhum serviço da Daiane contratado'))));
+  for (const ad of admins) {
+    const suas = areasDe(ad);
+    poe(corpo, h('div', { class: 'card' }, h('div', { class: 'linha entre' },
+      h('div', { class: 'linha' }, h('strong', null, ad.nome), h('span', { class: 'mudo' }, 'admin'),
+        suas.filter((x) => direitos.includes(x)).map(chipArea),
+        !suas.some((x) => direitos.includes(x)) && h('span', { class: 'mudo' }, 'Nenhuma das suas áreas contratada por este atleta')),
+      h('a', { href: '#/equipe', class: 'mudo' }, 'Suas áreas: ' + (suas.map((x) => AREAS[x]).join(', ') || '—')))));
+  }
   for (const area of AREAS_EQUIPE) {
     const atual = vinculos.find((v) => v.area === area && v.ativo);
     if (!direitos.includes(area)) {
@@ -544,7 +570,7 @@ async function adminEquipeAtleta(a, corpo) {
         atual ? h('span', { class: 'chip alerta' }, `Vínculo ativo com ${atual.perfis?.nome || '—'} sem serviço contratado`) : h('a', { href: `#/a/${a.id}/servicos`, class: 'mudo' }, 'Adicionar em Serviços →'))));
       continue;
     }
-    const daArea = profs.filter((p) => p.area === area && p.id !== atual?.profissional_id);
+    const daArea = profs.filter((p) => areasDe(p).includes(area) && p.id !== atual?.profissional_id);
     const sel = h('select', null, h('option', { value: '' }, daArea.length ? 'Escolher profissional…' : 'Nenhum profissional desta área cadastrado'),
       daArea.map((p) => h('option', { value: p.id }, p.nome + (p.organizacao ? ` (${p.organizacao})` : ''))));
     const motivo = h('input', { placeholder: 'Motivo da troca (registro interno)' });
@@ -654,36 +680,40 @@ async function adminEquipe() {
     q(sb.from('convites').select('*').order('criado_em', { ascending: false })),
   ]);
   const papeis = [['admin', 'Admin'], ['profissional', 'Profissional'], ['parceiro', 'Parceiro externo'], ['atleta', 'Atleta'], ['pendente', 'Pendente']];
-  const areasSel = opcoes(AREAS);
+  const selConvite = seletorAreas([]);
+  const formConvite = formulario([
+    { k: 'email', label: 'E-mail', tipo: 'email', req: true },
+    { k: 'nome', label: 'Nome', req: true },
+    { k: 'papel', label: 'Papel', tipo: 'select', opcoes: [['profissional', 'Profissional da Aprumo'], ['parceiro', 'Parceiro externo (acesso restrito)'], ['admin', 'Admin']], vazio: false, ajuda: 'Parceiro externo vê só o resumo que você escrever e as provas do atleta, e envia atualizações para você.' },
+    { k: 'organizacao', label: 'Assessoria / clínica', ajuda: 'Ex.: nome da assessoria parceira.' },
+  ], { papel: 'profissional' }, async (v) => {
+    const areas = selConvite.valor();
+    const erro = validaAreas(v.papel, areas); if (erro) return toast(erro, true);
+    v.email = v.email.toLowerCase(); v.areas = areas;
+    await q(sb.from('convites').insert(v));
+    toast('Convite registrado. Avise a pessoa para entrar com esse e-mail.');
+    adminEquipe();
+  }, 'Registrar convite');
+  formConvite.querySelector('.campos').append(h('div', { class: 'cheio' }, h('label', null, 'Áreas que atende'), selConvite,
+    h('div', { class: 'ajuda' }, 'Marque todas. A primeira marcada é a principal. Obrigatório para profissional.')));
   poe(limpa($app), 
     h('h1', null, 'Equipe e acessos'),
+    h('p', { class: 'mudo' }, 'Cada pessoa tem um papel (o que pode acessar) e as áreas que atende (o que faz). Os dois se somam: a admin também responde pelas suas áreas, e um profissional pode atender mais de uma.'),
     h('div', { class: 'card' }, h('h2', null, 'Convidar profissional ou parceiro'),
       h('p', { class: 'mudo' }, 'Cadastre o e-mail antes. Quando a pessoa entrar pela primeira vez com esse e-mail, o acesso já vem configurado. Atletas não passam por aqui: o cadastro deles fica em Atletas.'),
-      formulario([
-        { k: 'email', label: 'E-mail', tipo: 'email', req: true },
-        { k: 'nome', label: 'Nome', req: true },
-        { k: 'papel', label: 'Papel', tipo: 'select', opcoes: [['profissional', 'Profissional da Aprumo'], ['parceiro', 'Parceiro externo (acesso restrito)'], ['admin', 'Admin']], vazio: false, ajuda: 'Parceiro externo vê só o resumo que você escrever e as provas do atleta, e envia atualizações para você.' },
-        { k: 'area', label: 'Área', tipo: 'select', opcoes: areasSel, ajuda: 'Obrigatória para profissional.' },
-        { k: 'organizacao', label: 'Assessoria / clínica', ajuda: 'Ex.: nome da assessoria parceira.' },
-      ], { papel: 'profissional' }, async (v) => {
-        if (v.papel === 'profissional' && (!v.area || AREAS_DAIANE.includes(v.area))) return toast('Escolha a área do profissional (treino, fisioterapia, nutrição, sono ou recuperação).', true);
-        v.email = v.email.toLowerCase();
-        await q(sb.from('convites').insert(v));
-        toast('Convite registrado. Avise a pessoa para entrar com esse e-mail.');
-        adminEquipe();
-      }, 'Registrar convite')),
+      formConvite),
     convites.some((c) => !c.usado_em) && h('div', { class: 'card rolar' }, h('h3', null, 'Convites aguardando primeiro acesso'),
       h('table', { class: 'tabela' }, h('tbody', null, convites.filter((c) => !c.usado_em).map((c) => h('tr', null,
-        h('td', null, c.nome), h('td', null, c.email), h('td', null, c.area ? chipArea(c.area) : c.papel), h('td', null, c.organizacao || ''),
+        h('td', null, c.nome), h('td', null, c.email), h('td', null, areasDe(c).length ? areasDe(c).map(chipArea) : c.papel), h('td', null, c.organizacao || ''),
         h('td', null, h('div', { class: 'linha' },
           h('button', { class: 'leve mini', onclick: async () => { await q(sb.from('convites').delete().eq('email', c.email)); adminEquipe(); } }, 'Cancelar')))))))),
     h('div', { class: 'card rolar' }, h('h2', null, 'Pessoas com login'),
       h('table', { class: 'tabela' },
-        h('thead', null, h('tr', null, ['Nome', 'E-mail', 'Papel', 'Área', 'Organização', 'Ativo', ''].map((t) => h('th', null, t)))),
+        h('thead', null, h('tr', null, ['Nome', 'E-mail', 'Papel', 'Áreas que atende', 'Organização', 'Ativo', ''].map((t) => h('th', null, t)))),
         h('tbody', null, perfis.map((p) => {
           const nome = h('input', { value: p.nome || '' });
           const papel = h('select', null, papeis.map(([v, l]) => h('option', { value: v }, l))); papel.value = p.papel;
-          const area = h('select', null, h('option', { value: '' }, '—'), areasSel.map(([v, l]) => h('option', { value: v }, l))); area.value = p.area || '';
+          const area = seletorAreas(areasDe(p));
           const org = h('input', { value: p.organizacao || '' });
           const ativo = h('input', { type: 'checkbox', checked: p.ativo });
           const eu = p.id === S.perfil.id;
@@ -691,9 +721,10 @@ async function adminEquipe() {
             h('td', null, h('button', { class: 'mini', onclick: async () => {
               if (eu && (papel.value !== 'admin' || !ativo.checked)) return toast('Você não pode tirar o seu próprio acesso de admin.', true);
               if (papel.value === 'atleta' && p.papel !== 'atleta') return toast('Para virar atleta, cadastre em Atletas com este e-mail.', true);
-              await q(sb.from('perfis').update({ nome: nome.value.trim(), papel: papel.value, area: area.value || null, organizacao: org.value.trim() || null, ativo: ativo.checked }).eq('id', p.id));
+              const erro = validaAreas(papel.value, area.valor()); if (erro) return toast(erro, true);
+              await q(sb.from('perfis').update({ nome: nome.value.trim(), papel: papel.value, areas: area.valor(), organizacao: org.value.trim() || null, ativo: ativo.checked }).eq('id', p.id));
               toast('Atualizado.');
-              if (eu) { S.perfil = null; }
+              if (eu) { S.perfil = null; render(); }
             } }, 'Salvar')));
         })))));
 }
@@ -852,7 +883,7 @@ async function secaoDocumentos(a, corpo, { podeEnviar, admin = S.perfil.papel ==
         { k: 'visivel_equipe', label: 'A equipe pode ver', tipo: 'check', padrao: true },
       ]),
     ];
-    const f = formulario(campos, { tipo: ehAtleta ? 'exame' : 'outro', area: S.perfil.area || '', visivel_atleta: true, visivel_equipe: true }, async (v) => {
+    const f = formulario(campos, { tipo: ehAtleta ? 'exame' : 'outro', area: minhasAreas()[0] || '', visivel_atleta: true, visivel_equipe: true }, async (v) => {
       const file = arquivo.files[0];
       if (!file && !v.link) return toast('Escolha um arquivo ou cole um link.', true);
       if (v.link && !seguroHttps(v.link)) return toast('O link precisa começar com https://', true);
@@ -864,7 +895,7 @@ async function secaoDocumentos(a, corpo, { podeEnviar, admin = S.perfil.papel ==
         const { error } = await sb.storage.from('documentos').upload(caminho, file, { upsert: false, contentType: file.type || undefined });
         if (error) return toast('Falha no envio: ' + traduzErro(error.message), true);
       }
-      const reg = { atleta_id: a.id, titulo: v.titulo, tipo: v.tipo, area: ehAtleta ? null : (v.area || S.perfil.area || null), caminho, link: file ? null : v.link,
+      const reg = { atleta_id: a.id, titulo: v.titulo, tipo: v.tipo, area: ehAtleta ? null : (v.area || minhasAreas()[0] || null), caminho, link: file ? null : v.link,
         visivel_atleta: ehAtleta ? true : v.visivel_atleta, visivel_equipe: ehAtleta ? true : v.visivel_equipe };
       const { error } = await sb.from('documentos').insert(reg);
       if (error) { if (caminho) await sb.storage.from('documentos').remove([caminho]); return toast(traduzErro(error.message), true); }
@@ -928,12 +959,11 @@ async function secaoCheckins(a, corpo, podeEnviar) {
 }
 
 async function cartaoEquipe(a) {
-  const [{ data }, { data: dir }] = await Promise.all([sb.rpc('equipe', { p_atleta: a.id }), sb.rpc('direitos', { p_atleta: a.id })]);
+  const { data } = await sb.rpc('equipe', { p_atleta: a.id });
   const lista = data || [];
-  const daDaiane = AREAS_DAIANE.filter((x) => (dir || []).includes(x));
   const externo = a.treinador_nome || a.treinador_assessoria;
   return h('div', { class: 'card' }, h('h3', null, 'Equipe'),
-    h('div', { class: 'linha', style: 'margin-bottom:.4rem' }, daDaiane.length ? daDaiane.map(chipArea) : chipArea('planejamento'), h('span', null, 'Daiane Santos')),
+    !lista.length && vazio('Equipe em formação.'),
     lista.map((m) => h('div', { class: 'linha', style: 'margin-bottom:.4rem' }, chipArea(m.area), h('span', null, m.nome, m.organizacao ? ` · ${m.organizacao}` : ''))),
     externo && !lista.some((m) => m.area === 'treino') && h('div', { class: 'linha' }, chipArea('treino'), h('span', null, [a.treinador_nome, a.treinador_assessoria].filter(Boolean).join(' · '))));
 }
@@ -952,7 +982,7 @@ async function rotasProfissional() {
 async function profInicio() {
   const vinculos = await q(sb.from('vinculos').select('area,inicio,atleta_id,atletas(id,nome,modalidade,plano,status)').eq('profissional_id', S.perfil.id).eq('ativo', true));
   poe(limpa($app), h('h1', null, 'Meus atletas'),
-    h('p', { class: 'mudo' }, AREAS[S.perfil.area] || ''),
+    h('p', { class: 'mudo' }, minhasAreas().map((x) => AREAS[x]).join(' · ')),
     vinculos.length ? h('div', { class: 'grade' }, vinculos.filter((v) => v.atletas).map((v) => h('a', { class: 'card', href: `#/a/${v.atleta_id}/visao`, style: 'text-decoration:none;color:inherit;display:block' },
       h('h3', null, v.atletas.nome),
       h('div', { class: 'mudo' }, [MODALIDADES[v.atletas.modalidade], PLANOS[v.atletas.plano]].filter(Boolean).join(' · ') || '—'),
@@ -966,22 +996,29 @@ async function profAtleta(id, aba) {
   const corpo = h('div');
   poe(limpa($app), h('a', { href: '#/', class: 'mudo' }, '← Meus atletas'), h('h1', { style: 'margin-top:.4rem' }, a.nome),
     abas([['visao', 'Visão geral'], ['treino', 'Planilha de treino'], ['relatorios', 'Relatórios'], ['plano', 'Planejamento'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`), corpo);
-  if (aba === 'avaliacao') return secaoAvaliacoes(a, corpo, ['nutri', 'fisio'].includes(S.perfil.area));
+  if (aba === 'avaliacao') return secaoAvaliacoes(a, corpo, minhasAreas().some((x) => ['nutri', 'fisio'].includes(x)));
   if (aba === 'treino') return secaoTreino(a, corpo);
-  if (aba === 'relatorios') return secaoRelatorios(a, corpo, { podeEscrever: !!S.perfil.area, areas: [S.perfil.area], admin: false });
+  if (aba === 'relatorios') {
+    const vs = await q(sb.from('vinculos').select('area').eq('atleta_id', a.id).eq('profissional_id', S.perfil.id).eq('ativo', true));
+    const areas = minhasAreas().filter((x) => vs.some((v) => v.area === x));
+    return secaoRelatorios(a, corpo, { podeEscrever: areas.length > 0, areas, admin: false });
+  }
   if (aba === 'plano') return secaoPlanos(a, corpo, false);
   if (aba === 'provas') return secaoProvas(a, corpo, false);
   if (aba === 'documentos') return secaoDocumentos(a, corpo, { podeEnviar: true, admin: false });
   if (aba === 'checkins') return secaoCheckins(a, corpo, false);
-  const [b, pe] = await Promise.all([
-    q(sb.from('briefings').select('*').eq('atleta_id', a.id).eq('area', S.perfil.area).maybeSingle()),
+  const [bs, pe] = await Promise.all([
+    q(sb.from('briefings').select('*').eq('atleta_id', a.id).in('area', minhasAreas())),
     q(sb.from('perfil_equipe').select('*').eq('atleta_id', a.id).maybeSingle()),
   ]);
   const info = (rot, val) => val && h('div', { style: 'margin-bottom:.6rem' }, h('div', { class: 'mudo', style: 'font-size:.8rem;font-weight:600' }, rot), h('div', { class: 'pre' }, val));
   poe(limpa(corpo), 
     h('div', { class: 'card' }, h('h2', null, 'Direcionamento para o seu atendimento'),
-      b?.conteudo ? h('div', { class: 'briefing-box pre' }, b.conteudo) : vazio('A Daiane ainda não publicou o briefing para a sua área.'),
-      b && h('div', { class: 'mudo', style: 'font-size:.8rem;margin-top:.4rem' }, `Atualizado em ${fmtDataHora(b.atualizado_em)}`)),
+      bs.filter((b) => b.conteudo).length ? bs.filter((b) => b.conteudo).map((b) => h('div', { style: 'margin-bottom:.6rem' },
+        minhasAreas().length > 1 && chipArea(b.area),
+        h('div', { class: 'briefing-box pre' }, b.conteudo),
+        h('div', { class: 'mudo', style: 'font-size:.8rem;margin-top:.4rem' }, `Atualizado em ${fmtDataHora(b.atualizado_em)}`)))
+        : vazio('A Daiane ainda não publicou o direcionamento para a sua área.')),
     pe && h('div', { class: 'card' }, h('h2', null, 'Perfil do atleta para a equipe'),
       h('div', { class: 'linha', style: 'margin-bottom:.6rem' }, pe.foco_predominante && h('span', { class: 'chip' }, 'Foco: ' + pe.foco_predominante), pe.estagio_consciencia && h('span', { class: 'chip' }, 'Estágio: ' + pe.estagio_consciencia)),
       info('Contexto e histórico', pe.contexto), info('Perfil comportamental', pe.perfil_comportamental),
@@ -1245,8 +1282,8 @@ async function telaColetivos() {
   const admin = S.perfil.papel === 'admin';
   const eventos = await q(sb.from('eventos').select('*').order('data', { ascending: false }));
   let condutores = [];
-  if (admin) condutores = await q(sb.from('perfis').select('id,nome,papel,area,organizacao').eq('ativo', true).in('papel', ['admin', 'profissional']).order('nome'));
-  const opcoesCondutor = condutores.filter((p) => p.papel === 'admin' || p.area === 'treino').map((p) => [p.id, p.nome + (p.organizacao ? ` (${p.organizacao})` : '')]);
+  if (admin) condutores = await q(sb.from('perfis').select('id,nome,papel,area,areas,organizacao').eq('ativo', true).in('papel', ['admin', 'profissional']).order('nome'));
+  const opcoesCondutor = condutores.filter((p) => p.papel === 'admin' || areasDe(p).includes('treino')).map((p) => [p.id, p.nome + (p.organizacao ? ` (${p.organizacao})` : '')]);
   const novo = admin && h('div', { class: 'card', style: 'display:none' }, h('h2', null, 'Novo treino coletivo'),
     formulario(camposEvento(opcoesCondutor), { publicado: true, condutor_id: S.perfil.id, ...(S.prefillEvento || {}) }, async (v) => {
       if (v.vagas != null && v.vagas < 1) return toast('Vagas precisa ser 1 ou mais.', true);
@@ -1300,8 +1337,8 @@ async function telaEvento(id) {
       admin && h('button', { class: 'leve mini', onclick: editar }, 'Editar')));
   };
   const editar = async () => {
-    const cond = await q(sb.from('perfis').select('id,nome,papel,area,organizacao').eq('ativo', true).in('papel', ['admin', 'profissional']).order('nome'));
-    const ops = cond.filter((p) => p.papel === 'admin' || p.area === 'treino').map((p) => [p.id, p.nome + (p.organizacao ? ` (${p.organizacao})` : '')]);
+    const cond = await q(sb.from('perfis').select('id,nome,papel,area,areas,organizacao').eq('ativo', true).in('papel', ['admin', 'profissional']).order('nome'));
+    const ops = cond.filter((p) => p.papel === 'admin' || areasDe(p).includes('treino')).map((p) => [p.id, p.nome + (p.organizacao ? ` (${p.organizacao})` : '')]);
     poe(limpa(card), formulario(camposEvento(ops), e, async (v) => {
       await q(sb.from('eventos').update(v).eq('id', e.id)); Object.assign(e, v); toast('Salvo.'); ver();
     }, 'Salvar', h('span', null, h('button', { type: 'button', class: 'leve', onclick: ver }, 'Cancelar'), ' ',
@@ -1615,7 +1652,7 @@ function imprimir(a, titulo) {
 async function secaoTreino(a, corpo) {
   const papel = S.perfil.papel;
   const ehDono = papel === 'atleta' && S.atleta?.id === a.id;
-  const podeLancar = papel === 'admin' || (papel === 'profissional' && S.perfil.area === 'treino') || (ehDono && a.treino_origem === 'autoprescrito');
+  const podeLancar = papel === 'admin' || (papel === 'profissional' && minhasAreas().includes('treino')) || (ehDono && a.treino_origem === 'autoprescrito');
   const semanas = await q(sb.from('semanas_treino').select('*').eq('atleta_id', a.id).order('inicio', { ascending: false }).limit(12));
   const sessoes = semanas.length ? await q(sb.from('sessoes_treino').select('*').in('semana_id', semanas.map((x) => x.id)).order('data')) : [];
   limpa(corpo);
