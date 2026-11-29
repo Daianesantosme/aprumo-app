@@ -11,6 +11,7 @@ const DB = {
     { id: 'u-tre', nome: 'Bruno Lima', email: 'bruno@assessoria.com', papel: 'profissional', area: 'treino', organizacao: 'Assessoria Ritmo', ativo: true },
     { id: 'u-at1', nome: 'Carolina Mendes', email: 'carolina@exemplo.com', papel: 'atleta', ativo: true },
     { id: 'u-par', nome: 'Renata Lopes', email: 'renata@nutriassessoria.com', papel: 'parceiro', area: 'nutri', organizacao: 'Nutri da Assessoria Ritmo', ativo: true },
+    { id: 'u-at4', nome: 'Lucas Ribeiro', email: 'lucas@exemplo.com', papel: 'atleta', ativo: true },
     { id: 'u-pen', nome: '', email: 'curioso@exemplo.com', papel: 'pendente', ativo: true },
   ],
   produtos: [
@@ -47,6 +48,9 @@ const DB = {
       treinador_nome: null, treinador_assessoria: null, consentimento_lgpd_em: '2026-11-29T15:00:00Z', indicado_por: 'Renata Lopes (Nutri da Assessoria Ritmo)', outros_profissionais: 'Ana Souza — liberação miofascial — (21) 90000-0000' },
     { id: 'a2', usuario_id: null, nome: 'Rafael Torres', email: 'rafael@exemplo.com', nascimento: '1984-08-20', sexo: 'M', modalidade: 'asfalto', categoria: 'M40', plano: 'anual', condicao: 'probono', status: 'ativo', inicio: '2026-12-01',
       objetivo: 'Baixar a maratona de 3h28 para sub 3h15 na Maratona do Rio.', historico: 'Sem lesões recentes. Platô há 2 anos.', treinador_nome: 'Gustavo Faria', treinador_assessoria: 'Equipe Pace 42', treinador_contato: 'via Instagram' },
+    { id: 'a4', usuario_id: 'u-at4', nome: 'lucas', email: 'lucas@exemplo.com', status: 'pre_cadastro', condicao: 'pago', consentimento_lgpd_em: null },
+    { id: 'a5', usuario_id: null, nome: 'Marina Costa', email: 'marina@exemplo.com', status: 'em_analise', condicao: 'pago', nascimento: '1979-03-10', sexo: 'F', modalidade: 'trail', cadastro_enviado_em: new Date(Date.now()-36e5).toISOString(),
+      objetivo: 'Completar a primeira ultra (50k) em 2027.', provas_alvo: 'XTerra Ilhabela 50k — novembro/2027', historico: 'Corre há 6 anos; 4 meias e 1 maratona (4h12).', treino_atual: '4x por semana, ~45 km, planilha da assessoria.', saude: 'Fascite plantar em 2024, resolvida.', rotina: 'Advogada, horários flexíveis de manhã.', como_conheceu: 'Instagram' },
     { id: 'a3', usuario_id: null, nome: 'Juliana Prado', email: 'juliana@exemplo.com', modalidade: 'ambos', plano: 'continuo', condicao: 'probono', status: 'ativo', inicio: '2026-12-01', objetivo: 'Organizar a temporada e voltar a correr sem dor.' },
   ],
   vinculos: [
@@ -61,6 +65,11 @@ const DB = {
     { id: 'b2', atleta_id: 'a1', area: 'treino', conteudo: 'Rende mais em treinos desafiadores em grupo. Evite planilha genérica: ela precisa ver a lógica do bloco. Sinal de alerta: quando para de comentar os treinos.', atualizado_em: '2026-11-29T10:00:00Z' },
     { id: 'b3', atleta_id: 'a1', area: 'nutri', conteudo: 'Estratégia simples e escrita. Ela abandona protocolos com muitas regras.', atualizado_em: '2026-11-29T10:00:00Z' },
   ],
+  perfil_equipe: [{ atleta_id: 'a1', foco_predominante: 'Grupo e conexão', estagio_consciencia: 'Moderado-saudável', pacote_recomendado: 'Essencial',
+    contexto: 'Treina para completar forte o Paraty 53k. Já quebrou no último terço de uma prova de 2026 por sair rápido demais com o grupo da frente.',
+    perfil_comportamental: 'Decide pelo impulso e processa depois. Funciona muito bem com estrutura antecipada; mudança de última hora vira ansiedade.',
+    pontos_atencao: '▸ Tende a esconder dor para não atrasar o plano.\n▸ Ação sem reserva calculada em prova.\n▸ Precisa entender o porquê de cada orientação.',
+    proximos_passos: 'Revisar este perfil após o primeiro bloco de base e após a prova B de maio.', atualizado_em: '2026-11-29T10:00:00Z' }],
   diagnosticos: [{ atleta_id: 'a1', data_entrevista: '2026-11-20', auto_observacao_inicio: '2026-11-21', devolutiva_data: '2026-11-28', hipoteses: '(exemplo fictício)', eixo_prova: 'Sai rápido demais quando está no grupo da frente.', notas_internas: 'Campo visível só para a administração.' }],
   planos: [{ id: 'p1', atleta_id: 'a1', titulo: 'Temporada 2027', periodo_inicio: '2026-12-01', periodo_fim: '2027-09-30', visivel_atleta: true, atualizado_em: '2026-11-29T10:00:00Z',
     conteudo: 'OBJETIVO\nParaty 53k (A) em setembro, com o último terço mais forte que o primeiro.\n\nFASES\n1. Dez–Fev · Base e fortalecimento. Volume progressivo, força 2x/semana com o Linaldo.\n2. Mar–Mai · Específico de subida. Prova B: 25 km em maio.\n3. Jun–Ago · Simulados longos, estratégia de nutrição testada em treino.\n4. Set · Polimento e prova.\n\nDIREÇÃO\nMarcos de revisão no fim de cada fase. Check-in semanal obrigatório.' }],
@@ -105,7 +114,7 @@ function visivel(tabela, r) {
   if (tabela === 'produtos') return true;
   if (p.papel === 'parceiro') return tabela === 'atualizacoes_parceiro' ? r.parceiro_id === p.id : tabela === 'perfis' ? r.id === p.id : false;
   if (p.papel === 'atleta') {
-    if (['briefings', 'diagnosticos', 'convites', 'vinculos', 'parceiros_atleta', 'atualizacoes_parceiro'].includes(tabela)) return false;
+    if (['briefings', 'diagnosticos', 'convites', 'vinculos', 'parceiros_atleta', 'atualizacoes_parceiro', 'perfil_equipe'].includes(tabela)) return false;
     if (tabela === 'eventos') return r.publicado;
     if (tabela === 'atletas') return r.id === meu;
     if (tabela === 'perfis') return r.id === p.id;

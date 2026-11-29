@@ -8,7 +8,7 @@ fake = (R/'demo/fake-demo.js').read_text()
 css = (R/'css/app.css').read_text()
 barra = r"""
 // ===== Barra da prévia =====
-const PERFIS_DEMO = [['u-adm','Admin (Daiane)'],['u-fis','Fisio (Linaldo)'],['u-tre','Treinador (assessoria)'],['u-par','Parceiro externo (nutri)'],['u-at1','Atleta (Carolina)'],['u-pen','Sem cadastro'],[null,'Deslogado']];
+const PERFIS_DEMO = [['u-adm','Admin (Daiane)'],['u-fis','Fisio (Linaldo)'],['u-tre','Treinador (assessoria)'],['u-par','Parceiro externo (nutri)'],['u-at1','Atleta (Carolina)'],['u-at4','Atleta novo (convite)'],['u-pen','Sem cadastro'],[null,'Deslogado']];
 const barra = document.getElementById('demo-barra');
 function trocar(id) {
   DEMO.entrar(id); S.session = null; S.perfil = null; S.atleta = null;

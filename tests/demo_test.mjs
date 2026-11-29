@@ -14,7 +14,7 @@ for (const a of ['ficha','servicos','equipe','plano','provas','briefings','perfi
 await ir('#/a/a3/equipe'); ver('admin a3 equipe (só planejamento)');
 await ir('#/atletas'); ver('admin atletas'); await ir('#/equipe'); ver('admin equipe');
 await ir('#/produtos'); ver('admin produtos'); await ir('#/coletivos'); ver('admin coletivos'); await ir('#/ev/e1'); ver('admin evento e1');
-await perfil(1); ver('fisio inicio'); for (const a of ['visao','relatorios','documentos']) { await ir('#/a/a1/'+a); ver('fisio a1 '+a); }
+await perfil(1); ver('fisio inicio'); await ir('#/a/a1/visao'); console.log(txt().includes('Perfil do atleta para a equipe')?'✓ fisio vê perfil para a equipe':'✗ perfil equipe no fisio'); for (const a of ['visao','relatorios','documentos']) { await ir('#/a/a1/'+a); ver('fisio a1 '+a); }
 await perfil(2); ver('treinador inicio'); await ir('#/a/a1/visao'); ver('treinador visao'); await ir('#/coletivos'); ver('treinador coletivos'); await ir('#/ev/e2'); ver('treinador evento');
 await perfil(3); ver('parceiro inicio');
 const fp = d.querySelector('#app form'); fp.elements.texto.value='Teste de envio'; fp.dispatchEvent(new w.Event('submit',{cancelable:true})); await z(300); ver('parceiro após envio');
@@ -22,6 +22,15 @@ console.log(txt().includes('Teste de envio') ? '✓ parceiro enviou atualizaçã
 await perfil(4); ver('atleta inicio'); console.log(txt().includes('Disponível para você') ? '✓ vitrine aparece' : '✗ vitrine');
 for (const a of ['plano','relatorios','documentos','checkin','coletivos']) { await ir('#/eu/'+a); ver('atleta '+a); }
 const bc=[...d.querySelectorAll('#app button')].find(b=>b.textContent==='Confirmar presença'); bc.click(); await z(300); console.log(txt().includes('Você vai') ? '✓ atleta confirmou coletivo' : '✗ confirmação coletivo');
-await perfil(5); ver('pendente'); await perfil(6); ver('deslogado');
+await perfil(5); ver('atleta novo: LGPD'); const ch=d.getElementById('aceite'); ch.checked=true; [...d.querySelectorAll('#app button')].find(b=>b.textContent==='Continuar').click(); await z(300); ver('atleta novo: cadastro');
+const fc2=d.querySelector('#app form'); const set=(k,v)=>{fc2.elements[k].value=v}; set('nome','Lucas Ribeiro'); set('telefone','21999990000'); set('nascimento','1990-05-05'); set('sexo','M'); set('modalidade','asfalto'); set('objetivo','Sub 40 nos 10k'); set('provas_alvo','Corrida X'); set('historico','3 anos'); set('treino_atual','3x semana'); set('rotina','trabalho 9-18');
+fc2.dispatchEvent(new w.Event('submit',{cancelable:true})); await z(300); ver('atleta novo: enviado'); console.log(txt().includes('Cadastro recebido')?'✓ atleta enviou cadastro':'✗ envio cadastro');
+await perfil(6); ver('pendente'); await perfil(7); ver('deslogado');
+await perfil(0); console.log(txt().includes('Cadastros para aprovar')?'✓ admin vê cadastros para aprovar':'✗ aprovação no painel');
+await ir('#/a/a4/ficha'); ver('admin ficha em análise'); console.log(txt().includes('Cadastro enviado pelo atleta')?'✓ banner de aprovação':'✗ banner');
+await ir('#/a/a1/briefings'); ver('admin perfil equipe');
+await ir('#/atletas'); [...d.querySelectorAll('#app button')].find(b=>b.textContent==='+ Convidar atleta').click(); await z(50);
+const fi=[...d.querySelectorAll('#app form')].find(f=>f.elements.email && !f.elements.nascimento); fi.elements.email.value='teste@x.com'; fi.elements.telefone.value='21988887777'; fi.dispatchEvent(new w.Event('submit',{cancelable:true})); await z(300);
+console.log(txt().includes('Convite pronto')?'✓ convite gerado':'✗ convite');
 await perfil(0); ver('admin painel (com atualização)'); console.log(txt().includes('Teste de envio') ? '✓ admin vê atualização do parceiro' : '✗ admin não vê atualização');
 console.log(erros.length? '\nERROS:\n'+erros.join('\n') : '\nSem erros.');

@@ -80,7 +80,7 @@ const CAMPOS_RELATORIO = {
 
 const PLANOS = { temporada: 'Planejamento de temporada', anual: 'Planejamento anual', continuo: 'Acompanhamento contínuo' };
 const CONDICOES = { pago: 'Pago', probono: 'Pro bono', cortesia: 'Cortesia' };
-const STATUS = { ativo: 'Ativo', pausado: 'Pausado', encerrado: 'Encerrado' };
+const STATUS = { pre_cadastro: 'Convite enviado', em_analise: 'Aguardando aprovação', ativo: 'Ativo', pausado: 'Pausado', encerrado: 'Encerrado' };
 const MODALIDADES = { asfalto: 'Asfalto', trail: 'Trail', ambos: 'Asfalto e trail' };
 // Categoria CBAT (Norma 12, atualizada em 13/02/2025): idade que o atleta completa no ano da competição.
 // Masters em faixas de 5 anos a partir de 35 (M35/F35…). Sub-16/18/20/23 pela menor faixa que contém a idade.
@@ -342,8 +342,11 @@ async function adminPainel() {
     q(sb.from('provas').select('*,atletas(nome)').gte('data', hoje()).order('data').limit(10)),
   ]);
   const ativos = atletas.filter((a) => a.status === 'ativo');
+  const paraAprovar = atletas.filter((a) => a.status === 'em_analise');
   poe(limpa($app), 
     h('h1', null, 'Painel'),
+    paraAprovar.length && h('div', { class: 'card briefing-box' }, h('h2', null, 'Cadastros para aprovar'),
+      paraAprovar.map((a) => h('div', { class: 'linha entre', style: 'padding:.4rem 0' }, h('strong', null, a.nome), h('a', { class: 'botao', href: `#/a/${a.id}/ficha` }, 'Revisar e aprovar')))),
     h('div', { class: 'grade' },
       h('div', { class: 'card' }, h('div', { class: 'num' }, ativos.length), h('div', { class: 'mudo' }, 'atletas ativos')),
       h('div', { class: 'card' }, h('div', { class: 'num' }, naoLidos.length), h('div', { class: 'mudo' }, 'relatórios para ler')),
@@ -371,7 +374,20 @@ async function adminPainel() {
 
 async function adminAtletas() {
   const lista = await q(sb.from('atletas').select('*').order('nome'));
-  const novo = h('div', { class: 'card', style: 'display:none' }, h('h2', null, 'Novo atleta'),
+  const convite = h('div', { class: 'card', style: 'display:none' }, h('h2', null, 'Convidar atleta'),
+    h('p', { class: 'mudo' }, 'Você informa só o e-mail. O atleta entra com ele, aceita os termos e preenche o próprio cadastro. Quando ele enviar, o cadastro cai no seu painel para aprovação.'),
+    formulario([
+      { k: 'email', label: 'E-mail do atleta', tipo: 'email', req: true },
+      { k: 'nome', label: 'Nome (opcional)' },
+      { k: 'telefone', label: 'WhatsApp (opcional, para enviar o convite)' },
+      { k: 'indicado_por', label: 'Indicado por (opcional)' },
+    ], {}, async (v) => {
+      v.email = v.email.toLowerCase();
+      const nome = v.nome || v.email.split('@')[0];
+      const a = await q(sb.from('atletas').insert({ email: v.email, nome, telefone: v.telefone, indicado_por: v.indicado_por, status: 'pre_cadastro', condicao: 'pago' }).select().single());
+      mostrarConvite(a, convite);
+    }, 'Gerar convite'));
+  const novo = h('div', { class: 'card', style: 'display:none' }, h('h2', null, 'Cadastrar manualmente'),
     h('p', { class: 'mudo' }, 'Só o essencial para abrir o cadastro. O resto entra depois da entrevista, na ficha e nas outras abas. O e-mail cadastrado aqui é o que o atleta usa para entrar.'),
     formulario(camposFicha().filter((c) => ['nome', 'email', 'telefone', 'nascimento', 'sexo', 'modalidade', 'plano', 'condicao', 'inicio', 'indicado_por'].includes(c.k)), { status: 'ativo', condicao: 'pago', inicio: hoje() }, async (v) => {
       if (v.email) v.email = v.email.toLowerCase();
@@ -381,14 +397,18 @@ async function adminAtletas() {
       location.hash = `#/a/${a.id}/equipe`;
     }, 'Cadastrar atleta'));
   poe(limpa($app), 
-    h('div', { class: 'linha entre' }, h('h1', null, 'Atletas'), h('button', { onclick: () => (novo.style.display = novo.style.display === 'none' ? 'block' : 'none') }, '+ Novo atleta')),
-    novo,
+    h('div', { class: 'linha entre' }, h('h1', null, 'Atletas'), h('div', { class: 'linha' },
+      h('button', { onclick: () => { convite.style.display = 'block'; novo.style.display = 'none'; } }, '+ Convidar atleta'),
+      h('button', { class: 'leve', onclick: () => { novo.style.display = 'block'; convite.style.display = 'none'; } }, 'Cadastrar manualmente'))),
+    convite, novo,
+    lista.some((a) => a.status === 'em_analise') && h('div', { class: 'card briefing-box' }, h('strong', null, 'Cadastros aguardando sua aprovação: '),
+      lista.filter((a) => a.status === 'em_analise').map((a, i) => h('span', null, i ? ', ' : '', h('a', { href: `#/a/${a.id}/ficha` }, a.nome)))),
     h('div', { class: 'card rolar' }, lista.length ? h('table', { class: 'tabela' },
       h('thead', null, h('tr', null, ['Nome', 'Plano', 'Condição', 'Modalidade', 'Status', 'Acesso'].map((t) => h('th', null, t)))),
       h('tbody', null, lista.map((a) => h('tr', { class: 'click', onclick: () => (location.hash = `#/a/${a.id}/ficha`) },
         h('td', null, h('strong', null, a.nome)), h('td', null, PLANOS[a.plano] || '—'), h('td', null, CONDICOES[a.condicao] || '—'),
         h('td', null, MODALIDADES[a.modalidade] || '—'), h('td', null, STATUS[a.status]),
-        h('td', null, a.usuario_id ? (a.consentimento_lgpd_em ? 'Ativo' : 'Sem aceite LGPD') : 'Não entrou ainda')))))
+        h('td', null, a.status === 'pre_cadastro' ? (a.usuario_id ? 'Preenchendo' : 'Não entrou ainda') : a.usuario_id ? (a.consentimento_lgpd_em ? 'Ativo' : 'Sem aceite LGPD') : 'Não entrou ainda')))))
       : vazio('Nenhum atleta cadastrado ainda.')));
 }
 
@@ -407,9 +427,13 @@ function camposFicha() {
     { k: 'inicio', label: 'Início', tipo: 'date' },
     { k: 'fim', label: 'Fim previsto', tipo: 'date' },
     { k: 'objetivo', label: 'Objetivo principal', tipo: 'textarea', linhas: 3 },
+    { k: 'provas_alvo', label: 'Provas-alvo (nome, data, distância)', tipo: 'textarea', linhas: 3 },
+    { k: 'treino_atual', label: 'Como treina hoje', tipo: 'textarea', linhas: 3 },
+    { k: 'saude', label: 'Saúde: lesões, dores, cirurgias, condições', tipo: 'textarea', linhas: 3 },
     { k: 'historico', label: 'Histórico esportivo e de saúde relevante', tipo: 'textarea' },
     { k: 'rotina', label: 'Rotina (trabalho, família, horários disponíveis)', tipo: 'textarea', linhas: 3 },
     { k: 'indicado_por', label: 'Indicado por', ajuda: 'Quem trouxe este atleta (parceiro, assessoria, atleta, Instagram…).' },
+    { k: 'como_conheceu', label: 'Como conheceu a Aprumo (resposta do atleta)' },
   ];
 }
 
@@ -422,7 +446,7 @@ async function adminAtleta(id, aba) {
     h('div', { class: 'linha entre' }, h('h1', { style: 'margin-top:.4rem' }, a.nome),
       h('div', { class: 'linha' }, textoCategoria(a) && h('span', { class: 'chip coletivo' }, textoCategoria(a)), a.plano && h('span', { class: 'chip' }, PLANOS[a.plano]), h('span', { class: 'chip' }, CONDICOES[a.condicao]), h('span', { class: 'chip' }, STATUS[a.status]))),
     await roteiroAtleta(a),
-    abas([['ficha', 'Ficha'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['plano', 'Planejamento'], ['provas', 'Provas'], ['briefings', 'Briefings'], ['perfil', 'Perfil (Eneagrama)'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`),
+    abas([['ficha', 'Ficha'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['plano', 'Planejamento'], ['provas', 'Provas'], ['briefings', 'Direcionamento da equipe'], ['perfil', 'Perfil (Eneagrama)'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`),
     corpo);
   const mapa = {
     ficha: () => adminFicha(a, corpo),
@@ -441,7 +465,19 @@ async function adminAtleta(id, aba) {
 }
 
 function adminFicha(a, corpo) {
-  poe(limpa(corpo), 
+  const banner = a.status === 'em_analise'
+    ? h('div', { class: 'card briefing-box' }, h('h2', null, 'Cadastro enviado pelo atleta'),
+        h('p', null, `Recebido em ${fmtDataHora(a.cadastro_enviado_em)}. Revise os dados abaixo, defina plano e condição, adicione os serviços na aba Serviços e aprove.`),
+        h('button', { onclick: async () => {
+          if (!a.plano) return toast('Defina o plano na ficha antes de aprovar.', true);
+          await q(sb.from('atletas').update({ status: 'ativo', aprovado_em: new Date().toISOString() }).eq('id', a.id));
+          toast('Cadastro aprovado. O atleta já acessa o app.'); render();
+        } }, 'Aprovar cadastro'))
+    : a.status === 'pre_cadastro'
+      ? h('div', { class: 'card briefing-box' }, h('strong', null, 'Convite enviado. '), a.usuario_id ? 'O atleta já entrou e está preenchendo o cadastro.' : 'O atleta ainda não entrou.', ' ',
+          h('button', { class: 'sec mini', onclick: (ev) => mostrarConvite(a, ev.target.parentElement) }, 'Ver convite'))
+      : null;
+  poe(limpa(corpo), banner, 
     h('div', { class: 'card' },
       h('div', { class: 'linha entre' }, h('h2', null, 'Ficha'),
         h('span', { class: 'mudo' }, a.usuario_id ? (a.consentimento_lgpd_em ? `Aceite LGPD em ${fmtDataHora(a.consentimento_lgpd_em)}` : 'Entrou, mas ainda não deu o aceite LGPD') : 'Ainda não fez o primeiro acesso')),
@@ -520,7 +556,22 @@ async function adminEquipeAtleta(a, corpo) {
 async function adminBriefings(a, corpo) {
   const [lista, dir] = await Promise.all([q(sb.from('briefings').select('*').eq('atleta_id', a.id)), q(sb.rpc('direitos', { p_atleta: a.id }))]);
   const areasB = AREAS_EQUIPE.filter((x) => (dir || []).includes(x));
-  poe(limpa(corpo), h('p', { class: 'mudo' }, 'Direcionamento que cada profissional vê antes de atender. Escreva a conduta (o que fazer e como lidar com o atleta), sem tipo, número ou termos do Eneagrama. O atleta não vê esta aba. Parceiros externos recebem o resumo na aba Equipe.'));
+  const pe = await q(sb.from('perfil_equipe').select('*').eq('atleta_id', a.id).maybeSingle());
+  poe(limpa(corpo), h('div', { class: 'card' }, h('h2', null, 'Perfil para a equipe'),
+    h('p', { class: 'mudo' }, 'A leitura comportamental compartilhada com todos os profissionais vinculados (a Ficha Técnica). O atleta e os parceiros externos não veem. Sem termos do Eneagrama.'),
+    formulario([
+      { k: 'foco_predominante', label: 'Foco predominante' },
+      { k: 'estagio_consciencia', label: 'Estágio de consciência dos padrões' },
+      { k: 'pacote_recomendado', label: 'Pacote recomendado' },
+      { k: 'contexto', label: 'Contexto e histórico', tipo: 'textarea', linhas: 6 },
+      { k: 'perfil_comportamental', label: 'Perfil comportamental', tipo: 'textarea', linhas: 8 },
+      { k: 'pontos_atencao', label: 'Pontos de atenção para o acompanhamento', tipo: 'textarea', linhas: 5 },
+      { k: 'proximos_passos', label: 'Próximos passos no acompanhamento', tipo: 'textarea', linhas: 4 },
+    ], pe || {}, async (v) => {
+      await q(sb.from('perfil_equipe').upsert({ atleta_id: a.id, ...v }, { onConflict: 'atleta_id' })); toast('Perfil para a equipe salvo.');
+    }, 'Salvar perfil para a equipe')),
+    h('h2', { style: 'margin-top:1.4rem' }, 'Instruções específicas por profissional'),
+    h('p', { class: 'mudo' }, 'Direcionamento que cada profissional vê antes de atender. Escreva a conduta (o que fazer e como lidar com o atleta), sem tipo, número ou termos do Eneagrama. O atleta não vê esta aba. Parceiros externos recebem o resumo na aba Equipe.'));
   if (!areasB.length) poe(corpo, vazio('Este atleta não tem serviços com profissional contratados. Veja a aba Serviços.'));
   for (const area of areasB) {
     const b = lista.find((x) => x.area === area);
@@ -872,16 +923,24 @@ async function profAtleta(id, aba) {
   if (aba === 'provas') return secaoProvas(a, corpo, false);
   if (aba === 'documentos') return secaoDocumentos(a, corpo, { podeEnviar: true, admin: false });
   if (aba === 'checkins') return secaoCheckins(a, corpo, false);
-  const b = await q(sb.from('briefings').select('*').eq('atleta_id', a.id).eq('area', S.perfil.area).maybeSingle());
+  const [b, pe] = await Promise.all([
+    q(sb.from('briefings').select('*').eq('atleta_id', a.id).eq('area', S.perfil.area).maybeSingle()),
+    q(sb.from('perfil_equipe').select('*').eq('atleta_id', a.id).maybeSingle()),
+  ]);
   const info = (rot, val) => val && h('div', { style: 'margin-bottom:.6rem' }, h('div', { class: 'mudo', style: 'font-size:.8rem;font-weight:600' }, rot), h('div', { class: 'pre' }, val));
   poe(limpa(corpo), 
     h('div', { class: 'card' }, h('h2', null, 'Direcionamento para o seu atendimento'),
       b?.conteudo ? h('div', { class: 'briefing-box pre' }, b.conteudo) : vazio('A Daiane ainda não publicou o briefing para a sua área.'),
       b && h('div', { class: 'mudo', style: 'font-size:.8rem;margin-top:.4rem' }, `Atualizado em ${fmtDataHora(b.atualizado_em)}`)),
+    pe && h('div', { class: 'card' }, h('h2', null, 'Perfil do atleta para a equipe'),
+      h('div', { class: 'linha', style: 'margin-bottom:.6rem' }, pe.foco_predominante && h('span', { class: 'chip' }, 'Foco: ' + pe.foco_predominante), pe.estagio_consciencia && h('span', { class: 'chip' }, 'Estágio: ' + pe.estagio_consciencia)),
+      info('Contexto e histórico', pe.contexto), info('Perfil comportamental', pe.perfil_comportamental),
+      pe.pontos_atencao && h('div', { class: 'alerta-box pre' }, h('strong', null, 'Pontos de atenção\n'), pe.pontos_atencao),
+      info('Próximos passos', pe.proximos_passos)),
     h('div', { class: 'grade' },
       h('div', { class: 'card' }, h('h3', null, 'Atleta'),
         info('Modalidade', MODALIDADES[a.modalidade]), info('Categoria CBAT', textoCategoria(a)), info('Plano', PLANOS[a.plano]),
-        info('Objetivo', a.objetivo), info('Histórico', a.historico), info('Rotina', a.rotina)),
+        info('Objetivo', a.objetivo), info('Provas-alvo', a.provas_alvo), info('Histórico', a.historico), info('Como treina hoje', a.treino_atual), info('Saúde', a.saude), info('Rotina', a.rotina)),
       await cartaoEquipe(a)));
 }
 
@@ -895,6 +954,14 @@ async function rotasAtleta() {
     return;
   }
   if (!a.consentimento_lgpd_em) return atletaConsentimento(a);
+  if (a.status === 'pre_cadastro') return atletaCadastro(a);
+  if (a.status === 'em_analise') {
+    poe(limpa($app), h('div', { class: 'card login' }, h('h2', null, 'Cadastro recebido'),
+      h('p', null, `Obrigado, ${a.nome.split(' ')[0]}. A Daiane vai revisar o seu cadastro e liberar o seu acesso completo.`),
+      h('p', { class: 'mudo' }, 'Você recebe um aviso quando estiver tudo pronto. Dúvidas: WhatsApp (21) 96591-9904.'),
+      h('div', { class: 'acoes', style: 'justify-content:center' }, h('button', { class: 'sec', onclick: () => { S.perfil = null; S.atleta = null; render(); } }, 'Atualizar'))));
+    return;
+  }
   const [, aba] = rota();
   const atual = aba || 'inicio';
   const corpo = h('div');
@@ -1254,7 +1321,7 @@ async function roteiroAtleta(a) {
     ['ficha', 'Entrevista inicial e ficha', !!(a.objetivo || a.historico)],
     ['servicos', 'Serviços contratados', serv],
     ['perfil', 'Perfil (Eneagrama)', perfil],
-    ['briefings', 'Direcionamento para os profissionais', brief],
+    ['briefings', 'Perfil e direcionamento da equipe', brief],
     ['equipe', 'Equipe vinculada', equipe],
     ['plano', 'Planejamento', plano],
     ['provas', 'Provas e estratégia', provas],
@@ -1262,6 +1329,55 @@ async function roteiroAtleta(a) {
   ];
   return h('div', { class: 'card', style: 'margin-top:.75rem' }, h('div', { class: 'mudo', style: 'font-size:.8rem;font-weight:600;margin-bottom:.4rem' }, 'ROTEIRO DO ATLETA'),
     h('div', { class: 'linha' }, passos.map(([aba, rot, ok], i) => h('a', { href: `#/a/${a.id}/${aba}`, class: 'chip', style: `text-decoration:none;${ok ? 'background:#E2EFE8;color:var(--verde)' : ''}` }, `${ok ? '✓' : i + 1 + '.'} ${rot}`))));
+}
+
+
+// ---- Convite (texto pronto para WhatsApp ou e-mail)
+function mostrarConvite(a, onde) {
+  const primeiro = (a.nome || '').split(' ')[0];
+  const texto = `Oi${primeiro && !a.nome.includes('@') ? ', ' + primeiro : ''}! Seu acesso à Aprumo Endurance está liberado.\n\n1. Entre em https://app.aprumoendurance.com.br\n2. Digite o e-mail ${a.email} e clique no link que chegar na sua caixa de entrada (o e-mail vem em inglês: "Confirm your signup" ou "Magic Link").\n3. Preencha o seu cadastro. Leva uns 10 minutos.\n\nQualquer dúvida, me chama aqui.`;
+  const caixa = h('textarea', { rows: 9, readonly: true, value: texto });
+  const tel = (a.telefone || '').replace(/\D/g, '');
+  const bloco = h('div', { class: 'briefing-box', style: 'margin-top:.75rem' }, h('strong', null, 'Convite pronto'), caixa,
+    h('div', { class: 'acoes' },
+      h('button', { type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(texto); toast('Convite copiado.'); } catch { caixa.select(); toast('Selecione e copie o texto.'); } } }, 'Copiar convite'),
+      tel && h('a', { class: 'botao sec', style: 'background:#fff;color:var(--terra);border:1px solid var(--terra)', href: `https://wa.me/${tel.length <= 11 ? '55' + tel : tel}?text=${encodeURIComponent(texto)}`, target: '_blank', rel: 'noopener' }, 'Enviar pelo WhatsApp'),
+      h('a', { class: 'botao leve', style: 'background:transparent;color:var(--cinza);border:1px solid var(--linha)', href: `#/a/${a.id}/ficha` }, 'Abrir ficha')));
+  onde.querySelector('.briefing-box')?.remove();
+  poe(onde, bloco);
+}
+
+// ---- Atleta: primeiro cadastro (preenchido por ele)
+function atletaCadastro(a) {
+  const campos = [
+    { k: 'nome', label: 'Nome completo', req: true },
+    { k: 'telefone', label: 'WhatsApp', req: true },
+    { k: 'nascimento', label: 'Data de nascimento', tipo: 'date', req: true },
+    { k: 'sexo', label: 'Sexo', tipo: 'select', req: true, opcoes: [['F', 'Feminino'], ['M', 'Masculino']] },
+    { k: 'cidade', label: 'Cidade onde mora' },
+    { k: 'modalidade', label: 'Modalidade', tipo: 'select', req: true, opcoes: opcoes(MODALIDADES) },
+    { k: 'objetivo', label: 'Qual é o seu objetivo principal na corrida hoje?', tipo: 'textarea', linhas: 3, req: true },
+    { k: 'provas_alvo', label: 'Quais provas você quer fazer? (nome, data, distância)', tipo: 'textarea', linhas: 3, req: true },
+    { k: 'historico', label: 'Sua história na corrida: há quanto tempo corre, provas que já fez, melhores marcas', tipo: 'textarea', linhas: 4, req: true },
+    { k: 'treino_atual', label: 'Como você treina hoje? (dias por semana, volume, planilha, força)', tipo: 'textarea', linhas: 3, req: true },
+    { k: 'treinador_nome', label: 'Treinador atual (se tiver)' },
+    { k: 'treinador_assessoria', label: 'Assessoria (se tiver)' },
+    { k: 'treinador_contato', label: 'Contato do treinador' },
+    { k: 'outros_profissionais', label: 'Outros profissionais que te acompanham (fisio, nutri, médico…)', tipo: 'textarea', linhas: 2 },
+    { k: 'saude', label: 'Saúde: lesões, dores, cirurgias ou condições que devemos saber', tipo: 'textarea', linhas: 3 },
+    { k: 'rotina', label: 'Sua rotina: trabalho, família, horários disponíveis para treinar', tipo: 'textarea', linhas: 3, req: true },
+    { k: 'como_conheceu', label: 'Como conheceu a Aprumo?' },
+  ];
+  const f = formulario(campos, a.nome?.includes('@') || a.nome === a.email?.split('@')[0] ? { ...a, nome: '' } : a, async (v) => {
+    v.categoria = categoriaCBAT(v.nascimento, v.sexo)?.cat || null;
+    await q(sb.from('atletas').update({ ...v, status: 'em_analise' }).eq('id', a.id));
+    Object.assign(a, v, { status: 'em_analise' });
+    toast('Cadastro enviado.'); render();
+  }, 'Enviar cadastro');
+  poe(limpa($app), h('div', { class: 'card', style: 'max-width:760px;margin:1rem auto' },
+    h('h1', null, 'Seu cadastro na Aprumo'),
+    h('p', { class: 'mudo' }, 'Essas informações são a base do seu planejamento. Quanto mais real, melhor. Só a Daiane e a sua equipe têm acesso.'),
+    f));
 }
 
 iniciar();
