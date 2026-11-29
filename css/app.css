@@ -129,7 +129,7 @@ button:disabled { opacity: .5; cursor: wait; }
 .guia ol { margin: .6rem 0 .4rem 1.2rem; padding: 0; } .guia li { margin-bottom: .35rem; }
 .cabecalho-impressao { display: none; }
 @media print {
-  #topo, .abas, .nao-imprime, button, form, details, .card:has(form), #toast { display: none !important; }
+  #topo, .abas, .nao-imprime, a[href="#/atletas"], button, form, details, .card:has(form), #toast { display: none !important; }
   body { background: #fff; } main#app { padding: 0; max-width: none; }
   .card { box-shadow: none; border: 1px solid #ccc; break-inside: avoid; }
   .cabecalho-impressao { display: block; margin-bottom: 1rem; padding-bottom: .5rem; border-bottom: 2px solid #000; font-size: .9rem; }

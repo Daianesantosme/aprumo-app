@@ -1372,7 +1372,7 @@ async function roteiroAtleta(a) {
     ['provas', 'Provas e estratégia', provas],
     ['relatorios', 'Pilar Mental e acompanhamento', rel],
   ];
-  return h('div', { class: 'card', style: 'margin-top:.75rem' }, h('div', { class: 'mudo', style: 'font-size:.8rem;font-weight:600;margin-bottom:.4rem' }, 'ROTEIRO DO ATLETA'),
+  return h('div', { class: 'card nao-imprime', style: 'margin-top:.75rem' }, h('div', { class: 'mudo', style: 'font-size:.8rem;font-weight:600;margin-bottom:.4rem' }, 'ROTEIRO DO ATLETA'),
     h('div', { class: 'linha' }, passos.map(([aba, rot, ok], i) => h('a', { href: `#/a/${a.id}/${aba}`, class: 'chip', style: `text-decoration:none;${ok ? 'background:#E2EFE8;color:var(--verde)' : ''}` }, `${ok ? '✓' : i + 1 + '.'} ${rot}`))),
     !a.entrevista_em && h('div', { class: 'linha', style: 'margin-top:.6rem' }, h('span', { class: 'mudo', style: 'font-size:.85rem' }, 'Entrevista feita? Marque para tirar o convite de agendamento da tela do atleta.'),
       h('button', { class: 'sec mini', onclick: async () => { await q(sb.from('atletas').update({ entrevista_em: hoje() }).eq('id', a.id)); toast('Entrevista registrada.'); render(); } }, 'Marcar entrevista realizada')));
