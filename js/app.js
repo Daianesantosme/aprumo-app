@@ -1471,14 +1471,7 @@ function atletaCadastro(a) {
     Object.assign(a, v, { status: 'em_analise' });
     toast('Cadastro enviado.'); render();
   }, 'Enviar cadastro');
-  sb.from('provas_catalogo').select('nome,data_proxima,distancias').eq('ativo', true).order('nome').then(({ data }) => {
-    if (!data?.length || !f.elements.provas_alvo) return;
-    const sel = h('select', { style: 'margin-bottom:.4rem' }, h('option', { value: '' }, 'Escolher uma prova da lista…'),
-      data.map((c) => h('option', { value: c.nome + (c.data_proxima ? ' — ' + fmtData(c.data_proxima) : '') }, c.nome + (c.distancias ? ` (${c.distancias})` : ''))));
-    sel.addEventListener('change', () => { if (!sel.value) return; const t = f.elements.provas_alvo; t.value = (t.value.trim() ? t.value.trim() + '\n' : '') + sel.value + ' — distância: '; sel.value = ''; t.focus(); });
-    f.elements.provas_alvo.before(sel);
-    const aj = f.elements.provas_alvo.parentElement.querySelector('label'); if (aj) aj.textContent = 'Próximas provas: escolha da lista ou escreva (nome, data, distância)';
-  });
+  anexaSeletorProvas(f);
   poe(limpa($app), h('div', { class: 'card', style: 'max-width:760px;margin:1rem auto' },
     h('h1', null, 'Seu cadastro na Aprumo'),
     h('p', { class: 'mudo' }, 'Leva uns 3 minutos. O restante a gente conversa na sua entrevista de perfil. Só a Daiane e a sua equipe têm acesso.'),
@@ -1546,8 +1539,8 @@ async function secaoCatalogoProvas() {
   ];
   const card = h('div', { class: 'card rolar' }, h('h2', null, 'Catálogo de provas'),
     h('p', { class: 'mudo' }, 'Provas frequentes que aparecem como opção para o atleta no cadastro e para você na aba Provas. Ele ainda pode escrever outra. Confira e preencha a data da próxima edição de cada uma.'));
-  const tabela = h('table', { class: 'tabela' }, h('thead', null, h('tr', null, ['Prova', 'Local', 'Distâncias', 'Próxima edição', ''].map((t) => h('th', null, t)))),
-    h('tbody', null, cat.map((c) => {
+  const tabelaDe = (lista) => h('table', { class: 'tabela', style: 'margin-bottom:1rem' }, h('thead', null, h('tr', null, ['Prova', 'Local', 'Distâncias', 'Próxima edição', ''].map((t) => h('th', null, t)))),
+    h('tbody', null, lista.map((c) => {
       const tr = h('tr');
       const ver = () => poe(limpa(tr), h('td', null, h('strong', null, c.nome), !c.ativo && h('span', { class: 'chip', style: 'margin-left:.4rem' }, 'oculta')), h('td', { class: 'mudo' }, c.local || ''), h('td', { class: 'mudo' }, c.distancias || ''),
         h('td', null, c.data_proxima ? fmtData(c.data_proxima) : h('span', { class: 'chip alerta' }, 'sem data')), h('td', null, h('button', { class: 'leve mini', onclick: editar }, 'Editar')));
@@ -1555,7 +1548,11 @@ async function secaoCatalogoProvas() {
         h('button', { type: 'button', class: 'leve', onclick: ver }, 'Cancelar'))));
       ver(); return tr;
     })));
-  return poe(card, tabela, h('h3', { style: 'margin-top:1rem' }, 'Adicionar prova ao catálogo'),
+  const grupos = [['asfalto', 'Asfalto'], ['trail', 'Trail'], [null, 'Outras']].map(([m, rot]) => {
+    const lista = cat.filter((c) => (m ? c.modalidade === m : !['asfalto', 'trail'].includes(c.modalidade)));
+    return lista.length ? [h('h3', { style: 'margin-top:1rem' }, `${rot} (${lista.length})`), tabelaDe(lista)] : null;
+  });
+  return poe(card, grupos, h('h3', { style: 'margin-top:1rem' }, 'Adicionar prova ao catálogo'),
     formulario(campos, { ativo: true }, async (v) => { await q(sb.from('provas_catalogo').insert(v)); toast('Prova adicionada ao catálogo.'); adminCalendario(); }, 'Adicionar'));
 }
 
@@ -1746,6 +1743,22 @@ function formSemana(a, onde, sem, sessoes, aoSalvar) {
 }
 
 
+// Lista de provas do catálogo, separada em Asfalto e Trail, acima do campo "Próximas provas".
+function anexaSeletorProvas(f) {
+  sb.from('provas_catalogo').select('nome,data_proxima,distancias,modalidade').eq('ativo', true).order('nome').then(({ data }) => {
+    if (!data?.length || !f.elements.provas_alvo) return;
+    const opc = (c) => h('option', { value: c.nome + (c.data_proxima ? ' — ' + fmtData(c.data_proxima) : '') }, c.nome + (c.distancias ? ` (${c.distancias})` : ''));
+    const grupo = (rot, lista) => lista.length ? h('optgroup', { label: rot }, lista.map(opc)) : null;
+    const sel = h('select', { style: 'margin-bottom:.4rem' }, h('option', { value: '' }, 'Escolher uma prova da lista…'),
+      grupo('Asfalto', data.filter((c) => c.modalidade === 'asfalto')),
+      grupo('Trail', data.filter((c) => c.modalidade === 'trail')),
+      grupo('Outras', data.filter((c) => !['asfalto', 'trail'].includes(c.modalidade))));
+    sel.addEventListener('change', () => { if (!sel.value) return; const t = f.elements.provas_alvo; t.value = (t.value.trim() ? t.value.trim() + '\n' : '') + sel.value + ' — distância: '; sel.value = ''; t.focus(); });
+    f.elements.provas_alvo.before(sel);
+    const aj = f.elements.provas_alvo.parentElement.querySelector('label'); if (aj) aj.textContent = 'Próximas provas: escolha da lista ou escreva (nome, data, distância)';
+  });
+}
+
 // ---- Atleta: editar o próprio perfil
 function atletaMeuPerfil(a, corpo) {
   const campos = [
@@ -1766,15 +1779,16 @@ function atletaMeuPerfil(a, corpo) {
     { k: 'intervals_id', label: 'Seu ID no intervals.icu', ph: 'i123456', ajuda: 'Começa com "i" seguido de números. Não usa? Deixe em branco. O passo a passo está em Meu treino.' },
   ];
   const ini = { ...a, inicio_corrida: a.inicio_corrida ? a.inicio_corrida.slice(0, 7) : '' };
-  poe(limpa(corpo), h('div', { class: 'card' }, h('h2', null, 'Meu perfil'),
-    h('p', { class: 'mudo' }, 'Mudou alguma coisa? Atualize aqui. A Daiane é avisada da alteração. Plano e serviços são ajustados com ela.'),
-    formulario(campos, ini, async (v) => {
+  const fp = formulario(campos, ini, async (v) => {
       v.categoria = categoriaCBAT(v.nascimento, v.sexo)?.cat || null;
       if (v.inicio_corrida) v.inicio_corrida = v.inicio_corrida.slice(0, 7) + '-01';
       if (v.intervals_id !== undefined) { const id = normalizaIntervals(v.intervals_id); if (id === false) return toast('ID do intervals.icu inválido. Ex.: i123456', true); v.intervals_id = id; }
       await q(sb.from('atletas').update(v).eq('id', a.id));
       Object.assign(a, v); toast('Perfil atualizado.');
-    }, 'Salvar alterações')));
+    }, 'Salvar alterações');
+  anexaSeletorProvas(fp);
+  poe(limpa(corpo), h('div', { class: 'card' }, h('h2', null, 'Meu perfil'),
+    h('p', { class: 'mudo' }, 'Mudou alguma coisa? Atualize aqui. A Daiane é avisada da alteração. Plano e serviços são ajustados com ela.'), fp));
 }
 
 iniciar();
