@@ -262,7 +262,8 @@ function telaLogin() {
 function telaPendente() {
   poe(limpa($app), h('div', { class: 'card login' }, h('h2', null, 'Acesso em liberação'),
     h('p', null, 'Seu login foi criado com o e-mail ', h('strong', null, S.session.user.email), '.'),
-    h('p', { class: 'mudo' }, 'A equipe Aprumo precisa liberar o seu acesso. Se você já é atleta ou profissional da Aprumo, confirme com a Daiane qual e-mail foi cadastrado.')));
+    h('p', { class: 'mudo' }, 'A equipe Aprumo precisa liberar o seu acesso. Se você já é atleta ou profissional da Aprumo, confirme com a Daiane qual e-mail foi cadastrado.'),
+    h('div', { class: 'acoes', style: 'justify-content:center' }, h('button', { class: 'sec', onclick: () => { S.perfil = null; S.atleta = null; render(); } }, 'Já fui liberado, atualizar'))));
 }
 
 // =====================================================================
