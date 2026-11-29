@@ -13,7 +13,9 @@ ver('admin painel');
 for (const a of ['ficha','servicos','equipe','plano','provas','briefings','perfil','relatorios','documentos','checkins']) { await ir('#/a/a1/'+a); ver('admin a1 '+a); }
 await ir('#/a/a3/equipe'); ver('admin a3 equipe (só planejamento)');
 await ir('#/atletas'); ver('admin atletas'); await ir('#/equipe'); ver('admin equipe');
-await ir('#/produtos'); ver('admin produtos'); await ir('#/coletivos'); ver('admin coletivos'); await ir('#/ev/e1'); ver('admin evento e1');
+await ir('#/produtos'); ver('admin produtos'); console.log(txt().includes('Pilar Mental')?'✓ Pilar Mental':'✗ nome Pilar Mental');
+await ir('#/calendario'); ver('admin calendário'); console.log(txt().includes('Paraty by UTMB 53k · 3 atletas')?'✓ calendário cruza 3 atletas na mesma prova':'✗ cruzamento calendário');
+[...d.querySelectorAll('#app button')].find(b=>b.textContent==='Criar coletivo').click(); await z(300); const fe=[...d.querySelectorAll('#app form')][0]; console.log(fe && fe.elements.titulo.value.startsWith('Preparação Paraty')?'✓ coletivo pré-preenchido':'✗ prefill coletivo'); await ir('#/coletivos'); ver('admin coletivos'); await ir('#/ev/e1'); ver('admin evento e1');
 await perfil(1); ver('fisio inicio'); await ir('#/a/a1/visao'); console.log(txt().includes('Perfil do atleta para a equipe')?'✓ fisio vê perfil para a equipe':'✗ perfil equipe no fisio'); for (const a of ['visao','relatorios','documentos']) { await ir('#/a/a1/'+a); ver('fisio a1 '+a); }
 await perfil(2); ver('treinador inicio'); await ir('#/a/a1/visao'); ver('treinador visao'); await ir('#/coletivos'); ver('treinador coletivos'); await ir('#/ev/e2'); ver('treinador evento');
 await perfil(3); ver('parceiro inicio');

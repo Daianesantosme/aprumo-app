@@ -13,7 +13,7 @@ const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 // ---------------------------------------------------------------------
 const AREAS = {
   planejamento: 'Planejamento',
-  mentoria: 'Mentoria',
+  mentoria: 'Pilar Mental',
   perfil: 'Identificação de perfil',
   treino: 'Treino',
   fisio: 'Fisioterapia',
@@ -277,7 +277,7 @@ function desenhaTopo() {
   const r = rota()[0] || '';
   const links = [];
   const p = S.perfil;
-  if (p?.papel === 'admin') links.push(['', 'Painel'], ['atletas', 'Atletas'], ['coletivos', 'Coletivos'], ['produtos', 'Produtos'], ['equipe', 'Equipe']);
+  if (p?.papel === 'admin') links.push(['', 'Painel'], ['atletas', 'Atletas'], ['calendario', 'Calendário'], ['coletivos', 'Coletivos'], ['produtos', 'Produtos'], ['equipe', 'Equipe']);
   if (p?.papel === 'profissional') { links.push(['', 'Meus atletas']); if (p.area === 'treino') links.push(['coletivos', 'Coletivos']); }
   if (p?.papel === 'parceiro') links.push(['', 'Meus atletas']);
   if (p?.papel === 'atleta') links.push(['', 'Início']);
@@ -324,6 +324,7 @@ async function rotasAdmin() {
   if (r0 === 'a' && id) return adminAtleta(id, aba || 'ficha');
   if (r0 === 'equipe') return adminEquipe();
   if (r0 === 'produtos') return adminProdutos();
+  if (r0 === 'calendario') return adminCalendario();
   if (r0 === 'coletivos') return telaColetivos();
   if (r0 === 'ev' && id) return telaEvento(id);
   return adminPainel();
@@ -640,7 +641,8 @@ async function adminEquipe() {
     convites.some((c) => !c.usado_em) && h('div', { class: 'card rolar' }, h('h3', null, 'Convites aguardando primeiro acesso'),
       h('table', { class: 'tabela' }, h('tbody', null, convites.filter((c) => !c.usado_em).map((c) => h('tr', null,
         h('td', null, c.nome), h('td', null, c.email), h('td', null, c.area ? chipArea(c.area) : c.papel), h('td', null, c.organizacao || ''),
-        h('td', null, h('button', { class: 'leve mini', onclick: async () => { await q(sb.from('convites').delete().eq('email', c.email)); adminEquipe(); } }, 'Cancelar'))))))),
+        h('td', null, h('div', { class: 'linha' }, h('button', { class: 'sec mini', onclick: (ev) => enviarAcessoPorEmail(c.email, ev.target) }, 'Enviar acesso por e-mail'),
+          h('button', { class: 'leve mini', onclick: async () => { await q(sb.from('convites').delete().eq('email', c.email)); adminEquipe(); } }, 'Cancelar')))))))),
     h('div', { class: 'card rolar' }, h('h2', null, 'Pessoas com login'),
       h('table', { class: 'tabela' },
         h('thead', null, h('tr', null, ['Nome', 'E-mail', 'Papel', 'Área', 'Organização', 'Ativo', ''].map((t) => h('th', null, t)))),
@@ -714,8 +716,17 @@ async function secaoProvas(a, corpo, admin) {
   ];
   limpa(corpo);
   const area = h('div');
-  if (admin) poe(corpo, h('div', { class: 'card' }, h('h2', null, 'Adicionar prova'),
-    formulario(campos, {}, async (v, f) => { await q(sb.from('provas').insert({ atleta_id: a.id, ...v })); toast('Prova adicionada.'); secaoProvas(a, corpo, admin); }, 'Adicionar')));
+  if (admin) {
+    const fp = formulario(campos, {}, async (v, f) => { await q(sb.from('provas').insert({ atleta_id: a.id, ...v })); toast('Prova adicionada.'); secaoProvas(a, corpo, admin); }, 'Adicionar');
+    const { data: todas } = await sb.from('provas').select('nome,data,local,distancia_km,altimetria_m');
+    const conhecidas = [...new Map((todas || []).map((p) => [p.nome.trim().toLowerCase(), p])).values()];
+    fp.elements.nome.setAttribute('list', 'provas-conhecidas');
+    fp.elements.nome.addEventListener('change', () => { const m = conhecidas.find((p) => p.nome.trim().toLowerCase() === fp.elements.nome.value.trim().toLowerCase());
+      if (m) for (const k of ['data', 'local', 'distancia_km', 'altimetria_m']) if (!fp.elements[k].value && m[k] != null) fp.elements[k].value = m[k]; });
+    poe(corpo, h('div', { class: 'card' }, h('h2', null, 'Adicionar prova'),
+      h('p', { class: 'mudo' }, 'Ao digitar, escolha uma prova já cadastrada para outros atletas: assim o Calendário agrupa todo mundo que vai na mesma prova.'),
+      h('datalist', { id: 'provas-conhecidas' }, conhecidas.map((p) => h('option', { value: p.nome }))), fp));
+  }
   poe(corpo, area);
   if (!provas.length) return poe(area, vazio('Nenhuma prova no calendário.'));
   for (const p of provas) {
@@ -1191,10 +1202,11 @@ async function telaColetivos() {
   if (admin) condutores = await q(sb.from('perfis').select('id,nome,papel,area,organizacao').eq('ativo', true).in('papel', ['admin', 'profissional']).order('nome'));
   const opcoesCondutor = condutores.filter((p) => p.papel === 'admin' || p.area === 'treino').map((p) => [p.id, p.nome + (p.organizacao ? ` (${p.organizacao})` : '')]);
   const novo = admin && h('div', { class: 'card', style: 'display:none' }, h('h2', null, 'Novo treino coletivo'),
-    formulario(camposEvento(opcoesCondutor), { publicado: true, condutor_id: S.perfil.id }, async (v) => {
+    formulario(camposEvento(opcoesCondutor), { publicado: true, condutor_id: S.perfil.id, ...(S.prefillEvento || {}) }, async (v) => {
       if (v.vagas != null && v.vagas < 1) return toast('Vagas precisa ser 1 ou mais.', true);
       const ev = await q(sb.from('eventos').insert(v).select().single()); toast('Coletivo criado.'); location.hash = `#/ev/${ev.id}`;
     }, 'Criar coletivo'));
+  if (admin && S.prefillEvento) { novo.style.display = 'block'; S.prefillEvento = null; }
   const futuros = eventos.filter((e) => e.data >= hoje()).reverse();
   const passados = eventos.filter((e) => e.data < hoje());
   const linha = (e) => h('tr', { class: 'click', onclick: () => (location.hash = `#/ev/${e.id}`) },
@@ -1325,7 +1337,7 @@ async function roteiroAtleta(a) {
     ['equipe', 'Equipe vinculada', equipe],
     ['plano', 'Planejamento', plano],
     ['provas', 'Provas e estratégia', provas],
-    ['relatorios', 'Mentoria e acompanhamento', rel],
+    ['relatorios', 'Pilar Mental e acompanhamento', rel],
   ];
   return h('div', { class: 'card', style: 'margin-top:.75rem' }, h('div', { class: 'mudo', style: 'font-size:.8rem;font-weight:600;margin-bottom:.4rem' }, 'ROTEIRO DO ATLETA'),
     h('div', { class: 'linha' }, passos.map(([aba, rot, ok], i) => h('a', { href: `#/a/${a.id}/${aba}`, class: 'chip', style: `text-decoration:none;${ok ? 'background:#E2EFE8;color:var(--verde)' : ''}` }, `${ok ? '✓' : i + 1 + '.'} ${rot}`))));
@@ -1340,7 +1352,8 @@ function mostrarConvite(a, onde) {
   const tel = (a.telefone || '').replace(/\D/g, '');
   const bloco = h('div', { class: 'briefing-box', style: 'margin-top:.75rem' }, h('strong', null, 'Convite pronto'), caixa,
     h('div', { class: 'acoes' },
-      h('button', { type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(texto); toast('Convite copiado.'); } catch { caixa.select(); toast('Selecione e copie o texto.'); } } }, 'Copiar convite'),
+      h('button', { type: 'button', onclick: (ev) => enviarAcessoPorEmail(a.email, ev.target) }, 'Enviar acesso por e-mail'),
+      h('button', { type: 'button', class: 'sec', onclick: async () => { try { await navigator.clipboard.writeText(texto); toast('Convite copiado.'); } catch { caixa.select(); toast('Selecione e copie o texto.'); } } }, 'Copiar convite'),
       tel && h('a', { class: 'botao sec', style: 'background:#fff;color:var(--terra);border:1px solid var(--terra)', href: `https://wa.me/${tel.length <= 11 ? '55' + tel : tel}?text=${encodeURIComponent(texto)}`, target: '_blank', rel: 'noopener' }, 'Enviar pelo WhatsApp'),
       h('a', { class: 'botao leve', style: 'background:transparent;color:var(--cinza);border:1px solid var(--linha)', href: `#/a/${a.id}/ficha` }, 'Abrir ficha')));
   onde.querySelector('.briefing-box')?.remove();
@@ -1378,6 +1391,55 @@ function atletaCadastro(a) {
     h('h1', null, 'Seu cadastro na Aprumo'),
     h('p', { class: 'mudo' }, 'Essas informações são a base do seu planejamento. Quanto mais real, melhor. Só a Daiane e a sua equipe têm acesso.'),
     f));
+}
+
+
+// ---- Envia o link de acesso por e-mail (usa o e-mail de login do Supabase)
+async function enviarAcessoPorEmail(email, botao) {
+  if (botao) botao.disabled = true;
+  try {
+    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: 'https://app.aprumoendurance.com.br/', shouldCreateUser: true } });
+    if (error) return toast(traduzErro(error.message), true);
+    toast(`Link de acesso enviado para ${email}.`);
+    if (botao) botao.textContent = 'E-mail enviado ✓';
+  } finally { if (botao) setTimeout(() => (botao.disabled = false), 4000); }
+}
+
+// ---- Calendário: todas as provas dos atletas, cruzadas
+async function adminCalendario() {
+  const provas = await q(sb.from('provas').select('*,atletas(nome,status)').order('data', { nullsFirst: false }));
+  const futuras = provas.filter((p) => !p.data || p.data >= hoje());
+  const grupos = new Map();
+  for (const p of futuras) {
+    const k = `${p.data || 'sem data'}|${p.nome.trim().toLowerCase()}`;
+    if (!grupos.has(k)) grupos.set(k, { nome: p.nome.trim(), data: p.data, local: p.local, itens: [] });
+    grupos.get(k).itens.push(p);
+  }
+  const lista = [...grupos.values()];
+  const porMes = new Map();
+  for (const g of lista) { const m = g.data ? g.data.slice(0, 7) : 'sem data'; if (!porMes.has(m)) porMes.set(m, []); porMes.get(m).push(g); }
+  const nomeMes = (m) => m === 'sem data' ? 'Sem data definida' : new Date(m + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  const coincidentes = lista.filter((g) => g.itens.length > 1).sort((a, b) => b.itens.length - a.itens.length);
+  poe(limpa($app),
+    h('h1', null, 'Calendário de provas'),
+    h('p', { class: 'mudo' }, 'Todas as provas cadastradas nos planejamentos, cruzadas. Use para decidir coletivos, presença da equipe e logística.'),
+    h('div', { class: 'grade' },
+      h('div', { class: 'card' }, h('div', { class: 'num' }, lista.length), h('div', { class: 'mudo' }, 'provas no calendário')),
+      h('div', { class: 'card' }, h('div', { class: 'num' }, new Set(futuras.map((p) => p.atleta_id)).size), h('div', { class: 'mudo' }, 'atletas com prova marcada')),
+      h('div', { class: 'card' }, h('div', { class: 'num' }, coincidentes.length), h('div', { class: 'mudo' }, 'provas com 2 ou mais atletas'))),
+    coincidentes.length && h('div', { class: 'card briefing-box' }, h('h2', null, 'Onde vale um coletivo'),
+      coincidentes.map((g) => h('div', { class: 'linha entre', style: 'padding:.5rem 0;border-bottom:1px solid var(--linha)' },
+        h('div', null, h('strong', null, `${g.nome} · ${g.itens.length} atletas`), h('div', { class: 'mudo' }, [fmtData(g.data), g.local].filter(Boolean).join(' · ')),
+          h('div', { style: 'font-size:.9rem' }, g.itens.map((p) => p.atletas?.nome).join(', '))),
+        h('button', { class: 'mini', onclick: () => { S.prefillEvento = { titulo: `Preparação ${g.nome}`, tema: `Treino específico para ${g.nome}`, descricao: `Atletas com esta prova: ${g.itens.map((p) => p.atletas?.nome).join(', ')}.` }; location.hash = '#/coletivos'; } }, 'Criar coletivo')))),
+    lista.length ? [...porMes.entries()].map(([m, gs]) => h('div', { class: 'card rolar' }, h('h2', { style: 'text-transform:capitalize' }, nomeMes(m)),
+      h('table', { class: 'tabela' }, h('thead', null, h('tr', null, ['Data', 'Prova', 'Atletas', 'Prioridade'].map((t) => h('th', null, t)))),
+        h('tbody', null, gs.map((g) => h('tr', null,
+          h('td', null, fmtData(g.data)),
+          h('td', null, h('strong', null, g.nome), h('div', { class: 'mudo', style: 'font-size:.85rem' }, [g.local, [...new Set(g.itens.map((p) => p.distancia_km).filter(Boolean))].map((d) => d + ' km').join(' / ')].filter(Boolean).join(' · '))),
+          h('td', null, g.itens.map((p) => h('div', null, h('a', { href: `#/a/${p.atleta_id}/provas` }, p.atletas?.nome || '—')))),
+          h('td', null, g.itens.map((p) => h('div', null, p.prioridade ? h('span', { class: 'chip' }, p.prioridade) : '—')))))))))
+      : h('div', { class: 'card' }, vazio('Nenhuma prova cadastrada ainda. As provas entram pela aba Provas de cada atleta.')));
 }
 
 iniciar();
