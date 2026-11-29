@@ -50,8 +50,12 @@ main { max-width: 1100px; margin: 0 auto; padding: 1.25rem 1rem 4rem; }
 .chip.fisio { background: #E2EFE8; color: var(--verde); }
 .chip.nutri { background: #F6EBD3; color: #7A5B12; }
 .chip.sono { background: #E5E7F3; color: #3A4380; }
-.chip.treino { background: #F3E2DE; color: var(--terra); }
-.chip.mental { background: #EDE3F1; color: #5B3470; }
+.chip.treino { background: #FCE7DD; color: #9A4535; }
+.chip.mentoria { background: #EDE3F1; color: #5B3470; }
+.chip.planejamento { background: #F3E2DE; color: #7A3326; border: 1px solid #E2C3BB; }
+.chip.perfil { background: #EDE3F1; color: #5B3470; border: 1px dashed #C9B3D3; }
+.chip.recuperacao { background: #E0EEF0; color: #1F5E66; }
+.chip.coletivo { background: #FBF0D6; color: #6B4E0E; }
 .chip.novo { background: var(--dourado); color: #fff; }
 .chip.alerta { background: #F9DEDC; color: var(--alerta); }
 .alerta-box { border-left: 3px solid var(--alerta); background: #FDF1F0; padding: .5rem .75rem; border-radius: 6px; margin-top: .5rem; }

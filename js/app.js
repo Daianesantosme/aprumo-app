@@ -12,13 +12,20 @@ const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 // Constantes de negócio
 // ---------------------------------------------------------------------
 const AREAS = {
-  mental: 'Mental e estratégia',
-  fisio: 'Fisioterapia e fortalecimento',
+  planejamento: 'Planejamento',
+  mentoria: 'Mentoria',
+  perfil: 'Identificação de perfil',
+  treino: 'Treino',
+  fisio: 'Fisioterapia',
   nutri: 'Nutrição',
   sono: 'Sono e miofuncional',
-  treino: 'Treino',
+  recuperacao: 'Recuperação',
 };
-const AREAS_EQUIPE = ['treino', 'fisio', 'nutri', 'sono'];
+const AREAS_DAIANE = ['planejamento', 'mentoria', 'perfil'];
+const AREAS_EQUIPE = ['treino', 'fisio', 'nutri', 'sono', 'recuperacao'];
+const DIREITOS = { ...AREAS, coletivo: 'Treinos coletivos' };
+const WHATS = '5521965919904';
+const linkWhats = (txt) => `https://wa.me/${WHATS}?text=${encodeURIComponent(txt)}`;
 
 const CAMPOS_RELATORIO = {
   fisio: [
@@ -50,10 +57,24 @@ const CAMPOS_RELATORIO = {
     ['ajustes', 'Ajustes feitos ou necessários'],
     ['proximo', 'Próximo bloco'],
   ],
-  mental: [
+  recuperacao: [
+    ['tecnica', 'Técnica aplicada (liberação, massagem…)'],
+    ['regioes', 'Regiões trabalhadas'],
+    ['percepcao', 'Percepção do atleta'],
+    ['proximo', 'Próximo passo / retorno'],
+  ],
+  planejamento: [
+    ['leitura', 'Leitura do momento da temporada'],
+    ['ajustes', 'Ajustes no planejamento'],
+    ['marcos', 'Próximos marcos'],
+  ],
+  mentoria: [
     ['leitura', 'Leitura do momento'],
     ['ajustes', 'Ajustes de direção'],
     ['proximo', 'Próximo passo'],
+  ],
+  perfil: [
+    ['observacoes', 'Observações para o atleta'],
   ],
 };
 
@@ -65,7 +86,7 @@ const TIPOS_DOC = { planilha: 'Planilha de treino', dieta: 'Dieta', laudo: 'Laud
 
 const TEXTO_LGPD = `Autorizo a Aprumo Endurance a tratar os meus dados pessoais, inclusive dados de saúde, com a finalidade de planejar e acompanhar a minha preparação esportiva.
 
-Os profissionais da minha equipe recebem apenas as informações necessárias para o meu atendimento. Os dados não são vendidos nem cedidos a terceiros fora do ecossistema.
+Os profissionais da minha equipe, e os profissionais que eu mesmo indicar como parceiros, recebem apenas as informações necessárias para o meu atendimento. Os dados não são vendidos nem cedidos a terceiros fora do ecossistema.
 
 Posso pedir acesso, correção ou exclusão dos meus dados a qualquer momento pelo WhatsApp (21) 96591-9904.`;
 
@@ -218,6 +239,7 @@ async function render() {
     if (p.papel === 'admin') return rotasAdmin();
     if (p.papel === 'profissional') return rotasProfissional();
     if (p.papel === 'atleta') return rotasAtleta();
+    if (p.papel === 'parceiro') return rotasParceiro();
   } catch (e) {
     console.error(e);
     poe(limpa($app), h('div', { class: 'card' }, h('h2', null, 'Algo deu errado'), h('p', { class: 'mudo' }, traduzErro(e.message || String(e)))));
@@ -229,8 +251,9 @@ function desenhaTopo() {
   const r = rota()[0] || '';
   const links = [];
   const p = S.perfil;
-  if (p?.papel === 'admin') links.push(['', 'Painel'], ['atletas', 'Atletas'], ['equipe', 'Equipe']);
-  if (p?.papel === 'profissional') links.push(['', 'Meus atletas']);
+  if (p?.papel === 'admin') links.push(['', 'Painel'], ['atletas', 'Atletas'], ['coletivos', 'Coletivos'], ['produtos', 'Produtos'], ['equipe', 'Equipe']);
+  if (p?.papel === 'profissional') { links.push(['', 'Meus atletas']); if (p.area === 'treino') links.push(['coletivos', 'Coletivos']); }
+  if (p?.papel === 'parceiro') links.push(['', 'Meus atletas']);
   if (p?.papel === 'atleta') links.push(['', 'Início']);
   $topo.append(h('div', { class: 'barra' },
     h('a', { class: 'marca', href: '#/' }, h('span', null, '[ '), 'aprumo', h('span', null, ' ]')),
@@ -274,11 +297,18 @@ async function rotasAdmin() {
   if (r0 === 'atletas') return adminAtletas();
   if (r0 === 'a' && id) return adminAtleta(id, aba || 'ficha');
   if (r0 === 'equipe') return adminEquipe();
+  if (r0 === 'produtos') return adminProdutos();
+  if (r0 === 'coletivos') return telaColetivos();
+  if (r0 === 'ev' && id) return telaEvento(id);
   return adminPainel();
 }
 
 async function adminPainel() {
   poe(limpa($app), h('p', { class: 'carregando' }, 'Carregando painel…'));
+  const [parceiros, coletivos] = await Promise.all([
+    q(sb.from('atualizacoes_parceiro').select('*,atletas(nome)').is('lido_em', null).order('criado_em', { ascending: false }).limit(20)),
+    q(sb.from('eventos').select('*').gte('data', hoje()).order('data').limit(5)),
+  ]);
   const [atletas, naoLidos, checkins, provas] = await Promise.all([
     q(sb.from('atletas').select('id,nome,status,plano,condicao').order('nome')),
     q(sb.from('relatorios').select('id,area,resumo,alertas,autor_nome,data_atendimento,atleta_id,atletas(nome)').is('lido_admin_em', null).order('criado_em', { ascending: false }).limit(30)),
@@ -291,7 +321,13 @@ async function adminPainel() {
     h('div', { class: 'grade' },
       h('div', { class: 'card' }, h('div', { class: 'num' }, ativos.length), h('div', { class: 'mudo' }, 'atletas ativos')),
       h('div', { class: 'card' }, h('div', { class: 'num' }, naoLidos.length), h('div', { class: 'mudo' }, 'relatórios para ler')),
-      h('div', { class: 'card' }, h('div', { class: 'num' }, checkins.filter((c) => (c.dor ?? 0) >= 5).length), h('div', { class: 'mudo' }, 'check-ins com dor ≥ 5 (14 dias)'))),
+      h('div', { class: 'card' }, h('div', { class: 'num' }, checkins.filter((c) => (c.dor ?? 0) >= 5).length), h('div', { class: 'mudo' }, 'check-ins com dor ≥ 5 (14 dias)')),
+      h('div', { class: 'card' }, h('div', { class: 'num' }, parceiros.length), h('div', { class: 'mudo' }, 'atualizações de parceiros'))),
+    parceiros.length && h('div', { class: 'card' }, h('h2', null, 'Atualizações de parceiros externos'),
+      parceiros.map((u) => cartaoAtualizacao(u, true, () => adminPainel()))),
+    coletivos.length && h('div', { class: 'card' }, h('h2', null, 'Próximos coletivos'),
+      h('table', { class: 'tabela' }, h('tbody', null, coletivos.map((e) => h('tr', { class: 'click', onclick: () => (location.hash = `#/ev/${e.id}`) },
+        h('td', null, fmtData(e.data)), h('td', null, h('strong', null, e.titulo)), h('td', { class: 'mudo' }, e.local || '')))))),
     h('div', { class: 'card' }, h('h2', null, 'Relatórios novos da equipe'),
       naoLidos.length ? naoLidos.map((r) => h('div', { class: 'linha entre', style: 'padding:.5rem 0;border-bottom:1px solid var(--linha)' },
         h('div', null, h('div', { class: 'linha' }, chipArea(r.area), h('strong', null, r.atletas?.nome || ''), h('span', { class: 'mudo' }, `${r.autor_nome || ''} · ${fmtData(r.data_atendimento)}`), r.alertas && h('span', { class: 'chip alerta' }, 'alerta')),
@@ -346,6 +382,7 @@ function camposFicha() {
     { k: 'objetivo', label: 'Objetivo principal', tipo: 'textarea', linhas: 3 },
     { k: 'historico', label: 'Histórico esportivo e de saúde relevante', tipo: 'textarea' },
     { k: 'rotina', label: 'Rotina (trabalho, família, horários disponíveis)', tipo: 'textarea', linhas: 3 },
+    { k: 'indicado_por', label: 'Indicado por', ajuda: 'Quem trouxe este atleta (parceiro, assessoria, atleta, Instagram…).' },
   ];
 }
 
@@ -357,7 +394,7 @@ async function adminAtleta(id, aba) {
     h('a', { href: '#/atletas', class: 'mudo' }, '← Atletas'),
     h('div', { class: 'linha entre' }, h('h1', { style: 'margin-top:.4rem' }, a.nome),
       h('div', { class: 'linha' }, a.plano && h('span', { class: 'chip' }, PLANOS[a.plano]), h('span', { class: 'chip' }, CONDICOES[a.condicao]), h('span', { class: 'chip' }, STATUS[a.status]))),
-    abas([['ficha', 'Ficha'], ['plano', 'Planejamento'], ['provas', 'Provas'], ['equipe', 'Equipe'], ['briefings', 'Briefings'], ['diagnostico', 'Diagnóstico'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`),
+    abas([['ficha', 'Ficha'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['plano', 'Planejamento'], ['provas', 'Provas'], ['briefings', 'Briefings'], ['perfil', 'Perfil (Eneagrama)'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`),
     corpo);
   const mapa = {
     ficha: () => adminFicha(a, corpo),
@@ -365,7 +402,9 @@ async function adminAtleta(id, aba) {
     provas: () => secaoProvas(a, corpo, true),
     equipe: () => adminEquipeAtleta(a, corpo),
     briefings: () => adminBriefings(a, corpo),
+    perfil: () => adminDiagnostico(a, corpo),
     diagnostico: () => adminDiagnostico(a, corpo),
+    servicos: () => adminServicos(a, corpo),
     relatorios: () => secaoRelatorios(a, corpo, { podeEscrever: true, areas: Object.keys(AREAS) }),
     documentos: () => secaoDocumentos(a, corpo, { podeEnviar: true }),
     checkins: () => secaoCheckins(a, corpo, false),
@@ -392,13 +431,23 @@ function adminFicha(a, corpo) {
 }
 
 async function adminEquipeAtleta(a, corpo) {
-  const [vinculos, profs] = await Promise.all([
+  const [vinculos, profs, dir] = await Promise.all([
     q(sb.from('vinculos').select('*,perfis(nome,organizacao)').eq('atleta_id', a.id).order('criado_em', { ascending: false })),
     q(sb.from('perfis').select('id,nome,area,organizacao').eq('papel', 'profissional').eq('ativo', true).order('nome')),
+    q(sb.rpc('direitos', { p_atleta: a.id })),
   ]);
+  const direitos = dir || [];
   limpa(corpo);
+  const daDaiane = AREAS_DAIANE.filter((x) => direitos.includes(x));
+  poe(corpo, h('div', { class: 'card' }, h('div', { class: 'linha' }, h('strong', null, 'Daiane Santos'),
+    daDaiane.length ? daDaiane.map(chipArea) : h('span', { class: 'mudo' }, 'Nenhum serviço da Daiane contratado'))));
   for (const area of AREAS_EQUIPE) {
     const atual = vinculos.find((v) => v.area === area && v.ativo);
+    if (!direitos.includes(area)) {
+      poe(corpo, h('div', { class: 'card', style: 'opacity:.6' }, h('div', { class: 'linha entre' }, h('div', { class: 'linha' }, chipArea(area), h('span', { class: 'mudo' }, 'Não contratado')),
+        atual ? h('span', { class: 'chip alerta' }, `Vínculo ativo com ${atual.perfis?.nome || '—'} sem serviço contratado`) : h('a', { href: `#/a/${a.id}/servicos`, class: 'mudo' }, 'Adicionar em Serviços →'))));
+      continue;
+    }
     const daArea = profs.filter((p) => p.area === area && p.id !== atual?.profissional_id);
     const sel = h('select', null, h('option', { value: '' }, daArea.length ? 'Escolher profissional…' : 'Nenhum profissional desta área cadastrado'),
       daArea.map((p) => h('option', { value: p.id }, p.nome + (p.organizacao ? ` (${p.organizacao})` : ''))));
@@ -424,13 +473,15 @@ async function adminEquipeAtleta(a, corpo) {
         } }, 'Encerrar')),
       h('div', { class: 'campos', style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:.6rem;margin-top:.75rem' }, sel, atual ? motivo : null, h('div', null, bt))));
   }
-  poe(corpo, h('div', { class: 'card' }, h('h2', null, 'Treinador ou assessoria fora do sistema'),
-    h('p', { class: 'mudo' }, 'Use quando o treino é feito com um treinador ou assessoria que ainda não tem login na Aprumo.'),
+  poe(corpo, h('div', { class: 'card' }, h('h2', null, 'Profissionais fora da Aprumo'),
+    h('p', { class: 'mudo' }, 'Quem atende o atleta sem login no sistema: treinador ou assessoria que ainda não entrou, liberação miofascial, massagem, médico etc.'),
     formulario([
       { k: 'treinador_nome', label: 'Treinador' },
       { k: 'treinador_assessoria', label: 'Assessoria' },
-      { k: 'treinador_contato', label: 'Contato' },
+      { k: 'treinador_contato', label: 'Contato do treinador' },
+      { k: 'outros_profissionais', label: 'Outros profissionais (nome, especialidade, contato)', tipo: 'textarea', linhas: 3, ph: 'Ex.: Ana Souza — liberação miofascial — (21) 9…' },
     ], a, async (v) => { await q(sb.from('atletas').update(v).eq('id', a.id)); Object.assign(a, v); toast('Salvo.'); }, 'Salvar')));
+  await secaoParceirosAtleta(a, corpo);
   const antigos = vinculos.filter((v) => !v.ativo);
   if (antigos.length) poe(corpo, h('div', { class: 'card' }, h('h3', null, 'Histórico de vínculos'),
     h('table', { class: 'tabela' }, h('tbody', null, antigos.map((v) => h('tr', null, h('td', null, chipArea(v.area)), h('td', null, v.perfis?.nome),
@@ -438,9 +489,11 @@ async function adminEquipeAtleta(a, corpo) {
 }
 
 async function adminBriefings(a, corpo) {
-  const lista = await q(sb.from('briefings').select('*').eq('atleta_id', a.id));
-  poe(limpa(corpo), h('p', { class: 'mudo' }, 'Direcionamento que cada profissional vê antes de atender. Escreva a conduta (o que fazer e como lidar com o atleta), sem tipo, número ou termos do Eneagrama. O atleta não vê esta aba.'));
-  for (const area of AREAS_EQUIPE) {
+  const [lista, dir] = await Promise.all([q(sb.from('briefings').select('*').eq('atleta_id', a.id)), q(sb.rpc('direitos', { p_atleta: a.id }))]);
+  const areasB = AREAS_EQUIPE.filter((x) => (dir || []).includes(x));
+  poe(limpa(corpo), h('p', { class: 'mudo' }, 'Direcionamento que cada profissional vê antes de atender. Escreva a conduta (o que fazer e como lidar com o atleta), sem tipo, número ou termos do Eneagrama. O atleta não vê esta aba. Parceiros externos recebem o resumo na aba Equipe.'));
+  if (!areasB.length) poe(corpo, vazio('Este atleta não tem serviços com profissional contratados. Veja a aba Serviços.'));
+  for (const area of areasB) {
     const b = lista.find((x) => x.area === area);
     poe(corpo, h('div', { class: 'card' }, h('div', { class: 'linha entre' }, chipArea(area), b && h('span', { class: 'mudo' }, `Atualizado em ${fmtDataHora(b.atualizado_em)}`)),
       formulario([{ k: 'conteudo', label: 'Briefing', tipo: 'textarea', linhas: 6, ph: 'Ex.: Treinos de alta exigência rendem mais em grupo. Explique o porquê de cada ajuste; ordem sem motivo gera resistência.' }],
@@ -453,17 +506,31 @@ async function adminBriefings(a, corpo) {
 
 async function adminDiagnostico(a, corpo) {
   const d = await q(sb.from('diagnosticos').select('*').eq('atleta_id', a.id).maybeSingle());
-  poe(limpa(corpo), h('div', { class: 'card' }, h('h2', null, 'Diagnóstico'),
-    h('p', { class: 'mudo' }, 'Visível só para a administração. Profissionais e atleta não acessam esta aba em nenhuma hipótese. O relatório do atleta vai em Documentos, marcado como visível para ele.'),
+  poe(limpa(corpo), h('div', { class: 'card' }, h('h2', null, 'Identificação de perfil (Eneagrama)'),
+    h('p', { class: 'mudo' }, 'Visível só para você. Profissionais, parceiros e atleta não acessam esta aba em nenhuma hipótese. O relatório do atleta vai em Documentos, sem termos do Eneagrama; os eixos abaixo alimentam os briefings de cada profissional.'),
     formulario([
-      { k: 'data_entrevista', label: 'Data da entrevista', tipo: 'date' },
-      { k: 'tipo', label: 'Tipo' }, { k: 'asa', label: 'Asa' }, { k: 'subtipo', label: 'Subtipo' }, { k: 'nivel', label: 'Nível de consciência' },
-      { k: 'sabotadores', label: 'Sabotadores e padrões de risco', tipo: 'textarea' },
-      { k: 'notas_internas', label: 'Notas internas', tipo: 'textarea', linhas: 8 },
+      { k: 'investigando', label: 'Investigando a Personalidade — resultado', tipo: 'textarea', linhas: 2, ph: 'Ex.: A 3 · C 7 · E 6 …' },
+      { k: 'riso_hudson', label: 'Riso-Hudson (Grupos I e II)', tipo: 'textarea', linhas: 2 },
+      { k: 'data_entrevista', label: 'Entrevista', tipo: 'date' },
+      { k: 'auto_observacao_inicio', label: 'Início da auto-observação', tipo: 'date' },
+      { k: 'devolutiva_data', label: 'Devolutiva', tipo: 'date' },
+      { k: 'hipoteses', label: 'Hipóteses (4 possibilidades entre os 27 subtipos)', tipo: 'textarea', linhas: 3 },
+      { k: 'tipo', label: 'Tipo (fechado na devolutiva)' },
+      { k: 'subtipo', label: 'Subtipo', tipo: 'select', opcoes: [['Conservação', 'Conservação'], ['Social', 'Social'], ['Sexual', 'Sexual']] },
+      { k: 'asa', label: 'Asa' },
+      { k: 'nivel', label: 'Nível de consciência' },
+      { k: 'contratipo', label: 'Contratipo', tipo: 'check' },
+      { k: 'eixo_prova', label: 'Comportamento em prova e sob fadiga', tipo: 'textarea', linhas: 3 },
+      { k: 'eixo_treino', label: 'Relação com o treino', tipo: 'textarea', linhas: 3 },
+      { k: 'eixo_vinculo', label: 'Ego, comparação e vínculo com o treinador', tipo: 'textarea', linhas: 3 },
+      { k: 'eixo_risco', label: 'Risco de lesão e esgotamento', tipo: 'textarea', linhas: 3 },
+      { k: 'eixo_adesao', label: 'Adesão a nutrição e prevenção', tipo: 'textarea', linhas: 3 },
+      { k: 'sabotadores', label: 'Sabotadores e padrões de risco', tipo: 'textarea', linhas: 3 },
+      { k: 'notas_internas', label: 'Notas internas', tipo: 'textarea', linhas: 6 },
     ], d || {}, async (v) => {
       await q(sb.from('diagnosticos').upsert({ atleta_id: a.id, ...v }, { onConflict: 'atleta_id' }));
-      toast('Diagnóstico salvo.');
-    }, 'Salvar diagnóstico')));
+      toast('Perfil salvo.');
+    }, 'Salvar perfil')));
 }
 
 async function adminEquipe() {
@@ -471,20 +538,20 @@ async function adminEquipe() {
     q(sb.from('perfis').select('*').order('papel').order('nome')),
     q(sb.from('convites').select('*').order('criado_em', { ascending: false })),
   ]);
-  const papeis = [['admin', 'Admin'], ['profissional', 'Profissional'], ['atleta', 'Atleta'], ['pendente', 'Pendente']];
+  const papeis = [['admin', 'Admin'], ['profissional', 'Profissional'], ['parceiro', 'Parceiro externo'], ['atleta', 'Atleta'], ['pendente', 'Pendente']];
   const areasSel = opcoes(AREAS);
   poe(limpa($app), 
     h('h1', null, 'Equipe e acessos'),
-    h('div', { class: 'card' }, h('h2', null, 'Convidar profissional'),
+    h('div', { class: 'card' }, h('h2', null, 'Convidar profissional ou parceiro'),
       h('p', { class: 'mudo' }, 'Cadastre o e-mail antes. Quando a pessoa entrar pela primeira vez com esse e-mail, o acesso já vem configurado. Atletas não passam por aqui: o cadastro deles fica em Atletas.'),
       formulario([
         { k: 'email', label: 'E-mail', tipo: 'email', req: true },
         { k: 'nome', label: 'Nome', req: true },
-        { k: 'papel', label: 'Papel', tipo: 'select', opcoes: [['profissional', 'Profissional'], ['admin', 'Admin']], vazio: false },
+        { k: 'papel', label: 'Papel', tipo: 'select', opcoes: [['profissional', 'Profissional da Aprumo'], ['parceiro', 'Parceiro externo (acesso restrito)'], ['admin', 'Admin']], vazio: false, ajuda: 'Parceiro externo vê só o resumo que você escrever e as provas do atleta, e envia atualizações para você.' },
         { k: 'area', label: 'Área', tipo: 'select', opcoes: areasSel, ajuda: 'Obrigatória para profissional.' },
         { k: 'organizacao', label: 'Assessoria / clínica', ajuda: 'Ex.: nome da assessoria parceira.' },
       ], { papel: 'profissional' }, async (v) => {
-        if (v.papel === 'profissional' && !v.area) return toast('Escolha a área do profissional.', true);
+        if (v.papel === 'profissional' && (!v.area || AREAS_DAIANE.includes(v.area))) return toast('Escolha a área do profissional (treino, fisioterapia, nutrição, sono ou recuperação).', true);
         v.email = v.email.toLowerCase();
         await q(sb.from('convites').insert(v));
         toast('Convite registrado. Avise a pessoa para entrar com esse e-mail.');
@@ -730,11 +797,12 @@ async function secaoCheckins(a, corpo, podeEnviar) {
 }
 
 async function cartaoEquipe(a) {
-  const { data } = await sb.rpc('equipe', { p_atleta: a.id });
+  const [{ data }, { data: dir }] = await Promise.all([sb.rpc('equipe', { p_atleta: a.id }), sb.rpc('direitos', { p_atleta: a.id })]);
   const lista = data || [];
+  const daDaiane = AREAS_DAIANE.filter((x) => (dir || []).includes(x));
   const externo = a.treinador_nome || a.treinador_assessoria;
   return h('div', { class: 'card' }, h('h3', null, 'Equipe'),
-    h('div', { class: 'linha', style: 'margin-bottom:.4rem' }, chipArea('mental'), h('span', null, 'Daiane Santos')),
+    h('div', { class: 'linha', style: 'margin-bottom:.4rem' }, daDaiane.length ? daDaiane.map(chipArea) : chipArea('planejamento'), h('span', null, 'Daiane Santos')),
     lista.map((m) => h('div', { class: 'linha', style: 'margin-bottom:.4rem' }, chipArea(m.area), h('span', null, m.nome, m.organizacao ? ` · ${m.organizacao}` : ''))),
     externo && !lista.some((m) => m.area === 'treino') && h('div', { class: 'linha' }, chipArea('treino'), h('span', null, [a.treinador_nome, a.treinador_assessoria].filter(Boolean).join(' · '))));
 }
@@ -745,6 +813,8 @@ async function cartaoEquipe(a) {
 async function rotasProfissional() {
   const [r0, id, aba] = rota();
   if (r0 === 'a' && id) return profAtleta(id, aba || 'visao');
+  if (r0 === 'coletivos') return telaColetivos();
+  if (r0 === 'ev' && id) return telaEvento(id);
   return profInicio();
 }
 
@@ -797,7 +867,8 @@ async function rotasAtleta() {
   const atual = aba || 'inicio';
   const corpo = h('div');
   poe(limpa($app), h('h1', null, `Olá, ${a.nome.split(' ')[0]}`),
-    abas([['inicio', 'Início'], ['plano', 'Meu planejamento'], ['provas', 'Provas'], ['checkin', 'Check-in'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos']], atual, '#/eu'), corpo);
+    abas([['inicio', 'Início'], ['plano', 'Meu planejamento'], ['provas', 'Provas'], ['checkin', 'Check-in'], ['coletivos', 'Coletivos'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos']], atual, '#/eu'), corpo);
+  if (atual === 'coletivos') return atletaColetivos(a, corpo);
   if (atual === 'plano') return secaoPlanos(a, corpo, false);
   if (atual === 'provas') return secaoProvas(a, corpo, false);
   if (atual === 'checkin') return secaoCheckins(a, corpo, true);
@@ -819,7 +890,8 @@ async function rotasAtleta() {
           : vazio('Em preparação.')),
       h('div', { class: 'card' }, h('h3', null, 'Próximas provas'),
         provas.length ? provas.map((p) => h('div', { style: 'margin-bottom:.4rem' }, h('strong', null, p.nome), h('div', { class: 'mudo' }, fmtData(p.data)))) : vazio('Nenhuma prova no calendário.')),
-      await cartaoEquipe(a)));
+      await cartaoEquipe(a)),
+    await cartaoServicos(a));
 }
 
 function atletaConsentimento(a) {
@@ -840,6 +912,302 @@ function atletaConsentimento(a) {
     h('div', { class: 'briefing-box pre', style: 'margin:1rem 0' }, TEXTO_LGPD),
     h('label', { class: 'check', for: 'aceite' }, chk, 'Li e autorizo o uso dos meus dados nas condições acima.'),
     h('div', { class: 'acoes' }, bt)));
+}
+
+
+// =====================================================================
+// v0.2 — SERVIÇOS, PRODUTOS, PARCEIROS, COLETIVOS, VITRINE
+// =====================================================================
+const chipDireito = (d) => h('span', { class: 'chip ' + d }, DIREITOS[d] || d);
+const ativoHoje = (ap) => ap.inicio <= hoje() && (!ap.fim || ap.fim >= hoje());
+
+// ---- Admin: serviços contratados pelo atleta
+async function adminServicos(a, corpo) {
+  const [lista, produtos] = await Promise.all([
+    q(sb.from('atleta_produtos').select('*,produtos(nome,tipo,direitos)').eq('atleta_id', a.id).order('inicio', { ascending: false })),
+    q(sb.from('produtos').select('*').eq('ativo', true).order('ordem')),
+  ]);
+  const vigentes = lista.filter(ativoHoje);
+  const direitos = [...new Set(vigentes.flatMap((x) => x.produtos?.direitos || []))];
+  poe(limpa(corpo),
+    h('div', { class: 'card' }, h('h2', null, 'O que este atleta tem hoje'),
+      direitos.length ? h('div', { class: 'linha' }, Object.keys(DIREITOS).filter((d) => direitos.includes(d)).map(chipDireito))
+        : vazio('Nenhum serviço vigente. Sem serviço, não dá para vincular profissionais.'),
+      h('p', { class: 'mudo', style: 'margin-top:.6rem' }, 'Os serviços definem quais profissionais podem ser vinculados e o que o atleta acessa. O que ele não tem aparece para ele como vitrine.')),
+    h('div', { class: 'card' }, h('h2', null, 'Adicionar produto'),
+      produtos.length ? formulario([
+        { k: 'produto_id', label: 'Produto', tipo: 'select', req: true, opcoes: produtos.map((p) => [p.id, `${p.nome} (${p.tipo})`]) },
+        { k: 'inicio', label: 'Início', tipo: 'date', req: true },
+        { k: 'fim', label: 'Fim (vazio = sem prazo)', tipo: 'date' },
+        { k: 'observacao', label: 'Observação', ph: 'Ex.: pago via Greenn, pro bono, cortesia…' },
+      ], { inicio: hoje() }, async (v) => {
+        await q(sb.from('atleta_produtos').insert({ atleta_id: a.id, ...v }));
+        toast('Produto adicionado.'); adminServicos(a, corpo);
+      }, 'Adicionar') : h('p', null, 'Nenhum produto cadastrado. ', h('a', { href: '#/produtos' }, 'Cadastrar produtos →'))),
+    h('div', { class: 'card rolar' }, h('h2', null, 'Histórico'),
+      lista.length ? h('table', { class: 'tabela' },
+        h('thead', null, h('tr', null, ['Produto', 'Serviços', 'Período', 'Obs.', ''].map((t) => h('th', null, t)))),
+        h('tbody', null, lista.map((x) => h('tr', null,
+          h('td', null, h('strong', null, x.produtos?.nome || '—'), h('div', { class: 'mudo', style: 'font-size:.8rem' }, ativoHoje(x) ? 'vigente' : 'encerrado')),
+          h('td', null, h('div', { class: 'linha' }, (x.produtos?.direitos || []).map(chipDireito))),
+          h('td', { class: 'mudo' }, `${fmtData(x.inicio)} a ${x.fim ? fmtData(x.fim) : 'sem prazo'}`),
+          h('td', { class: 'mudo' }, x.observacao || ''),
+          h('td', null, ativoHoje(x) && h('button', { class: 'leve mini', onclick: async () => {
+            await q(sb.from('atleta_produtos').update({ fim: hoje() }).eq('id', x.id));
+            toast('Encerrado hoje. Revise os vínculos na aba Equipe.'); adminServicos(a, corpo);
+          } }, 'Encerrar')))))) : vazio('Nenhum produto ainda.')));
+}
+
+// ---- Admin: catálogo de produtos (pacotes e avulsos)
+async function adminProdutos() {
+  const lista = await q(sb.from('produtos').select('*').order('ordem').order('nome'));
+  const camposProd = (p = {}) => [
+    { k: 'nome', label: 'Nome', req: true },
+    { k: 'tipo', label: 'Tipo', tipo: 'select', vazio: false, opcoes: [['pacote', 'Pacote (tier)'], ['avulso', 'Avulso']] },
+    { k: 'preco', label: 'Preço (R$)', tipo: 'number' },
+    { k: 'ordem', label: 'Ordem na vitrine', tipo: 'number' },
+    { k: 'descricao', label: 'Descrição (aparece na vitrine do atleta)', tipo: 'textarea', linhas: 2 },
+    ...Object.keys(DIREITOS).map((d) => ({ k: 'd_' + d, label: DIREITOS[d], tipo: 'check' })),
+    { k: 'ativo', label: 'Ativo (aparece para venda)', tipo: 'check', padrao: true },
+  ];
+  const valores = (p) => ({ ...p, ...Object.fromEntries(Object.keys(DIREITOS).map((d) => ['d_' + d, (p.direitos || []).includes(d)])) });
+  const montar = (v) => {
+    const out = { nome: v.nome, tipo: v.tipo, preco: v.preco, ordem: v.ordem ?? 0, descricao: v.descricao, ativo: v.ativo, direitos: Object.keys(DIREITOS).filter((d) => v['d_' + d]) };
+    return out;
+  };
+  const novo = h('div', { class: 'card', style: 'display:none' }, h('h2', null, 'Novo produto'),
+    formulario(camposProd(), { tipo: 'pacote', ativo: true, d_planejamento: true }, async (v) => {
+      const m = montar(v); if (!m.direitos.length) return toast('Marque ao menos um serviço.', true);
+      await q(sb.from('produtos').insert(m)); toast('Produto criado.'); adminProdutos();
+    }, 'Criar produto'));
+  poe(limpa($app),
+    h('div', { class: 'linha entre' }, h('h1', null, 'Produtos'), h('button', { onclick: () => (novo.style.display = 'block') }, '+ Novo produto')),
+    h('p', { class: 'mudo' }, 'Pacotes (tiers) e avulsos. Cada produto libera serviços. Você altera aqui sem precisar de programador; o que mudar vale para todos os atletas com aquele produto.'),
+    novo,
+    ['pacote', 'avulso'].map((tipo) => h('div', null, h('h2', { style: 'margin-top:1.2rem' }, tipo === 'pacote' ? 'Pacotes' : 'Avulsos'),
+      lista.filter((p) => p.tipo === tipo).map((p) => {
+        const card = h('div', { class: 'card' });
+        const ver = () => poe(limpa(card), h('div', { class: 'linha entre' },
+          h('div', null, h('div', { class: 'linha' }, h('strong', null, p.nome), !p.ativo && h('span', { class: 'chip' }, 'inativo'), p.preco != null && h('span', { class: 'mudo' }, `R$ ${Number(p.preco).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`)),
+            p.descricao && h('div', { class: 'mudo' }, p.descricao),
+            h('div', { class: 'linha', style: 'margin-top:.4rem' }, (p.direitos || []).map(chipDireito))),
+          h('button', { class: 'leve mini', onclick: editar }, 'Editar')));
+        const editar = () => poe(limpa(card), formulario(camposProd(p), valores(p), async (v) => {
+          const m = montar(v); if (!m.direitos.length) return toast('Marque ao menos um serviço.', true);
+          await q(sb.from('produtos').update(m).eq('id', p.id)); Object.assign(p, m); toast('Salvo.'); ver();
+        }, 'Salvar', h('button', { type: 'button', class: 'leve', onclick: ver }, 'Cancelar')));
+        ver(); return card;
+      }), !lista.some((p) => p.tipo === tipo) && vazio('Nenhum.'))));
+}
+
+// ---- Admin: parceiros externos do atleta (na aba Equipe)
+async function secaoParceirosAtleta(a, corpo) {
+  const [vinc, parceiros, atualizacoes] = await Promise.all([
+    q(sb.from('parceiros_atleta').select('*,perfis(nome,organizacao,area)').eq('atleta_id', a.id).order('criado_em')),
+    q(sb.from('perfis').select('id,nome,organizacao,area').eq('papel', 'parceiro').eq('ativo', true).order('nome')),
+    q(sb.from('atualizacoes_parceiro').select('*').eq('atleta_id', a.id).order('criado_em', { ascending: false }).limit(20)),
+  ]);
+  const card = h('div', { class: 'card' }, h('h2', null, 'Parceiros externos'),
+    h('p', { class: 'mudo' }, 'Acesso restrito: o parceiro vê só o resumo abaixo e as próximas provas do atleta. Ele não vê relatórios, check-ins, documentos nem o planejamento. Ele envia atualizações, que só você lê.'));
+  for (const v of vinc) {
+    poe(card, h('div', { style: 'border-top:1px solid var(--linha);padding-top:.75rem;margin-top:.75rem' },
+      h('div', { class: 'linha entre' }, h('div', { class: 'linha' }, v.perfis?.area && chipArea(v.perfis.area), h('strong', null, v.perfis?.nome || '—'), v.perfis?.organizacao && h('span', { class: 'mudo' }, v.perfis.organizacao), !v.ativo && h('span', { class: 'chip' }, 'desativado')),
+        h('button', { class: 'leve mini', onclick: async () => { await q(sb.from('parceiros_atleta').update({ ativo: !v.ativo }).eq('id', v.id)); adminEquipeAtleta(a, corpo); } }, v.ativo ? 'Desativar acesso' : 'Reativar')),
+      formulario([{ k: 'resumo', label: 'Resumo que o parceiro vê', tipo: 'textarea', linhas: 4, ph: 'Objetivo, fase atual, provas-alvo, o que você precisa que ele observe.' }], v, async (val) => {
+        await q(sb.from('parceiros_atleta').update({ resumo: val.resumo || '' }).eq('id', v.id)); toast('Resumo salvo.');
+      }, 'Salvar resumo')));
+  }
+  const disponiveis = parceiros.filter((p) => !vinc.some((v) => v.parceiro_id === p.id));
+  if (disponiveis.length) poe(card, h('div', { style: 'border-top:1px solid var(--linha);padding-top:.75rem;margin-top:.75rem' },
+    formulario([{ k: 'parceiro_id', label: 'Dar acesso a um parceiro', tipo: 'select', req: true, opcoes: disponiveis.map((p) => [p.id, p.nome + (p.organizacao ? ` (${p.organizacao})` : '')]) }], {}, async (v) => {
+      await q(sb.from('parceiros_atleta').insert({ atleta_id: a.id, parceiro_id: v.parceiro_id })); toast('Parceiro vinculado. Escreva o resumo.'); adminEquipeAtleta(a, corpo);
+    }, 'Vincular parceiro')));
+  else if (!vinc.length) poe(card, vazio('Nenhum parceiro externo cadastrado. Convide em Equipe, com o papel "Parceiro externo".'));
+  if (atualizacoes.length) poe(card, h('h3', { style: 'margin-top:1rem' }, 'Atualizações recebidas'), atualizacoes.map((u) => cartaoAtualizacao(u, true, () => adminEquipeAtleta(a, corpo))));
+  poe(corpo, card);
+}
+
+function cartaoAtualizacao(u, admin, aoMudar) {
+  return h('div', { style: 'padding:.6rem 0;border-bottom:1px solid var(--linha)' },
+    h('div', { class: 'linha entre' },
+      h('div', { class: 'linha' }, h('strong', null, u.parceiro_nome || 'Parceiro'), u.atletas?.nome && h('span', null, '· ' + u.atletas.nome), h('span', { class: 'mudo' }, fmtDataHora(u.criado_em)), admin && !u.lido_em && h('span', { class: 'chip novo' }, 'novo')),
+      h('div', { class: 'linha' },
+        (u.caminho || u.link) && h('button', { class: 'sec mini', onclick: () => abrirArquivo(u) }, 'Abrir anexo'),
+        admin && !u.lido_em && h('button', { class: 'leve mini', onclick: async () => { await q(sb.from('atualizacoes_parceiro').update({ lido_em: new Date().toISOString() }).eq('id', u.id)); aoMudar(); } }, 'Marcar como lido'))),
+    h('div', { class: 'pre', style: 'margin-top:.3rem' }, u.texto));
+}
+
+async function abrirArquivo(x) {
+  if (x.link) { const u = seguroHttps(x.link); if (u) window.open(u, '_blank', 'noopener'); return; }
+  const { data, error } = await sb.storage.from('documentos').createSignedUrl(x.caminho, 120);
+  if (error) return toast(traduzErro(error.message), true);
+  window.open(data.signedUrl, '_blank', 'noopener');
+}
+
+async function enviarArquivo(pasta, file) {
+  if (file.size > 20 * 1024 * 1024) { toast('Arquivo maior que 20 MB.', true); return null; }
+  const nome = file.name.normalize('NFD').replace(/[^\w.\-]+/g, '_').slice(-80);
+  const caminho = `${pasta}/${crypto.randomUUID()}-${nome}`;
+  const { error } = await sb.storage.from('documentos').upload(caminho, file, { upsert: false, contentType: file.type || undefined });
+  if (error) { toast('Falha no envio: ' + traduzErro(error.message), true); return null; }
+  return caminho;
+}
+
+// ---- Parceiro externo
+async function rotasParceiro() {
+  const [lista, minhas] = await Promise.all([
+    q(sb.rpc('parceiro_painel')),
+    q(sb.from('atualizacoes_parceiro').select('*,atletas(nome)').order('criado_em', { ascending: false }).limit(30)),
+  ]);
+  poe(limpa($app), h('h1', null, 'Meus atletas'),
+    h('p', { class: 'mudo' }, 'Atletas que você acompanha junto com a Aprumo. Envie suas atualizações por aqui: elas chegam direto para a Daiane.'),
+    lista.length ? lista.map((x) => {
+      const arquivo = h('input', { type: 'file' });
+      const f = formulario([
+        { k: 'texto', label: 'Atualização', tipo: 'textarea', linhas: 3, req: true, ph: 'O que mudou no seu acompanhamento: avaliação, conduta, plano, observações.' },
+        { k: 'link', label: 'Ou link (https://…)', tipo: 'url' },
+      ], {}, async (v, form) => {
+        if (v.link && !seguroHttps(v.link)) return toast('O link precisa começar com https://', true);
+        let caminho = null;
+        if (arquivo.files[0]) { caminho = await enviarArquivo(`parceiro/${x.atleta_id}`, arquivo.files[0]); if (!caminho) return; }
+        const { error } = await sb.from('atualizacoes_parceiro').insert({ atleta_id: x.atleta_id, texto: v.texto, caminho, link: caminho ? null : v.link });
+        if (error) { if (caminho) await sb.storage.from('documentos').remove([caminho]); return toast(traduzErro(error.message), true); }
+        toast('Enviado para a Aprumo. Obrigado.'); rotasParceiro();
+      }, 'Enviar atualização');
+      f.querySelector('.campos').prepend(h('div', { class: 'cheio' }, h('label', null, 'Anexo (PDF, imagem, planilha — até 20 MB)'), arquivo));
+      return h('div', { class: 'card' }, h('h2', null, x.nome),
+        h('div', { class: 'briefing-box pre' }, x.resumo || 'A Daiane ainda não escreveu o resumo deste atleta.'),
+        (x.provas || []).length ? h('div', { style: 'margin-top:.75rem' }, h('strong', null, 'Próximas provas'),
+          x.provas.map((p) => h('div', { class: 'mudo' }, [fmtData(p.data), p.nome, p.distancia_km && `${p.distancia_km} km`, p.prioridade && `prioridade ${p.prioridade}`].filter(Boolean).join(' · ')))) : null,
+        h('h3', { style: 'margin-top:1rem' }, 'Enviar atualização'), f);
+    }) : h('div', { class: 'card' }, vazio('Nenhum atleta compartilhado com você ainda.')),
+    minhas.length && h('div', { class: 'card' }, h('h2', null, 'Atualizações enviadas'), minhas.map((u) => cartaoAtualizacao(u, false))));
+}
+
+// ---- Coletivos (admin e condutor)
+async function telaColetivos() {
+  const admin = S.perfil.papel === 'admin';
+  const eventos = await q(sb.from('eventos').select('*').order('data', { ascending: false }));
+  let condutores = [];
+  if (admin) condutores = await q(sb.from('perfis').select('id,nome,papel,area,organizacao').eq('ativo', true).in('papel', ['admin', 'profissional']).order('nome'));
+  const opcoesCondutor = condutores.filter((p) => p.papel === 'admin' || p.area === 'treino').map((p) => [p.id, p.nome + (p.organizacao ? ` (${p.organizacao})` : '')]);
+  const novo = admin && h('div', { class: 'card', style: 'display:none' }, h('h2', null, 'Novo treino coletivo'),
+    formulario(camposEvento(opcoesCondutor), { publicado: true, condutor_id: S.perfil.id }, async (v) => {
+      if (v.vagas != null && v.vagas < 1) return toast('Vagas precisa ser 1 ou mais.', true);
+      const ev = await q(sb.from('eventos').insert(v).select().single()); toast('Coletivo criado.'); location.hash = `#/ev/${ev.id}`;
+    }, 'Criar coletivo'));
+  const futuros = eventos.filter((e) => e.data >= hoje()).reverse();
+  const passados = eventos.filter((e) => e.data < hoje());
+  const linha = (e) => h('tr', { class: 'click', onclick: () => (location.hash = `#/ev/${e.id}`) },
+    h('td', null, fmtData(e.data), e.hora && ` · ${e.hora.slice(0, 5)}`), h('td', null, h('strong', null, e.titulo), e.tema && h('div', { class: 'mudo' }, e.tema)),
+    h('td', { class: 'mudo' }, e.local || ''), h('td', null, !e.publicado && h('span', { class: 'chip' }, 'rascunho')));
+  poe(limpa($app),
+    h('div', { class: 'linha entre' }, h('h1', null, admin ? 'Treinos coletivos' : 'Coletivos que você conduz'), admin && h('button', { onclick: () => (novo.style.display = 'block') }, '+ Novo coletivo')),
+    novo,
+    h('div', { class: 'card rolar' }, h('h2', null, 'Próximos'), futuros.length ? h('table', { class: 'tabela' }, h('tbody', null, futuros.map(linha))) : vazio('Nenhum coletivo marcado.')),
+    passados.length && h('div', { class: 'card rolar' }, h('h2', null, 'Realizados'), h('table', { class: 'tabela' }, h('tbody', null, passados.map(linha)))));
+}
+
+function camposEvento(opcoesCondutor) {
+  return [
+    { k: 'titulo', label: 'Título', req: true, ph: 'In-trail Floresta da Tijuca' },
+    { k: 'tema', label: 'Tema', ph: 'Técnica de descida' },
+    { k: 'data', label: 'Data', tipo: 'date', req: true },
+    { k: 'hora', label: 'Hora', tipo: 'time' },
+    { k: 'local', label: 'Local / ponto de encontro' },
+    { k: 'vagas', label: 'Vagas (vazio = sem limite)', tipo: 'number' },
+    { k: 'condutor_id', label: 'Quem conduz (com login)', tipo: 'select', opcoes: opcoesCondutor },
+    { k: 'condutor_nome', label: 'Ou condutor sem login', ph: 'Nome e assessoria' },
+    { k: 'descricao', label: 'Descrição (o que levar, nível, duração)', tipo: 'textarea', linhas: 3 },
+    { k: 'publicado', label: 'Publicado para os atletas', tipo: 'check', padrao: true },
+  ];
+}
+
+async function telaEvento(id) {
+  const admin = S.perfil.papel === 'admin';
+  const e = await q(sb.from('eventos').select('*').eq('id', id).maybeSingle());
+  if (!e) { poe(limpa($app), vazio('Coletivo não encontrado.')); return; }
+  const [{ data: inscritos }, { data: restantes }] = await Promise.all([sb.rpc('lista_inscritos', { p_evento: id }), sb.rpc('vagas_restantes', { p_evento: id })]);
+  const lista = inscritos || [];
+  const confirmados = lista.filter((i) => i.status === 'confirmado');
+  const card = h('div', { class: 'card' });
+  const ver = async () => {
+    let condutor = e.condutor_nome || '';
+    if (e.condutor_id && admin) { const c = await q(sb.from('perfis').select('nome').eq('id', e.condutor_id).maybeSingle()); condutor = c?.nome || condutor; }
+    poe(limpa(card), h('div', { class: 'linha entre' }, h('div', null,
+      h('div', { class: 'mudo' }, [fmtData(e.data), e.hora?.slice(0, 5), e.local].filter(Boolean).join(' · ')),
+      e.tema && h('p', { style: 'margin:.3rem 0' }, h('strong', null, 'Tema: '), e.tema),
+      condutor && h('p', { style: 'margin:.3rem 0' }, h('strong', null, 'Conduz: '), condutor),
+      h('p', { style: 'margin:.3rem 0' }, h('strong', null, 'Vagas: '), e.vagas ? `${confirmados.length} de ${e.vagas} (${restantes ?? 0} livres)` : `${confirmados.length} confirmados · sem limite`),
+      e.descricao && h('p', { class: 'pre mudo' }, e.descricao)),
+      admin && h('button', { class: 'leve mini', onclick: editar }, 'Editar')));
+  };
+  const editar = async () => {
+    const cond = await q(sb.from('perfis').select('id,nome,papel,area,organizacao').eq('ativo', true).in('papel', ['admin', 'profissional']).order('nome'));
+    const ops = cond.filter((p) => p.papel === 'admin' || p.area === 'treino').map((p) => [p.id, p.nome + (p.organizacao ? ` (${p.organizacao})` : '')]);
+    poe(limpa(card), formulario(camposEvento(ops), e, async (v) => {
+      await q(sb.from('eventos').update(v).eq('id', e.id)); Object.assign(e, v); toast('Salvo.'); ver();
+    }, 'Salvar', h('span', null, h('button', { type: 'button', class: 'leve', onclick: ver }, 'Cancelar'), ' ',
+      h('button', { type: 'button', class: 'perigo', onclick: async () => { if (!confirm('Apagar este coletivo e as inscrições?')) return; await q(sb.from('eventos').delete().eq('id', e.id)); location.hash = '#/coletivos'; } }, 'Apagar'))));
+  };
+  await ver();
+  poe(limpa($app), h('a', { href: '#/coletivos', class: 'mudo' }, '← Coletivos'), h('h1', { style: 'margin-top:.4rem' }, e.titulo), card,
+    h('div', { class: 'card rolar' }, h('h2', null, 'Inscritos e presença'),
+      lista.length ? h('table', { class: 'tabela' }, h('thead', null, h('tr', null, ['Atleta', 'Inscrição', 'Presença'].map((t) => h('th', null, t)))),
+        h('tbody', null, lista.map((i) => h('tr', null, h('td', null, i.nome), h('td', null, i.status === 'confirmado' ? 'Confirmado' : h('span', { class: 'mudo' }, 'Cancelou')),
+          h('td', null, i.status === 'confirmado' && h('div', { class: 'linha' },
+            [[true, 'Veio'], [false, 'Faltou']].map(([val, rot]) => h('button', { class: i.presente === val ? 'mini' : 'leve mini', onclick: async () => {
+              await q(sb.from('inscricoes').update({ presente: val }).eq('evento_id', e.id).eq('atleta_id', i.atleta_id)); telaEvento(id);
+            } }, rot)))))))) : vazio('Ninguém inscrito ainda.')));
+}
+
+// ---- Atleta: coletivos e vitrine
+async function atletaColetivos(a, corpo) {
+  const [eventos, minhas, { data: dir }, produtos] = await Promise.all([
+    q(sb.from('eventos').select('*').gte('data', hoje()).order('data')),
+    q(sb.from('inscricoes').select('*').eq('atleta_id', a.id)),
+    sb.rpc('direitos', { p_atleta: a.id }),
+    q(sb.from('produtos').select('nome,tipo,direitos').eq('ativo', true).order('ordem')),
+  ]);
+  const temDireito = (dir || []).includes('coletivo');
+  const vagas = Object.fromEntries(await Promise.all(eventos.map(async (e) => [e.id, (await sb.rpc('vagas_restantes', { p_evento: e.id })).data])));
+  poe(limpa(corpo),
+    !temDireito && h('div', { class: 'card briefing-box' }, h('strong', null, 'Treinos coletivos não fazem parte do seu plano atual.'),
+      h('p', { style: 'margin:.4rem 0' }, 'Estão disponíveis em: ', produtos.filter((p) => p.direitos.includes('coletivo')).map((p) => p.nome).join(', ') || 'consulte a Aprumo', '.'),
+      h('a', { class: 'botao', href: linkWhats(`Olá, Daiane! Quero saber como incluir os treinos coletivos no meu plano.`), target: '_blank', rel: 'noopener' }, 'Quero participar')),
+    eventos.length ? eventos.map((e) => {
+      const minha = minhas.find((i) => i.evento_id === e.id);
+      const confirmado = minha?.status === 'confirmado';
+      const lotado = e.vagas && (vagas[e.id] ?? 1) <= 0 && !confirmado;
+      return h('div', { class: 'card' }, h('div', { class: 'linha entre' },
+        h('div', null, h('strong', null, e.titulo), h('div', { class: 'mudo' }, [fmtData(e.data), e.hora?.slice(0, 5), e.local].filter(Boolean).join(' · ')),
+          e.tema && h('div', null, e.tema), e.vagas && h('div', { class: 'mudo', style: 'font-size:.85rem' }, `${Math.max(vagas[e.id] ?? 0, 0)} vagas livres`)),
+        temDireito && (confirmado
+          ? h('div', { class: 'linha' }, h('span', { class: 'chip fisio' }, 'Você vai'), h('button', { class: 'leve mini', onclick: async () => { await q(sb.from('inscricoes').update({ status: 'cancelado' }).eq('evento_id', e.id).eq('atleta_id', a.id)); atletaColetivos(a, corpo); } }, 'Cancelar'))
+          : h('button', { disabled: lotado, onclick: async () => {
+              if (minha) await q(sb.from('inscricoes').update({ status: 'confirmado' }).eq('evento_id', e.id).eq('atleta_id', a.id));
+              else await q(sb.from('inscricoes').insert({ evento_id: e.id, atleta_id: a.id }));
+              toast('Presença confirmada.'); atletaColetivos(a, corpo);
+            } }, lotado ? 'Lotado' : 'Confirmar presença'))),
+        e.descricao && h('p', { class: 'pre mudo', style: 'margin:.5rem 0 0' }, e.descricao));
+    }) : vazio('Nenhum coletivo marcado por enquanto.'));
+}
+
+async function cartaoServicos(a) {
+  const [{ data: dir }, produtos] = await Promise.all([sb.rpc('direitos', { p_atleta: a.id }), q(sb.from('produtos').select('nome,tipo,direitos,descricao').eq('ativo', true).order('ordem'))]);
+  const tem = dir || [];
+  const falta = Object.keys(DIREITOS).filter((d) => !tem.includes(d) && produtos.some((p) => p.direitos.includes(d)));
+  return h('div', { class: 'card' }, h('h3', null, 'Seus serviços'),
+    tem.length ? h('div', { class: 'linha' }, Object.keys(DIREITOS).filter((d) => tem.includes(d)).map(chipDireito)) : vazio('Nenhum serviço ativo no momento.'),
+    falta.length && h('div', { style: 'margin-top:1rem' }, h('h3', null, 'Disponível para você'),
+      falta.map((d) => {
+        const onde = produtos.filter((p) => p.direitos.includes(d));
+        const avulso = onde.find((p) => p.tipo === 'avulso');
+        return h('div', { class: 'linha entre', style: 'padding:.5rem 0;border-top:1px solid var(--linha)' },
+          h('div', null, chipDireito(d), h('div', { class: 'mudo', style: 'font-size:.85rem;margin-top:.2rem' },
+            avulso ? `Avulso: ${avulso.nome}` : `Nos pacotes: ${onde.map((p) => p.nome).join(', ')}`)),
+          h('a', { class: 'botao sec', href: linkWhats(`Olá, Daiane! Quero saber mais sobre ${DIREITOS[d]} na Aprumo.`), target: '_blank', rel: 'noopener', style: 'background:#fff;color:var(--terra);border:1px solid var(--terra)' }, 'Quero saber'));
+      })));
 }
 
 iniciar();

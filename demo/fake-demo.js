@@ -1,0 +1,182 @@
+// ===== Cliente Supabase simulado (prévia com dados fictícios) =====
+const DEMO = (() => {
+const hojeISO = new Date().toISOString().slice(0, 10);
+const dia = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+const DB = {
+  perfis: [
+    { id: 'u-adm', nome: 'Daiane Santos', email: 'falecom@daianesantos.com.br', papel: 'admin', area: null, ativo: true },
+    { id: 'u-fis', nome: 'Linaldo Nascimento', email: 'linaldo@exemplo.com', papel: 'profissional', area: 'fisio', organizacao: null, ativo: true },
+    { id: 'u-nut', nome: 'Moacir Almeida', email: 'moacir@exemplo.com', papel: 'profissional', area: 'nutri', organizacao: null, ativo: true },
+    { id: 'u-son', nome: 'Ernesto Loureiro', email: 'ernesto@exemplo.com', papel: 'profissional', area: 'sono', organizacao: null, ativo: true },
+    { id: 'u-tre', nome: 'Bruno Lima', email: 'bruno@assessoria.com', papel: 'profissional', area: 'treino', organizacao: 'Assessoria Ritmo', ativo: true },
+    { id: 'u-at1', nome: 'Carolina Mendes', email: 'carolina@exemplo.com', papel: 'atleta', ativo: true },
+    { id: 'u-par', nome: 'Renata Lopes', email: 'renata@nutriassessoria.com', papel: 'parceiro', area: 'nutri', organizacao: 'Nutri da Assessoria Ritmo', ativo: true },
+    { id: 'u-pen', nome: '', email: 'curioso@exemplo.com', papel: 'pendente', ativo: true },
+  ],
+  produtos: [
+    { id: 'pr-pil', nome: 'Piloto pro bono', tipo: 'pacote', descricao: 'Pacote da fase de testes: todos os serviços.', direitos: ['planejamento','mentoria','perfil','treino','fisio','nutri','sono','recuperacao','coletivo'], ativo: true, ordem: 1 },
+    { id: 'pr-ess', nome: 'Essencial (exemplo)', tipo: 'pacote', descricao: 'Planejamento + treino + coletivos.', direitos: ['planejamento','treino','coletivo'], ativo: true, ordem: 2, preco: null },
+    { id: 'pr-pla', nome: 'Planejamento anual', tipo: 'avulso', descricao: 'Planejamento da temporada completa.', direitos: ['planejamento'], ativo: true, ordem: 10 },
+    { id: 'pr-prv', nome: 'Planejamento de prova', tipo: 'avulso', descricao: 'Estratégia para uma prova específica.', direitos: ['planejamento'], ativo: true, ordem: 11 },
+    { id: 'pr-ene', nome: 'Identificação de perfil (Eneagrama)', tipo: 'avulso', descricao: 'Identificação e devolutiva do perfil.', direitos: ['perfil'], ativo: true, ordem: 12 },
+    { id: 'pr-fis', nome: 'Sessão de fisioterapia', tipo: 'avulso', descricao: 'Atendimento com o fisioterapeuta parceiro.', direitos: ['fisio'], ativo: true, ordem: 13 },
+    { id: 'pr-son', nome: 'Exame do sono', tipo: 'avulso', descricao: 'Avaliação de sono e miofuncional.', direitos: ['sono'], ativo: true, ordem: 14 },
+  ],
+  atleta_produtos: [
+    { id: 'ap1', atleta_id: 'a1', produto_id: 'pr-ess', inicio: '2026-11-01', fim: null, observacao: 'Pro bono (teste)' },
+    { id: 'ap2', atleta_id: 'a1', produto_id: 'pr-fis', inicio: '2026-11-01', fim: null },
+    { id: 'ap3', atleta_id: 'a1', produto_id: 'pr-ene', inicio: '2026-11-15', fim: null },
+    { id: 'ap4', atleta_id: 'a2', produto_id: 'pr-pil', inicio: '2026-11-01', fim: null },
+    { id: 'ap5', atleta_id: 'a3', produto_id: 'pr-pla', inicio: '2026-11-01', fim: null },
+  ],
+  parceiros_atleta: [{ id: 'pa1', atleta_id: 'a1', parceiro_id: 'u-par', resumo: 'Objetivo: Paraty 53k em setembro. Fase de base até fevereiro, volume subindo. Preciso que você observe a ingestão de carboidrato nos longões de sábado.', ativo: true, atualizado_em: '2026-11-29T10:00:00Z' }],
+  atualizacoes_parceiro: [{ id: 'up1', atleta_id: 'a1', parceiro_id: 'u-par', parceiro_nome: 'Renata Lopes', texto: 'Ajustei o café da manhã de sábado: +40 g de carboidrato antes do longão.', link: 'https://exemplo.com', lido_em: null, criado_em: new Date(Date.now() - 864e5).toISOString() }],
+  eventos: [
+    { id: 'e1', titulo: 'In-trail Floresta da Tijuca', tema: 'Técnica de descida', data: dia(6), hora: '06:30:00', local: 'Estacionamento da Cascatinha', condutor_id: 'u-adm', vagas: 12, publicado: true, descricao: 'Levar 500 ml de água e lanterna. Nível intermediário. 2h.' },
+    { id: 'e2', titulo: 'Treino de subida', tema: 'Força em rampa', data: dia(13), hora: '07:00:00', local: 'Vista Chinesa', condutor_id: 'u-tre', vagas: null, publicado: true },
+    { id: 'e0', titulo: 'Longão coletivo', data: dia(-7), local: 'Aterro do Flamengo', condutor_id: 'u-tre', vagas: 20, publicado: true },
+  ],
+  inscricoes: [
+    { evento_id: 'e1', atleta_id: 'a2', status: 'confirmado', presente: null },
+    { evento_id: 'e0', atleta_id: 'a1', status: 'confirmado', presente: true },
+  ],
+  convites: [{ email: 'treinador.novo@assessoria.com', nome: 'Paula Reis', papel: 'profissional', area: 'treino', organizacao: 'Assessoria Trilha Alta', usado_em: null }],
+  atletas: [
+    { id: 'a1', usuario_id: 'u-at1', nome: 'Carolina Mendes', email: 'carolina@exemplo.com', telefone: '21 90000-0001', nascimento: '1989-04-12', cidade: 'Rio de Janeiro', modalidade: 'trail', categoria: '35-39 F', plano: 'temporada', condicao: 'probono', status: 'ativo', inicio: '2026-12-01', fim: '2027-09-30',
+      objetivo: 'Completar o Paraty 53k (set/2027) forte no último terço, sem repetir a quebra da prova de 2026.', historico: 'Tendinopatia no tibial posterior esquerdo em 2025, tratada. Três provas de 21 a 30 km em trilha.', rotina: 'Trabalha 9h às 18h. Treina cedo; sábado é o dia do longão. Dois filhos.',
+      treinador_nome: null, treinador_assessoria: null, consentimento_lgpd_em: '2026-11-29T15:00:00Z', indicado_por: 'Renata Lopes (Nutri da Assessoria Ritmo)', outros_profissionais: 'Ana Souza — liberação miofascial — (21) 90000-0000' },
+    { id: 'a2', usuario_id: null, nome: 'Rafael Torres', email: 'rafael@exemplo.com', modalidade: 'asfalto', categoria: '40-44 M', plano: 'anual', condicao: 'probono', status: 'ativo', inicio: '2026-12-01',
+      objetivo: 'Baixar a maratona de 3h28 para sub 3h15 na Maratona do Rio.', historico: 'Sem lesões recentes. Platô há 2 anos.', treinador_nome: 'Gustavo Faria', treinador_assessoria: 'Equipe Pace 42', treinador_contato: 'via Instagram' },
+    { id: 'a3', usuario_id: null, nome: 'Juliana Prado', email: 'juliana@exemplo.com', modalidade: 'ambos', plano: 'continuo', condicao: 'probono', status: 'ativo', inicio: '2026-12-01', objetivo: 'Organizar a temporada e voltar a correr sem dor.' },
+  ],
+  vinculos: [
+    { id: 'v1', atleta_id: 'a1', profissional_id: 'u-tre', area: 'treino', ativo: true, inicio: '2026-12-01' },
+    { id: 'v2', atleta_id: 'a1', profissional_id: 'u-fis', area: 'fisio', ativo: true, inicio: '2026-12-01' },
+
+    { id: 'v5', atleta_id: 'a2', profissional_id: 'u-fis', area: 'fisio', ativo: true, inicio: '2026-12-02' },
+
+  ],
+  briefings: [
+    { id: 'b1', atleta_id: 'a1', area: 'fisio', conteudo: 'Ela tende a esconder dor para não "atrasar o plano". Pergunte de forma objetiva (0 a 10) e registre. Explique o porquê de cada restrição: ordem sem motivo gera resistência.', atualizado_em: '2026-11-29T10:00:00Z' },
+    { id: 'b2', atleta_id: 'a1', area: 'treino', conteudo: 'Rende mais em treinos desafiadores em grupo. Evite planilha genérica: ela precisa ver a lógica do bloco. Sinal de alerta: quando para de comentar os treinos.', atualizado_em: '2026-11-29T10:00:00Z' },
+    { id: 'b3', atleta_id: 'a1', area: 'nutri', conteudo: 'Estratégia simples e escrita. Ela abandona protocolos com muitas regras.', atualizado_em: '2026-11-29T10:00:00Z' },
+  ],
+  diagnosticos: [{ atleta_id: 'a1', data_entrevista: '2026-11-20', auto_observacao_inicio: '2026-11-21', devolutiva_data: '2026-11-28', hipoteses: '(exemplo fictício)', eixo_prova: 'Sai rápido demais quando está no grupo da frente.', notas_internas: 'Campo visível só para a administração.' }],
+  planos: [{ id: 'p1', atleta_id: 'a1', titulo: 'Temporada 2027', periodo_inicio: '2026-12-01', periodo_fim: '2027-09-30', visivel_atleta: true, atualizado_em: '2026-11-29T10:00:00Z',
+    conteudo: 'OBJETIVO\nParaty 53k (A) em setembro, com o último terço mais forte que o primeiro.\n\nFASES\n1. Dez–Fev · Base e fortalecimento. Volume progressivo, força 2x/semana com o Linaldo.\n2. Mar–Mai · Específico de subida. Prova B: 25 km em maio.\n3. Jun–Ago · Simulados longos, estratégia de nutrição testada em treino.\n4. Set · Polimento e prova.\n\nDIREÇÃO\nMarcos de revisão no fim de cada fase. Check-in semanal obrigatório.' }],
+  provas: [
+    { id: 'pr1', atleta_id: 'a1', nome: 'Paraty by UTMB 53k', data: '2027-09-10', local: 'Paraty/RJ', distancia_km: 53, altimetria_m: 2900, prioridade: 'A', meta: 'Terminar forte; ritmo controlado até o km 35.' },
+    { id: 'pr2', atleta_id: 'a1', nome: 'Desafio da Serra 25k', data: '2027-05-16', local: 'Petrópolis/RJ', distancia_km: 25, altimetria_m: 1300, prioridade: 'B', meta: 'Testar nutrição e descida.' },
+    { id: 'pr3', atleta_id: 'a2', nome: 'Maratona do Rio', data: '2027-06-20', local: 'Rio de Janeiro', distancia_km: 42.2, prioridade: 'A', meta: 'Sub 3h15' },
+  ],
+  relatorios: [
+    { id: 'r1', atleta_id: 'a1', autor_id: 'u-fis', autor_nome: 'Linaldo Nascimento', area: 'fisio', data_atendimento: dia(-3), resumo: 'Avaliação inicial. Boa mobilidade de quadril; déficit de força excêntrica no tibial posterior esquerdo.', campos: { avaliacao: 'Teste de ponte unilateral assimétrico (E < D).', conduta: 'Protocolo excêntrico 3x/semana.', restricoes: 'Evitar descidas técnicas longas nas próximas 2 semanas.', proximo: 'Reavaliação em 15 dias.' }, alertas: 'Sem descidas técnicas longas por 2 semanas.', compartilhar_equipe: true, visivel_atleta: true, lido_admin_em: null },
+    { id: 'r2', atleta_id: 'a1', autor_id: 'u-tre', autor_nome: 'Bruno Lima', area: 'treino', data_atendimento: dia(-1), resumo: 'Semana 1 do bloco de base concluída.', campos: { fase: 'Base, semana 1 de 6', volume: '38 km; longão de 14 km', execucao: 'Cumpriu 5 de 5 sessões.', ajustes: 'Longão sem descidas técnicas, conforme fisio.' }, compartilhar_equipe: true, visivel_atleta: false, lido_admin_em: null },
+    { id: 'r3', atleta_id: 'a1', autor_id: 'u-nut', autor_nome: 'Moacir Almeida', area: 'nutri', data_atendimento: dia(-8), resumo: 'Anamnese alimentar e plano da fase de base.', campos: { estrategia: 'Café da manhã antes do treino cedo; proteína distribuída.', proximo: 'Retorno em 30 dias.' }, compartilhar_equipe: true, visivel_atleta: true, lido_admin_em: '2026-11-25T10:00:00Z' },
+  ],
+  documentos: [
+    { id: 'd1', atleta_id: 'a1', area: 'treino', tipo: 'planilha', titulo: 'Planilha — bloco de base (dez)', link: 'https://exemplo.com', visivel_atleta: true, visivel_equipe: true, criado_em: '2026-11-28T10:00:00Z', enviado_por: 'u-tre', enviado_por_nome: 'Bruno Lima' },
+    { id: 'd2', atleta_id: 'a1', area: 'nutri', tipo: 'dieta', titulo: 'Plano alimentar — fase base', link: 'https://exemplo.com', visivel_atleta: true, visivel_equipe: true, criado_em: '2026-11-22T10:00:00Z', enviado_por: 'u-nut', enviado_por_nome: 'Moacir Almeida' },
+    { id: 'd3', atleta_id: 'a1', area: 'mental', tipo: 'relatorio', titulo: 'Seu relatório de perfil', link: 'https://exemplo.com', visivel_atleta: true, visivel_equipe: false, criado_em: '2026-11-21T10:00:00Z', enviado_por: 'u-adm', enviado_por_nome: 'Daiane Santos' },
+  ],
+  checkins: [
+    { id: 'c1', atleta_id: 'a1', data: dia(-2), sono: 3, energia: 4, motivacao: 5, carga: 6, dor: 3, comentario: 'Semana boa. Panturrilha esquerda um pouco pesada no sábado.' },
+    { id: 'c2', atleta_id: 'a1', data: dia(-9), sono: 2, energia: 3, motivacao: 4, carga: 5, dor: 5, comentario: 'Dormi mal, trabalho pesado.' },
+  ],
+};
+let uid = 'u-adm';
+const eu = () => DB.perfis.find((p) => p.id === uid);
+const nomeDe = (id) => DB.perfis.find((p) => p.id === id)?.nome || '';
+const atletaDe = (id) => DB.atletas.find((a) => a.id === id);
+const direitosDe = (a) => [...new Set(DB.atleta_produtos.filter((x) => x.atleta_id === a && x.inicio <= hojeISO && (!x.fim || x.fim >= hojeISO)).flatMap((x) => DB.produtos.find((p) => p.id === x.produto_id)?.direitos || []))].sort();
+function embed(tabela, r) {
+  const o = { ...r };
+  if ('atleta_id' in r && tabela !== 'atletas') o.atletas = { ...(atletaDe(r.atleta_id) || {}) };
+  if (tabela === 'atleta_produtos') o.produtos = { ...(DB.produtos.find((p) => p.id === r.produto_id) || {}) };
+  if (tabela === 'parceiros_atleta') { const pp = DB.perfis.find((p) => p.id === r.parceiro_id) || {}; o.perfis = { nome: pp.nome, organizacao: pp.organizacao, area: pp.area }; }
+  if (tabela === 'vinculos') o.perfis = { nome: nomeDe(r.profissional_id), organizacao: DB.perfis.find((p) => p.id === r.profissional_id)?.organizacao };
+  return o;
+}
+function visivel(tabela, r) {
+  const p = eu(); if (!p) return false;
+  if (p.papel === 'admin') return true;
+  const meu = DB.atletas.find((a) => a.usuario_id === p.id)?.id;
+  const vinc = (a) => DB.vinculos.some((v) => v.ativo && v.atleta_id === a && v.profissional_id === p.id);
+  if (tabela === 'produtos') return true;
+  if (p.papel === 'parceiro') return tabela === 'atualizacoes_parceiro' ? r.parceiro_id === p.id : tabela === 'perfis' ? r.id === p.id : false;
+  if (p.papel === 'atleta') {
+    if (['briefings', 'diagnosticos', 'convites', 'vinculos', 'parceiros_atleta', 'atualizacoes_parceiro'].includes(tabela)) return false;
+    if (tabela === 'eventos') return r.publicado;
+    if (tabela === 'atletas') return r.id === meu;
+    if (tabela === 'perfis') return r.id === p.id;
+    if (r.atleta_id !== meu) return false;
+    if (tabela === 'relatorios' || tabela === 'documentos' || tabela === 'planos') return r.visivel_atleta || r.enviado_por === p.id;
+    return true;
+  }
+  if (p.papel === 'profissional') {
+    if (['diagnosticos', 'convites', 'parceiros_atleta', 'atualizacoes_parceiro', 'atleta_produtos'].includes(tabela)) return false;
+    if (tabela === 'eventos') return r.condutor_id === p.id;
+    if (tabela === 'inscricoes') return DB.eventos.some((e) => e.id === r.evento_id && e.condutor_id === p.id);
+    if (tabela === 'perfis') return r.id === p.id;
+    if (tabela === 'vinculos') return r.profissional_id === p.id;
+    if (tabela === 'atletas') return vinc(r.id);
+    if (!vinc(r.atleta_id)) return tabela === 'relatorios' && r.autor_id === p.id;
+    if (tabela === 'briefings') return r.area === p.area;
+    if (tabela === 'relatorios') return r.compartilhar_equipe || r.autor_id === p.id;
+    if (tabela === 'documentos') return r.visivel_equipe || r.enviado_por === p.id;
+    return true;
+  }
+  return false;
+}
+function builder(tabela) {
+  const f = []; let op = 'select', payload = null, single = false, conflito = null;
+  const b = {
+    select() { return b; }, order() { return b; }, limit() { return b; }, gte() { return b; },
+    is(k, v) { f.push([k, v]); return b; }, eq(k, v) { f.push([k, v]); return b; },
+    in(k, vs) { f.push([k, { in: vs }]); return b; },
+    insert(p) { op = 'insert'; payload = p; return b; }, update(p) { op = 'update'; payload = p; return b; },
+    upsert(p, o) { op = 'upsert'; payload = p; conflito = o?.onConflict; return b; }, delete() { op = 'delete'; return b; },
+    single() { single = true; return b; }, maybeSingle() { single = true; return b; },
+    then(res, rej) {
+      const t = DB[tabela] ||= [];
+      let linhas = t.filter((r) => f.every(([k, v]) => (v === null ? r[k] == null : v && v.in ? v.in.includes(r[k]) : r[k] === v)) && visivel(tabela, r));
+      if (op === 'insert') {
+        const n = { id: 'n' + Math.random().toString(36).slice(2), criado_em: new Date().toISOString(), atualizado_em: new Date().toISOString(), ...payload };
+        if (tabela === 'relatorios') Object.assign(n, { autor_id: uid, autor_nome: eu().nome, lido_admin_em: eu().papel === 'admin' ? new Date().toISOString() : null });
+        if (tabela === 'documentos') Object.assign(n, { enviado_por: uid, enviado_por_nome: eu().nome });
+        if (tabela === 'atualizacoes_parceiro') Object.assign(n, { parceiro_id: uid, parceiro_nome: eu().nome, lido_em: null });
+        if (tabela === 'inscricoes') { n.status = n.status || 'confirmado'; delete n.id; }
+        t.push(n); linhas = [n];
+      } else if (op === 'upsert') {
+        const ks = (conflito || 'id').split(',');
+        let ex = t.find((r) => ks.every((k) => r[k] === payload[k]));
+        if (ex) Object.assign(ex, payload, { atualizado_em: new Date().toISOString() }); else { ex = { id: 'n' + Math.random(), atualizado_em: new Date().toISOString(), ...payload }; t.push(ex); }
+        linhas = [ex];
+      } else if (op === 'update') linhas.forEach((r) => Object.assign(r, payload));
+      else if (op === 'delete') linhas.forEach((r) => t.splice(t.indexOf(r), 1));
+      linhas = linhas.map((r) => embed(tabela, r));
+      return Promise.resolve({ data: single ? linhas[0] || null : linhas, error: null }).then(res, rej);
+    },
+  };
+  return b;
+}
+const client = {
+  auth: {
+    getSession: async () => ({ data: { session: uid ? { user: { id: uid, email: eu()?.email } } : null } }),
+    onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+    signInWithOtp: async () => ({ error: null }), signOut: async () => { uid = null; return { error: null }; },
+  },
+  from: builder,
+  rpc: async (nome, args = {}) => {
+    const { p_atleta, p_evento } = args;
+    if (nome === 'direitos') return { data: direitosDe(p_atleta), error: null };
+    if (nome === 'parceiro_painel') return { data: DB.parceiros_atleta.filter((x) => x.parceiro_id === uid && x.ativo).map((x) => ({ atleta_id: x.atleta_id, nome: atletaDe(x.atleta_id)?.nome, resumo: x.resumo, provas: DB.provas.filter((p) => p.atleta_id === x.atleta_id && p.data >= hojeISO) })), error: null };
+    if (nome === 'vagas_restantes') { const e = DB.eventos.find((x) => x.id === p_evento); return { data: e?.vagas ? e.vagas - DB.inscricoes.filter((i) => i.evento_id === p_evento && i.status === 'confirmado').length : null, error: null }; }
+    if (nome === 'lista_inscritos') return { data: DB.inscricoes.filter((i) => i.evento_id === p_evento).map((i) => ({ ...i, nome: atletaDe(i.atleta_id)?.nome })), error: null };
+    return { data: DB.vinculos.filter((v) => v.ativo && v.atleta_id === p_atleta).map((v) => ({ area: v.area, nome: nomeDe(v.profissional_id), organizacao: DB.perfis.find((p) => p.id === v.profissional_id)?.organizacao, desde: v.inicio })), error: null };
+  },
+  storage: { from: () => ({ upload: async () => ({ error: null }), remove: async () => ({}), createSignedUrl: async () => ({ data: { signedUrl: 'https://exemplo.com' } }) }) },
+};
+return { client, entrar: (id) => { uid = id; } };
+})();
+const createClient = () => DEMO.client;

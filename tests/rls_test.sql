@@ -15,6 +15,7 @@ insert into convites(email,nome,papel,area) values
  ('fisio2@x.com','Fisio Dois','profissional','fisio'),
  ('moacir@x.com','Moacir','profissional','nutri');
 insert into atletas(nome,email,condicao) values ('Atleta Um','um@x.com','probono'),('Atleta Dois','dois@x.com','probono');
+insert into atleta_produtos(atleta_id,produto_id) select a.id,p.id from atletas a, produtos p where p.nome='Piloto pro bono';
 
 -- primeiros logins
 insert into auth.users values (:adm,'dai@aprumo.com'),(:fis,'LINALDO@x.com'),(:fis2,'fisio2@x.com'),
