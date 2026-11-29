@@ -99,6 +99,13 @@ function categoriaCBAT(nascimento, sexo, ano = new Date().getFullYear()) {
   if (idade <= 34 && sexo) cat += sexo === 'F' ? ' feminino' : ' masculino';
   return { cat, idade, ano };
 }
+function tempoCorrida(d) {
+  if (!d) return null;
+  const ini = new Date(String(d).slice(0, 7) + '-01T12:00:00'); const meses = Math.max(0, Math.round((Date.now() - ini) / (30.44 * 864e5)));
+  const anos = Math.floor(meses / 12), m = meses % 12;
+  const txt = anos ? `${anos} ano${anos > 1 ? 's' : ''}${m ? ` e ${m} ${m > 1 ? 'meses' : 'mês'}` : ''}` : `${m} ${m === 1 ? 'mês' : 'meses'}`;
+  return `${txt} (desde ${ini.toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' })})`;
+}
 const textoCategoria = (a) => { const c = categoriaCBAT(a.nascimento, a.sexo); return c ? `${c.cat} (${c.idade} anos em ${c.ano})` : null; };
 
 const TIPOS_DOC = { planilha: 'Planilha de treino', dieta: 'Dieta', laudo: 'Laudo', exame: 'Exame', relatorio: 'Relatório', plano_prova: 'Plano de prova', outro: 'Outro' };
@@ -427,6 +434,7 @@ function camposFicha() {
     { k: 'status', label: 'Status', tipo: 'select', opcoes: opcoes(STATUS), vazio: false },
     { k: 'inicio', label: 'Início', tipo: 'date' },
     { k: 'fim', label: 'Fim previsto', tipo: 'date' },
+    { k: 'inicio_corrida', label: 'Começou a correr em', tipo: 'date', ajuda: 'O atleta informa mês e ano; o dia fica como 01.' },
     { k: 'objetivo', label: 'Objetivo principal', tipo: 'textarea', linhas: 3 },
     { k: 'provas_alvo', label: 'Provas-alvo (nome, data, distância)', tipo: 'textarea', linhas: 3 },
     { k: 'treino_atual', label: 'Como treina hoje', tipo: 'textarea', linhas: 3 },
@@ -435,6 +443,7 @@ function camposFicha() {
     { k: 'rotina', label: 'Rotina (trabalho, família, horários disponíveis)', tipo: 'textarea', linhas: 3 },
     { k: 'indicado_por', label: 'Indicado por', ajuda: 'Quem trouxe este atleta (parceiro, assessoria, atleta, Instagram…).' },
     { k: 'como_conheceu', label: 'Como conheceu a Aprumo (resposta do atleta)' },
+    { k: 'relato_livre', label: 'O que o atleta quis contar (espaço livre)', tipo: 'textarea', linhas: 3 },
   ];
 }
 
@@ -641,7 +650,7 @@ async function adminEquipe() {
     convites.some((c) => !c.usado_em) && h('div', { class: 'card rolar' }, h('h3', null, 'Convites aguardando primeiro acesso'),
       h('table', { class: 'tabela' }, h('tbody', null, convites.filter((c) => !c.usado_em).map((c) => h('tr', null,
         h('td', null, c.nome), h('td', null, c.email), h('td', null, c.area ? chipArea(c.area) : c.papel), h('td', null, c.organizacao || ''),
-        h('td', null, h('div', { class: 'linha' }, h('button', { class: 'sec mini', onclick: (ev) => enviarAcessoPorEmail(c.email, ev.target) }, 'Enviar acesso por e-mail'),
+        h('td', null, h('div', { class: 'linha' },
           h('button', { class: 'leve mini', onclick: async () => { await q(sb.from('convites').delete().eq('email', c.email)); adminEquipe(); } }, 'Cancelar')))))))),
     h('div', { class: 'card rolar' }, h('h2', null, 'Pessoas com login'),
       h('table', { class: 'tabela' },
@@ -950,7 +959,7 @@ async function profAtleta(id, aba) {
       info('Próximos passos', pe.proximos_passos)),
     h('div', { class: 'grade' },
       h('div', { class: 'card' }, h('h3', null, 'Atleta'),
-        info('Modalidade', MODALIDADES[a.modalidade]), info('Categoria CBAT', textoCategoria(a)), info('Plano', PLANOS[a.plano]),
+        info('Modalidade', MODALIDADES[a.modalidade]), info('Categoria CBAT', textoCategoria(a)), info('Tempo de corrida', tempoCorrida(a.inicio_corrida)), info('Plano', PLANOS[a.plano]),
         info('Objetivo', a.objetivo), info('Provas-alvo', a.provas_alvo), info('Histórico', a.historico), info('Como treina hoje', a.treino_atual), info('Saúde', a.saude), info('Rotina', a.rotina)),
       await cartaoEquipe(a)));
 }
@@ -1352,8 +1361,7 @@ function mostrarConvite(a, onde) {
   const tel = (a.telefone || '').replace(/\D/g, '');
   const bloco = h('div', { class: 'briefing-box', style: 'margin-top:.75rem' }, h('strong', null, 'Convite pronto'), caixa,
     h('div', { class: 'acoes' },
-      h('button', { type: 'button', onclick: (ev) => enviarAcessoPorEmail(a.email, ev.target) }, 'Enviar acesso por e-mail'),
-      h('button', { type: 'button', class: 'sec', onclick: async () => { try { await navigator.clipboard.writeText(texto); toast('Convite copiado.'); } catch { caixa.select(); toast('Selecione e copie o texto.'); } } }, 'Copiar convite'),
+      h('button', { type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(texto); toast('Convite copiado.'); } catch { caixa.select(); toast('Selecione e copie o texto.'); } } }, 'Copiar convite'),
       tel && h('a', { class: 'botao sec', style: 'background:#fff;color:var(--terra);border:1px solid var(--terra)', href: `https://wa.me/${tel.length <= 11 ? '55' + tel : tel}?text=${encodeURIComponent(texto)}`, target: '_blank', rel: 'noopener' }, 'Enviar pelo WhatsApp'),
       h('a', { class: 'botao leve', style: 'background:transparent;color:var(--cinza);border:1px solid var(--linha)', href: `#/a/${a.id}/ficha` }, 'Abrir ficha')));
   onde.querySelector('.briefing-box')?.remove();
@@ -1369,27 +1377,26 @@ function atletaCadastro(a) {
     { k: 'sexo', label: 'Sexo', tipo: 'select', req: true, opcoes: [['F', 'Feminino'], ['M', 'Masculino']] },
     { k: 'cidade', label: 'Cidade onde mora' },
     { k: 'modalidade', label: 'Modalidade', tipo: 'select', req: true, opcoes: opcoes(MODALIDADES) },
-    { k: 'objetivo', label: 'Qual é o seu objetivo principal na corrida hoje?', tipo: 'textarea', linhas: 3, req: true },
-    { k: 'provas_alvo', label: 'Quais provas você quer fazer? (nome, data, distância)', tipo: 'textarea', linhas: 3, req: true },
-    { k: 'historico', label: 'Sua história na corrida: há quanto tempo corre, provas que já fez, melhores marcas', tipo: 'textarea', linhas: 4, req: true },
-    { k: 'treino_atual', label: 'Como você treina hoje? (dias por semana, volume, planilha, força)', tipo: 'textarea', linhas: 3, req: true },
+    { k: 'inicio_corrida', label: 'Quando começou a correr (mês e ano)', tipo: 'month', req: true },
+    { k: 'provas_alvo', label: 'Próximas provas (nome e data)', tipo: 'textarea', linhas: 2, ph: 'Ex.: Paraty 53k — setembro/2027' },
     { k: 'treinador_nome', label: 'Treinador atual (se tiver)' },
     { k: 'treinador_assessoria', label: 'Assessoria (se tiver)' },
-    { k: 'treinador_contato', label: 'Contato do treinador' },
-    { k: 'outros_profissionais', label: 'Outros profissionais que te acompanham (fisio, nutri, médico…)', tipo: 'textarea', linhas: 2 },
-    { k: 'saude', label: 'Saúde: lesões, dores, cirurgias ou condições que devemos saber', tipo: 'textarea', linhas: 3 },
-    { k: 'rotina', label: 'Sua rotina: trabalho, família, horários disponíveis para treinar', tipo: 'textarea', linhas: 3, req: true },
+    { k: 'saude', label: 'Lesões ou condições de saúde que devemos saber', tipo: 'textarea', linhas: 2 },
+    { k: 'relato_livre', label: 'Tem algo que você gostaria de nos contar ou adiantar sobre você?', tipo: 'textarea', linhas: 3, ph: 'Espaço livre. Conte o que achar relevante.' },
     { k: 'como_conheceu', label: 'Como conheceu a Aprumo?' },
   ];
-  const f = formulario(campos, a.nome?.includes('@') || a.nome === a.email?.split('@')[0] ? { ...a, nome: '' } : a, async (v) => {
+  const ini = { ...a, inicio_corrida: a.inicio_corrida ? a.inicio_corrida.slice(0, 7) : '' };
+  if (a.nome?.includes('@') || a.nome === a.email?.split('@')[0]) ini.nome = '';
+  const f = formulario(campos, ini, async (v) => {
     v.categoria = categoriaCBAT(v.nascimento, v.sexo)?.cat || null;
+    if (v.inicio_corrida) v.inicio_corrida = v.inicio_corrida.slice(0, 7) + '-01';
     await q(sb.from('atletas').update({ ...v, status: 'em_analise' }).eq('id', a.id));
     Object.assign(a, v, { status: 'em_analise' });
     toast('Cadastro enviado.'); render();
   }, 'Enviar cadastro');
   poe(limpa($app), h('div', { class: 'card', style: 'max-width:760px;margin:1rem auto' },
     h('h1', null, 'Seu cadastro na Aprumo'),
-    h('p', { class: 'mudo' }, 'Essas informações são a base do seu planejamento. Quanto mais real, melhor. Só a Daiane e a sua equipe têm acesso.'),
+    h('p', { class: 'mudo' }, 'Leva uns 3 minutos. O restante a gente conversa na sua entrevista de perfil. Só a Daiane e a sua equipe têm acesso.'),
     f));
 }
 
