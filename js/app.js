@@ -394,6 +394,7 @@ async function adminAtleta(id, aba) {
     h('a', { href: '#/atletas', class: 'mudo' }, '← Atletas'),
     h('div', { class: 'linha entre' }, h('h1', { style: 'margin-top:.4rem' }, a.nome),
       h('div', { class: 'linha' }, a.plano && h('span', { class: 'chip' }, PLANOS[a.plano]), h('span', { class: 'chip' }, CONDICOES[a.condicao]), h('span', { class: 'chip' }, STATUS[a.status]))),
+    await roteiroAtleta(a),
     abas([['ficha', 'Ficha'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['plano', 'Planejamento'], ['provas', 'Provas'], ['briefings', 'Briefings'], ['perfil', 'Perfil (Eneagrama)'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`),
     corpo);
   const mapa = {
@@ -628,7 +629,9 @@ async function secaoProvas(a, corpo, admin) {
     { k: 'nome', label: 'Prova', req: true }, { k: 'data', label: 'Data', tipo: 'date' }, { k: 'local', label: 'Local' },
     { k: 'distancia_km', label: 'Distância (km)', tipo: 'number' }, { k: 'altimetria_m', label: 'Altimetria (m D+)', tipo: 'number' },
     { k: 'prioridade', label: 'Prioridade', tipo: 'select', opcoes: [['A', 'A — prova-alvo'], ['B', 'B — preparatória'], ['C', 'C — treino']] },
-    { k: 'meta', label: 'Meta', tipo: 'textarea', linhas: 2 }, { k: 'resultado', label: 'Resultado', tipo: 'textarea', linhas: 2 },
+    { k: 'meta', label: 'Meta', tipo: 'textarea', linhas: 2 },
+    { k: 'estrategia', label: 'Estratégia de prova (ritmo, nutrição, pontos-chave, plano B)', tipo: 'textarea', linhas: 5 },
+    { k: 'resultado', label: 'Resultado', tipo: 'textarea', linhas: 2 },
   ];
   limpa(corpo);
   const area = h('div');
@@ -643,6 +646,7 @@ async function secaoProvas(a, corpo, admin) {
         h('div', { class: 'mudo' }, [fmtData(p.data), p.local, p.distancia_km && `${p.distancia_km} km`, p.altimetria_m && `${p.altimetria_m} m D+`].filter(Boolean).join(' · '))),
       admin && h('button', { class: 'leve mini', onclick: editar }, 'Editar')),
       p.meta && h('p', { class: 'pre', style: 'margin:.5rem 0 0' }, h('strong', null, 'Meta: '), p.meta),
+      p.estrategia && h('div', { class: 'briefing-box pre', style: 'margin-top:.5rem' }, h('strong', null, 'Estratégia de prova'), '\n', p.estrategia),
       p.resultado && h('p', { class: 'pre', style: 'margin:.25rem 0 0' }, h('strong', null, 'Resultado: '), p.resultado));
     const editar = () => poe(limpa(card), formulario(campos, p, async (v) => { await q(sb.from('provas').update(v).eq('id', p.id)); Object.assign(p, v); ver(); }, 'Salvar',
       h('span', null, h('button', { type: 'button', class: 'leve', onclick: ver }, 'Cancelar'), ' ',
@@ -1208,6 +1212,28 @@ async function cartaoServicos(a) {
             avulso ? `Avulso: ${avulso.nome}` : `Nos pacotes: ${onde.map((p) => p.nome).join(', ')}`)),
           h('a', { class: 'botao sec', href: linkWhats(`Olá, Daiane! Quero saber mais sobre ${DIREITOS[d]} na Aprumo.`), target: '_blank', rel: 'noopener', style: 'background:#fff;color:var(--terra);border:1px solid var(--terra)' }, 'Quero saber'));
       })));
+}
+
+
+// ---- Roteiro do atleta (o trabalho da Daiane, em ordem)
+async function roteiroAtleta(a) {
+  const conta = async (t, extra = (x) => x) => { const { data } = await extra(sb.from(t).select('*').eq('atleta_id', a.id)).limit(1); return (data || []).length > 0; };
+  const [serv, equipe, perfil, brief, plano, provas, rel] = await Promise.all([
+    conta('atleta_produtos'), conta('vinculos', (x) => x.eq('ativo', true)), conta('diagnosticos'), conta('briefings'),
+    conta('planos'), conta('provas'), conta('relatorios', (x) => x.in('area', AREAS_DAIANE)),
+  ]);
+  const passos = [
+    ['ficha', 'Entrevista inicial e ficha', !!(a.objetivo || a.historico)],
+    ['servicos', 'Serviços contratados', serv],
+    ['perfil', 'Perfil (Eneagrama)', perfil],
+    ['briefings', 'Direcionamento para os profissionais', brief],
+    ['equipe', 'Equipe vinculada', equipe],
+    ['plano', 'Planejamento', plano],
+    ['provas', 'Provas e estratégia', provas],
+    ['relatorios', 'Mentoria e acompanhamento', rel],
+  ];
+  return h('div', { class: 'card', style: 'margin-top:.75rem' }, h('div', { class: 'mudo', style: 'font-size:.8rem;font-weight:600;margin-bottom:.4rem' }, 'ROTEIRO DO ATLETA'),
+    h('div', { class: 'linha' }, passos.map(([aba, rot, ok], i) => h('a', { href: `#/a/${a.id}/${aba}`, class: 'chip', style: `text-decoration:none;${ok ? 'background:#E2EFE8;color:var(--verde)' : ''}` }, `${ok ? '✓' : i + 1 + '.'} ${rot}`))));
 }
 
 iniciar();

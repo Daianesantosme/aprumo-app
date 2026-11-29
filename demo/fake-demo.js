@@ -65,7 +65,7 @@ const DB = {
   planos: [{ id: 'p1', atleta_id: 'a1', titulo: 'Temporada 2027', periodo_inicio: '2026-12-01', periodo_fim: '2027-09-30', visivel_atleta: true, atualizado_em: '2026-11-29T10:00:00Z',
     conteudo: 'OBJETIVO\nParaty 53k (A) em setembro, com o último terço mais forte que o primeiro.\n\nFASES\n1. Dez–Fev · Base e fortalecimento. Volume progressivo, força 2x/semana com o Linaldo.\n2. Mar–Mai · Específico de subida. Prova B: 25 km em maio.\n3. Jun–Ago · Simulados longos, estratégia de nutrição testada em treino.\n4. Set · Polimento e prova.\n\nDIREÇÃO\nMarcos de revisão no fim de cada fase. Check-in semanal obrigatório.' }],
   provas: [
-    { id: 'pr1', atleta_id: 'a1', nome: 'Paraty by UTMB 53k', data: '2027-09-10', local: 'Paraty/RJ', distancia_km: 53, altimetria_m: 2900, prioridade: 'A', meta: 'Terminar forte; ritmo controlado até o km 35.' },
+    { id: 'pr1', atleta_id: 'a1', nome: 'Paraty by UTMB 53k', data: '2027-09-10', local: 'Paraty/RJ', distancia_km: 53, altimetria_m: 2900, prioridade: 'A', meta: 'Terminar forte; ritmo controlado até o km 35.', estrategia: 'Até o km 35: frequência cardíaca abaixo de 150 nas subidas, caminhada ativa acima de 12% de inclinação.\nNutrição: 60 g de carboidrato por hora, gel a cada 40 min.\nPlano B: se a panturrilha travar, reduzir para caminhada nas descidas técnicas.' },
     { id: 'pr2', atleta_id: 'a1', nome: 'Desafio da Serra 25k', data: '2027-05-16', local: 'Petrópolis/RJ', distancia_km: 25, altimetria_m: 1300, prioridade: 'B', meta: 'Testar nutrição e descida.' },
     { id: 'pr3', atleta_id: 'a2', nome: 'Maratona do Rio', data: '2027-06-20', local: 'Rio de Janeiro', distancia_km: 42.2, prioridade: 'A', meta: 'Sub 3h15' },
   ],
