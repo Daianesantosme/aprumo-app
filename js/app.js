@@ -483,6 +483,7 @@ function adminFicha(a, corpo) {
         h('p', null, `Recebido em ${fmtDataHora(a.cadastro_enviado_em)}. Revise os dados abaixo, defina plano e condição, adicione os serviços na aba Serviços e aprove.`),
         h('button', { onclick: async () => {
           if (!a.plano) return toast('Defina o plano na ficha antes de aprovar.', true);
+          if (!a.treino_origem) toast('Lembrete: defina quem prescreve o treino na aba Equipe.');
           await q(sb.from('atletas').update({ status: 'ativo', aprovado_em: new Date().toISOString() }).eq('id', a.id));
           toast('Cadastro aprovado. O atleta já acessa o app.'); render();
         } }, 'Aprovar cadastro'))
@@ -1012,6 +1013,9 @@ async function rotasAtleta() {
   ]);
   const dias = ultimo[0] ? Math.floor((Date.now() - new Date(ultimo[0].data + 'T12:00:00')) / 864e5) : null;
   poe(limpa(corpo), 
+    !a.entrevista_em && h('div', { class: 'card briefing-box', style: 'display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap' },
+      h('div', null, h('strong', null, 'Sua entrevista de perfil'), h('div', { class: 'mudo' }, 'É nela que o seu planejamento começa. Escolha um horário com a Daiane.')),
+      h('a', { class: 'botao', href: LINK_AGENDA, target: '_blank', rel: 'noopener' }, 'Agendar entrevista')),
     (dias == null || dias >= 7) && h('div', { class: 'card briefing-box', style: 'display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap' },
       h('span', null, dias == null ? 'Faça o seu primeiro check-in. Leva 1 minuto.' : `Seu último check-in foi há ${dias} dias.`),
       h('a', { class: 'botao', href: '#/eu/checkin' }, 'Fazer check-in')),
@@ -1306,7 +1310,7 @@ async function atletaColetivos(a, corpo) {
   poe(limpa(corpo),
     !temDireito && h('div', { class: 'card briefing-box' }, h('strong', null, 'Treinos coletivos não fazem parte do seu plano atual.'),
       h('p', { style: 'margin:.4rem 0' }, 'Estão disponíveis em: ', produtos.filter((p) => p.direitos.includes('coletivo')).map((p) => p.nome).join(', ') || 'consulte a Aprumo', '.'),
-      h('a', { class: 'botao', href: linkWhats(`Olá, Daiane! Quero saber como incluir os treinos coletivos no meu plano.`), target: '_blank', rel: 'noopener' }, 'Quero participar')),
+      null),
     eventos.length ? eventos.map((e) => {
       const minha = minhas.find((i) => i.evento_id === e.id);
       const confirmado = minha?.status === 'confirmado';
@@ -1338,7 +1342,7 @@ async function cartaoServicos(a) {
         return h('div', { class: 'linha entre', style: 'padding:.5rem 0;border-top:1px solid var(--linha)' },
           h('div', null, chipDireito(d), h('div', { class: 'mudo', style: 'font-size:.85rem;margin-top:.2rem' },
             avulso ? `Avulso: ${avulso.nome}` : `Nos pacotes: ${onde.map((p) => p.nome).join(', ')}`)),
-          h('a', { class: 'botao sec', href: linkWhats(`Olá, Daiane! Quero saber mais sobre ${DIREITOS[d]} na Aprumo.`), target: '_blank', rel: 'noopener', style: 'background:#fff;color:var(--terra);border:1px solid var(--terra)' }, 'Quero saber'));
+          null);
       })));
 }
 
@@ -1351,7 +1355,8 @@ async function roteiroAtleta(a) {
     conta('planos'), conta('provas'), conta('relatorios', (x) => x.in('area', AREAS_DAIANE)),
   ]);
   const passos = [
-    ['ficha', 'Entrevista inicial e ficha', !!(a.objetivo || a.historico)],
+    ['ficha', 'Cadastro e ficha', !!(a.nascimento && (a.objetivo || a.provas_alvo || a.historico))],
+    ['perfil', 'Entrevista de perfil', !!a.entrevista_em],
     ['servicos', 'Serviços contratados', serv],
     ['perfil', 'Perfil (Eneagrama)', perfil],
     ['briefings', 'Perfil e direcionamento da equipe', brief],
@@ -1361,7 +1366,9 @@ async function roteiroAtleta(a) {
     ['relatorios', 'Pilar Mental e acompanhamento', rel],
   ];
   return h('div', { class: 'card', style: 'margin-top:.75rem' }, h('div', { class: 'mudo', style: 'font-size:.8rem;font-weight:600;margin-bottom:.4rem' }, 'ROTEIRO DO ATLETA'),
-    h('div', { class: 'linha' }, passos.map(([aba, rot, ok], i) => h('a', { href: `#/a/${a.id}/${aba}`, class: 'chip', style: `text-decoration:none;${ok ? 'background:#E2EFE8;color:var(--verde)' : ''}` }, `${ok ? '✓' : i + 1 + '.'} ${rot}`))));
+    h('div', { class: 'linha' }, passos.map(([aba, rot, ok], i) => h('a', { href: `#/a/${a.id}/${aba}`, class: 'chip', style: `text-decoration:none;${ok ? 'background:#E2EFE8;color:var(--verde)' : ''}` }, `${ok ? '✓' : i + 1 + '.'} ${rot}`))),
+    !a.entrevista_em && h('div', { class: 'linha', style: 'margin-top:.6rem' }, h('span', { class: 'mudo', style: 'font-size:.85rem' }, 'Entrevista feita? Marque para tirar o convite de agendamento da tela do atleta.'),
+      h('button', { class: 'sec mini', onclick: async () => { await q(sb.from('atletas').update({ entrevista_em: hoje() }).eq('id', a.id)); toast('Entrevista registrada.'); render(); } }, 'Marcar entrevista realizada')));
 }
 
 
@@ -1550,7 +1557,8 @@ async function secaoTreino(a, corpo) {
     const caixa = h('div', { class: 'card', style: 'display:none' });
     poe(corpo, h('div', { class: 'acoes', style: 'margin:0 0 1rem' }, h('button', { onclick: () => { caixa.style.display = 'block'; formSemana(a, caixa, null, [], () => secaoTreino(a, corpo)); } }, '+ Lançar semana')), caixa);
   } else if (ehDono) {
-    poe(corpo, h('p', { class: 'mudo' }, 'A sua planilha é prescrita pelo seu treinador. Marque o que fez e comente: a equipe acompanha por aqui.'));
+    poe(corpo, h('p', { class: 'mudo' }, a.treino_origem ? 'A sua planilha é prescrita pelo seu treinador. Marque o que fez e comente: a equipe acompanha por aqui.'
+      : 'A forma como o seu treino entra aqui ainda está sendo definida com a Daiane.'));
   }
   if (!semanas.length) return poe(corpo, vazio('Nenhuma semana de treino lançada ainda.'));
   for (const sem of semanas) poe(corpo, cartaoSemana(a, sem, sessoes.filter((x) => x.semana_id === sem.id), { podeLancar, ehDono, recarregar: () => secaoTreino(a, corpo) }));

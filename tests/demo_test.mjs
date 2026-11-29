@@ -26,7 +26,7 @@ await perfil(2); ver('treinador inicio'); await ir('#/a/a1/visao'); ver('treinad
 await perfil(3); ver('parceiro inicio');
 const fp = d.querySelector('#app form'); fp.elements.texto.value='Teste de envio'; fp.dispatchEvent(new w.Event('submit',{cancelable:true})); await z(300); ver('parceiro após envio');
 console.log(txt().includes('Teste de envio') ? '✓ parceiro enviou atualização' : '✗ envio do parceiro');
-await perfil(4); ver('atleta inicio'); console.log(txt().includes('Disponível para você') ? '✓ vitrine aparece' : '✗ vitrine');
+await perfil(4); ver('atleta inicio'); console.log(txt().includes('Disponível para você') ? '✓ vitrine aparece' : '✗ vitrine'); console.log(txt().includes('Agendar entrevista') && !txt().includes('Quero saber') ? '✓ agendamento no início e sem botão de WhatsApp' : '✗ agendamento/vitrine');
 for (const a of ['plano','relatorios','documentos','checkin','coletivos']) { await ir('#/eu/'+a); ver('atleta '+a); }
 const bc=[...d.querySelectorAll('#app button')].find(b=>b.textContent==='Confirmar presença'); bc.click(); await z(300); console.log(txt().includes('Você vai') ? '✓ atleta confirmou coletivo' : '✗ confirmação coletivo');
 await ir('#/eu/avaliacao'); ver('atleta avaliação');
