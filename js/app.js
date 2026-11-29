@@ -355,18 +355,18 @@ async function adminPainel() {
   const atualizados = await q(sb.from('atletas').select('id,nome,perfil_atualizado_em').gte('perfil_atualizado_em', new Date(Date.now() - 7 * 864e5).toISOString()).order('perfil_atualizado_em', { ascending: false }));
   poe(limpa($app), 
     h('h1', null, 'Painel'),
-    atualizados.length && h('div', { class: 'card' }, h('h2', null, 'Perfis atualizados pelos atletas (7 dias)'),
+    atualizados.length > 0 && h('div', { class: 'card' }, h('h2', null, 'Perfis atualizados pelos atletas (7 dias)'),
       atualizados.map((a) => h('div', { class: 'linha entre', style: 'padding:.3rem 0' }, h('span', null, h('strong', null, a.nome), h('span', { class: 'mudo' }, ' · ' + fmtDataHora(a.perfil_atualizado_em))), h('a', { href: `#/a/${a.id}/ficha` }, 'Ver ficha')))),
-    paraAprovar.length && h('div', { class: 'card briefing-box' }, h('h2', null, 'Cadastros para aprovar'),
+    paraAprovar.length > 0 && h('div', { class: 'card briefing-box' }, h('h2', null, 'Cadastros para aprovar'),
       paraAprovar.map((a) => h('div', { class: 'linha entre', style: 'padding:.4rem 0' }, h('strong', null, a.nome), h('a', { class: 'botao', href: `#/a/${a.id}/ficha` }, 'Revisar e aprovar')))),
     h('div', { class: 'grade' },
       h('div', { class: 'card' }, h('div', { class: 'num' }, ativos.length), h('div', { class: 'mudo' }, 'atletas ativos')),
       h('div', { class: 'card' }, h('div', { class: 'num' }, naoLidos.length), h('div', { class: 'mudo' }, 'relatórios para ler')),
       h('div', { class: 'card' }, h('div', { class: 'num' }, checkins.filter((c) => (c.dor ?? 0) >= 5).length), h('div', { class: 'mudo' }, 'check-ins com dor ≥ 5 (14 dias)')),
       h('div', { class: 'card' }, h('div', { class: 'num' }, parceiros.length), h('div', { class: 'mudo' }, 'atualizações de parceiros'))),
-    parceiros.length && h('div', { class: 'card' }, h('h2', null, 'Atualizações de parceiros externos'),
+    parceiros.length > 0 && h('div', { class: 'card' }, h('h2', null, 'Atualizações de parceiros externos'),
       parceiros.map((u) => cartaoAtualizacao(u, true, () => adminPainel()))),
-    coletivos.length && h('div', { class: 'card' }, h('h2', null, 'Próximos coletivos'),
+    coletivos.length > 0 && h('div', { class: 'card' }, h('h2', null, 'Próximos coletivos'),
       h('table', { class: 'tabela' }, h('tbody', null, coletivos.map((e) => h('tr', { class: 'click', onclick: () => (location.hash = `#/ev/${e.id}`) },
         h('td', null, fmtData(e.data)), h('td', null, h('strong', null, e.titulo)), h('td', { class: 'mudo' }, e.local || '')))))),
     h('div', { class: 'card' }, h('h2', null, 'Relatórios novos da equipe'),
@@ -1222,7 +1222,7 @@ async function rotasParceiro() {
           x.provas.map((p) => h('div', { class: 'mudo' }, [fmtData(p.data), p.nome, p.distancia_km && `${p.distancia_km} km`, p.prioridade && `prioridade ${p.prioridade}`].filter(Boolean).join(' · ')))) : null,
         h('h3', { style: 'margin-top:1rem' }, 'Enviar atualização'), f);
     }) : h('div', { class: 'card' }, vazio('Nenhum atleta compartilhado com você ainda.')),
-    minhas.length && h('div', { class: 'card' }, h('h2', null, 'Atualizações enviadas'), minhas.map((u) => cartaoAtualizacao(u, false))));
+    minhas.length > 0 && h('div', { class: 'card' }, h('h2', null, 'Atualizações enviadas'), minhas.map((u) => cartaoAtualizacao(u, false))));
 }
 
 // ---- Coletivos (admin e condutor)
@@ -1247,7 +1247,7 @@ async function telaColetivos() {
     h('div', { class: 'linha entre' }, h('h1', null, admin ? 'Treinos coletivos' : 'Coletivos que você conduz'), admin && h('button', { onclick: () => (novo.style.display = 'block') }, '+ Novo coletivo')),
     novo,
     h('div', { class: 'card rolar' }, h('h2', null, 'Próximos'), futuros.length ? h('table', { class: 'tabela' }, h('tbody', null, futuros.map(linha))) : vazio('Nenhum coletivo marcado.')),
-    passados.length && h('div', { class: 'card rolar' }, h('h2', null, 'Realizados'), h('table', { class: 'tabela' }, h('tbody', null, passados.map(linha)))));
+    passados.length > 0 && h('div', { class: 'card rolar' }, h('h2', null, 'Realizados'), h('table', { class: 'tabela' }, h('tbody', null, passados.map(linha)))));
 }
 
 function camposEvento(opcoesCondutor) {
@@ -1341,7 +1341,7 @@ async function cartaoServicos(a) {
   const falta = Object.keys(DIREITOS).filter((d) => !tem.includes(d) && produtos.some((p) => p.direitos.includes(d)));
   return h('div', { class: 'card' }, h('h3', null, 'Seus serviços'),
     tem.length ? h('div', { class: 'linha' }, Object.keys(DIREITOS).filter((d) => tem.includes(d)).map(chipDireito)) : vazio('Nenhum serviço ativo no momento.'),
-    falta.length && h('div', { style: 'margin-top:1rem' }, h('h3', null, 'Disponível para você'),
+    falta.length > 0 && h('div', { style: 'margin-top:1rem' }, h('h3', null, 'Disponível para você'),
       falta.map((d) => {
         const onde = produtos.filter((p) => p.direitos.includes(d));
         const avulso = onde.find((p) => p.tipo === 'avulso');
@@ -1467,7 +1467,7 @@ async function adminCalendario() {
       h('div', { class: 'card' }, h('div', { class: 'num' }, lista.length), h('div', { class: 'mudo' }, 'provas no calendário')),
       h('div', { class: 'card' }, h('div', { class: 'num' }, new Set(futuras.map((p) => p.atleta_id)).size), h('div', { class: 'mudo' }, 'atletas com prova marcada')),
       h('div', { class: 'card' }, h('div', { class: 'num' }, coincidentes.length), h('div', { class: 'mudo' }, 'provas com 2 ou mais atletas'))),
-    coincidentes.length && h('div', { class: 'card briefing-box' }, h('h2', null, 'Onde vale um coletivo'),
+    coincidentes.length > 0 && h('div', { class: 'card briefing-box' }, h('h2', null, 'Onde vale um coletivo'),
       coincidentes.map((g) => h('div', { class: 'linha entre', style: 'padding:.5rem 0;border-bottom:1px solid var(--linha)' },
         h('div', null, h('strong', null, `${g.nome} · ${g.itens.length} atletas`), h('div', { class: 'mudo' }, [fmtData(g.data), g.local].filter(Boolean).join(' · ')),
           h('div', { style: 'font-size:.9rem' }, g.itens.map((p) => p.atletas?.nome).join(', '))),
