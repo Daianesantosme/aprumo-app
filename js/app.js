@@ -166,6 +166,7 @@ function traduzErro(m = '') {
   if (/row-level security/i.test(m)) return 'Sem permissão para esta ação.';
   if (/duplicate key/i.test(m)) return 'Já existe um registro com esses dados.';
   if (/rate limit/i.test(m)) return 'Muitas tentativas. Aguarde alguns minutos e tente de novo.';
+  if (/not authorized|not_authorized/i.test(m)) return 'O envio do link de acesso ainda não está liberado para este e-mail. Avise a Daiane pelo WhatsApp (21) 96591-9904.';
   return m;
 }
 
@@ -507,9 +508,22 @@ function adminFicha(a, corpo) {
       }, 'Salvar ficha',
       h('button', { type: 'button', class: 'perigo', onclick: async () => {
         if (!confirm(`Apagar ${a.nome} e TODO o histórico (relatórios, documentos, check-ins)? Não dá para desfazer.`)) return;
+        await apagarArquivosAtleta(a.id);
         await q(sb.from('atletas').delete().eq('id', a.id));
         toast('Atleta apagado.'); location.hash = '#/atletas';
       } }, 'Apagar atleta'))));
+}
+
+// LGPD: ao apagar o atleta, apaga também os arquivos dele no storage (documentos, originais de planilha).
+async function apagarArquivosAtleta(id) {
+  const caminhos = [];
+  const varre = async (pasta) => {
+    const { data } = await sb.storage.from('documentos').list(pasta, { limit: 1000 });
+    for (const x of data || []) { const c = `${pasta}/${x.name}`; if (x.id) caminhos.push(c); else await varre(c); }
+  };
+  await varre(id); await varre(`parceiro/${id}`);
+  for (let i = 0; i < caminhos.length; i += 100) await sb.storage.from('documentos').remove(caminhos.slice(i, i + 100));
+  return caminhos.length;
 }
 
 async function adminEquipeAtleta(a, corpo) {
@@ -1602,10 +1616,8 @@ async function secaoTreino(a, corpo) {
   const papel = S.perfil.papel;
   const ehDono = papel === 'atleta' && S.atleta?.id === a.id;
   const podeLancar = papel === 'admin' || (papel === 'profissional' && S.perfil.area === 'treino') || (ehDono && a.treino_origem === 'autoprescrito');
-  const [semanas, sessoes] = await Promise.all([
-    q(sb.from('semanas_treino').select('*').eq('atleta_id', a.id).order('inicio', { ascending: false }).limit(12)),
-    q(sb.from('sessoes_treino').select('*').eq('atleta_id', a.id).order('data')),
-  ]);
+  const semanas = await q(sb.from('semanas_treino').select('*').eq('atleta_id', a.id).order('inicio', { ascending: false }).limit(12));
+  const sessoes = semanas.length ? await q(sb.from('sessoes_treino').select('*').in('semana_id', semanas.map((x) => x.id)).order('data')) : [];
   limpa(corpo);
   poe(corpo, cartaoRelogio(a, ehDono), semanas.length ? botaoImprimir(a, 'Planilha de treino') : null);
   const aviso = !a.treino_origem && papel === 'admin' ? h('div', { class: 'card briefing-box' }, 'Defina quem prescreve o treino deste atleta na aba ', h('a', { href: `#/a/${a.id}/equipe` }, 'Equipe'), '.') : null;
