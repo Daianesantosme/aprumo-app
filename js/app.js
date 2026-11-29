@@ -82,6 +82,25 @@ const PLANOS = { temporada: 'Planejamento de temporada', anual: 'Planejamento an
 const CONDICOES = { pago: 'Pago', probono: 'Pro bono', cortesia: 'Cortesia' };
 const STATUS = { ativo: 'Ativo', pausado: 'Pausado', encerrado: 'Encerrado' };
 const MODALIDADES = { asfalto: 'Asfalto', trail: 'Trail', ambos: 'Asfalto e trail' };
+// Categoria CBAT (Norma 12, atualizada em 13/02/2025): idade que o atleta completa no ano da competição.
+// Masters em faixas de 5 anos a partir de 35 (M35/F35…). Sub-16/18/20/23 pela menor faixa que contém a idade.
+function categoriaCBAT(nascimento, sexo, ano = new Date().getFullYear()) {
+  if (!nascimento) return null;
+  const idade = ano - Number(String(nascimento).slice(0, 4));
+  if (!(idade > 0)) return null;
+  let cat;
+  if (idade < 13) cat = 'Infantil';
+  else if (idade <= 15) cat = 'Sub-16';
+  else if (idade <= 17) cat = 'Sub-18';
+  else if (idade <= 19) cat = 'Sub-20';
+  else if (idade <= 22) cat = 'Sub-23';
+  else if (idade <= 34) cat = 'Adulto';
+  else cat = (sexo || '') + (Math.floor(idade / 5) * 5);
+  if (idade <= 34 && sexo) cat += sexo === 'F' ? ' feminino' : ' masculino';
+  return { cat, idade, ano };
+}
+const textoCategoria = (a) => { const c = categoriaCBAT(a.nascimento, a.sexo); return c ? `${c.cat} (${c.idade} anos em ${c.ano})` : null; };
+
 const TIPOS_DOC = { planilha: 'Planilha de treino', dieta: 'Dieta', laudo: 'Laudo', exame: 'Exame', relatorio: 'Relatório', plano_prova: 'Plano de prova', outro: 'Outro' };
 
 const TEXTO_LGPD = `Autorizo a Aprumo Endurance a tratar os meus dados pessoais, inclusive dados de saúde, com a finalidade de planejar e acompanhar a minha preparação esportiva.
@@ -178,6 +197,13 @@ function formulario(campos, valores = {}, aoSalvar, rotulo = 'Salvar', extra) {
   }
   const botao = h('button', { type: 'submit' }, rotulo);
   poe(f, grade, h('div', { class: 'acoes' }, botao, extra || null));
+  // categoria CBAT calculada ao vivo quando o formulário tem nascimento + sexo
+  if (f.elements.nascimento && f.elements.sexo) {
+    const aviso = h('div', { class: 'ajuda', style: 'font-weight:600;color:var(--verde)' });
+    const atualiza = () => { const c = categoriaCBAT(f.elements.nascimento.value, f.elements.sexo.value); aviso.textContent = c ? `Categoria CBAT: ${c.cat} (${c.idade} anos em ${c.ano})` : 'Categoria CBAT: preencha nascimento e sexo'; };
+    f.elements.sexo.parentElement.append(aviso);
+    f.elements.nascimento.addEventListener('input', atualiza); f.elements.sexo.addEventListener('change', atualiza); atualiza();
+  }
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     const out = {};
@@ -349,6 +375,7 @@ async function adminAtletas() {
     h('p', { class: 'mudo' }, 'O e-mail cadastrado aqui é o que o atleta usa para entrar. No primeiro acesso, a conta dele se conecta sozinha a este cadastro.'),
     formulario(camposFicha(), { status: 'ativo', condicao: 'pago', inicio: hoje() }, async (v) => {
       if (v.email) v.email = v.email.toLowerCase();
+      v.categoria = categoriaCBAT(v.nascimento, v.sexo)?.cat || null;
       const a = await q(sb.from('atletas').insert(v).select().single());
       toast('Atleta cadastrado.');
       location.hash = `#/a/${a.id}/equipe`;
@@ -373,7 +400,7 @@ function camposFicha() {
     { k: 'nascimento', label: 'Nascimento', tipo: 'date' },
     { k: 'cidade', label: 'Cidade' },
     { k: 'modalidade', label: 'Modalidade', tipo: 'select', opcoes: opcoes(MODALIDADES) },
-    { k: 'categoria', label: 'Categoria (CBAT / faixa)' },
+    { k: 'sexo', label: 'Sexo', tipo: 'select', opcoes: [['F', 'Feminino'], ['M', 'Masculino']], ajuda: 'Usado para a categoria CBAT.' },
     { k: 'plano', label: 'Plano', tipo: 'select', opcoes: opcoes(PLANOS) },
     { k: 'condicao', label: 'Condição', tipo: 'select', opcoes: opcoes(CONDICOES), vazio: false },
     { k: 'status', label: 'Status', tipo: 'select', opcoes: opcoes(STATUS), vazio: false },
@@ -393,7 +420,7 @@ async function adminAtleta(id, aba) {
   poe(limpa($app), 
     h('a', { href: '#/atletas', class: 'mudo' }, '← Atletas'),
     h('div', { class: 'linha entre' }, h('h1', { style: 'margin-top:.4rem' }, a.nome),
-      h('div', { class: 'linha' }, a.plano && h('span', { class: 'chip' }, PLANOS[a.plano]), h('span', { class: 'chip' }, CONDICOES[a.condicao]), h('span', { class: 'chip' }, STATUS[a.status]))),
+      h('div', { class: 'linha' }, textoCategoria(a) && h('span', { class: 'chip coletivo' }, textoCategoria(a)), a.plano && h('span', { class: 'chip' }, PLANOS[a.plano]), h('span', { class: 'chip' }, CONDICOES[a.condicao]), h('span', { class: 'chip' }, STATUS[a.status]))),
     await roteiroAtleta(a),
     abas([['ficha', 'Ficha'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['plano', 'Planejamento'], ['provas', 'Provas'], ['briefings', 'Briefings'], ['perfil', 'Perfil (Eneagrama)'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`),
     corpo);
@@ -420,6 +447,7 @@ function adminFicha(a, corpo) {
         h('span', { class: 'mudo' }, a.usuario_id ? (a.consentimento_lgpd_em ? `Aceite LGPD em ${fmtDataHora(a.consentimento_lgpd_em)}` : 'Entrou, mas ainda não deu o aceite LGPD') : 'Ainda não fez o primeiro acesso')),
       formulario(camposFicha(), a, async (v) => {
         if (v.email) v.email = v.email.toLowerCase();
+        v.categoria = categoriaCBAT(v.nascimento, v.sexo)?.cat || null;
         await q(sb.from('atletas').update(v).eq('id', a.id));
         toast('Ficha salva.');
         render();
@@ -852,7 +880,7 @@ async function profAtleta(id, aba) {
       b && h('div', { class: 'mudo', style: 'font-size:.8rem;margin-top:.4rem' }, `Atualizado em ${fmtDataHora(b.atualizado_em)}`)),
     h('div', { class: 'grade' },
       h('div', { class: 'card' }, h('h3', null, 'Atleta'),
-        info('Modalidade', MODALIDADES[a.modalidade]), info('Categoria', a.categoria), info('Plano', PLANOS[a.plano]),
+        info('Modalidade', MODALIDADES[a.modalidade]), info('Categoria CBAT', textoCategoria(a)), info('Plano', PLANOS[a.plano]),
         info('Objetivo', a.objetivo), info('Histórico', a.historico), info('Rotina', a.rotina)),
       await cartaoEquipe(a)));
 }

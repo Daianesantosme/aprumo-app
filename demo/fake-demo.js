@@ -42,10 +42,10 @@ const DB = {
   ],
   convites: [{ email: 'treinador.novo@assessoria.com', nome: 'Paula Reis', papel: 'profissional', area: 'treino', organizacao: 'Assessoria Trilha Alta', usado_em: null }],
   atletas: [
-    { id: 'a1', usuario_id: 'u-at1', nome: 'Carolina Mendes', email: 'carolina@exemplo.com', telefone: '21 90000-0001', nascimento: '1989-04-12', cidade: 'Rio de Janeiro', modalidade: 'trail', categoria: '35-39 F', plano: 'temporada', condicao: 'probono', status: 'ativo', inicio: '2026-12-01', fim: '2027-09-30',
+    { id: 'a1', usuario_id: 'u-at1', nome: 'Carolina Mendes', email: 'carolina@exemplo.com', telefone: '21 90000-0001', nascimento: '1989-04-12', sexo: 'F', cidade: 'Rio de Janeiro', modalidade: 'trail', categoria: 'F35', plano: 'temporada', condicao: 'probono', status: 'ativo', inicio: '2026-12-01', fim: '2027-09-30',
       objetivo: 'Completar o Paraty 53k (set/2027) forte no último terço, sem repetir a quebra da prova de 2026.', historico: 'Tendinopatia no tibial posterior esquerdo em 2025, tratada. Três provas de 21 a 30 km em trilha.', rotina: 'Trabalha 9h às 18h. Treina cedo; sábado é o dia do longão. Dois filhos.',
       treinador_nome: null, treinador_assessoria: null, consentimento_lgpd_em: '2026-11-29T15:00:00Z', indicado_por: 'Renata Lopes (Nutri da Assessoria Ritmo)', outros_profissionais: 'Ana Souza — liberação miofascial — (21) 90000-0000' },
-    { id: 'a2', usuario_id: null, nome: 'Rafael Torres', email: 'rafael@exemplo.com', modalidade: 'asfalto', categoria: '40-44 M', plano: 'anual', condicao: 'probono', status: 'ativo', inicio: '2026-12-01',
+    { id: 'a2', usuario_id: null, nome: 'Rafael Torres', email: 'rafael@exemplo.com', nascimento: '1984-08-20', sexo: 'M', modalidade: 'asfalto', categoria: 'M40', plano: 'anual', condicao: 'probono', status: 'ativo', inicio: '2026-12-01',
       objetivo: 'Baixar a maratona de 3h28 para sub 3h15 na Maratona do Rio.', historico: 'Sem lesões recentes. Platô há 2 anos.', treinador_nome: 'Gustavo Faria', treinador_assessoria: 'Equipe Pace 42', treinador_contato: 'via Instagram' },
     { id: 'a3', usuario_id: null, nome: 'Juliana Prado', email: 'juliana@exemplo.com', modalidade: 'ambos', plano: 'continuo', condicao: 'probono', status: 'ativo', inicio: '2026-12-01', objetivo: 'Organizar a temporada e voltar a correr sem dor.' },
   ],
