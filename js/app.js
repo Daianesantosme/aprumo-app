@@ -690,6 +690,7 @@ async function adminEquipe() {
 async function secaoPlanos(a, corpo, admin) {
   const planos = await q(sb.from('planos').select('*').eq('atleta_id', a.id).order('periodo_inicio', { ascending: false, nullsFirst: false }));
   limpa(corpo);
+  if (planos.length) poe(corpo, botaoImprimir(a, 'Planejamento'));
   const camposPlano = [
     { k: 'titulo', label: 'Título', req: true, ph: 'Temporada 2027' },
     { k: 'periodo_inicio', label: 'Início', tipo: 'date' },
@@ -786,6 +787,7 @@ async function secaoRelatorios(a, corpo, { podeEscrever, areas, admin = S.perfil
   let qr = sb.from('relatorios').select('*').eq('atleta_id', a.id).order('data_atendimento', { ascending: false }).order('criado_em', { ascending: false });
   const lista = await q(qr);
   limpa(corpo);
+  if (lista.length) poe(corpo, botaoImprimir(a, 'Relatórios'));
   const recarregar = () => secaoRelatorios(a, corpo, { podeEscrever, areas, admin, soVisiveis });
   if (podeEscrever) {
     const caixa = h('div', { class: 'card' });
@@ -1519,6 +1521,7 @@ function gorduraJP7(av, a) {
 async function secaoAvaliacoes(a, corpo, podeLancar) {
   const lista = await q(sb.from('avaliacoes_fisicas').select('*').eq('atleta_id', a.id).order('data', { ascending: false }));
   limpa(corpo);
+  if (lista.length) poe(corpo, botaoImprimir(a, 'Avaliação física'));
   if (podeLancar) poe(corpo, h('div', { class: 'card' }, h('h2', null, 'Nova avaliação'),
     h('p', { class: 'mudo' }, 'Dobras em milímetros (protocolo de 7 dobras). Quem lança fica registrado. O nutricionista vê e interpreta; o percentual de gordura é estimado pela fórmula de Jackson-Pollock 7 dobras (Siri).'),
     formulario([
@@ -1546,6 +1549,53 @@ const segundaDe = (d) => { const x = new Date((d || hoje()) + 'T12:00:00'); cons
 const somaDias = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
 const ORIGEM = { treinador: 'Treinador', externo: 'Treinador (lançado pela Aprumo)', autoprescrito: 'Autoprescrito' };
 
+const RELOGIOS = { garmin: 'Garmin', coros: 'Coros', suunto: 'Suunto', polar: 'Polar', apple: 'Apple Watch', amazfit: 'Amazfit', wahoo: 'Wahoo', outro: 'Outro', nenhum: 'Não uso relógio' };
+// Aceita "i123456", "123456" ou o link colado do intervals.icu. Vazio → null; inválido → false.
+function normalizaIntervals(txt) {
+  const t = (txt || '').trim();
+  if (!t) return null;
+  const m = t.match(/(?:^|athlete\/|\/)(i?\d{1,10})(?:\/|$|\?)/i) || t.match(/^(i?\d{1,10})$/i);
+  if (!m) return false;
+  return 'i' + m[1].replace(/^i/i, '');
+}
+const linkIntervals = (id) => `https://intervals.icu/athlete/${id}/activities`;
+
+function guiaRelogio() {
+  return h('details', { class: 'guia' }, h('summary', null, 'Como conectar o seu relógio (passo a passo)'),
+    h('ol', null,
+      h('li', null, 'Entre em ', h('a', { href: 'https://intervals.icu', target: '_blank', rel: 'noopener' }, 'intervals.icu'), ' e crie a sua conta gratuita (dá para entrar com a conta do Strava ou do Google).'),
+      h('li', null, 'Nas configurações (Settings), na parte de conexões, conecte a conta do seu relógio: Garmin Connect, Coros, Suunto, Polar ou o Strava, se o seu relógio só fala com ele.'),
+      h('li', null, 'Se o seu treinador montar os treinos no intervals.icu, ative o envio dos treinos planejados para o relógio na mesma conexão. Eles aparecem no relógio na próxima sincronização.'),
+      h('li', null, 'Copie o seu ID: ele aparece no endereço da página quando você abre o seu perfil (algo como i123456). Cole em Meu perfil → "Seu ID no intervals.icu".'),
+      h('li', null, 'Para a equipe ver as suas atividades lá dentro, combine com a Daiane o compartilhamento do acesso.')),
+    h('p', { class: 'mudo' }, 'A planilha da Aprumo continua sendo o lugar onde você marca o que fez e comenta. O intervals.icu é a ponte com o relógio.'));
+}
+
+function cartaoRelogio(a, ehDono) {
+  const tem = a.relogio || a.intervals_id;
+  if (!tem && !ehDono) return null;
+  return h('div', { class: 'card nao-imprime' },
+    h('div', { class: 'linha entre' },
+      h('div', null, h('h3', { style: 'margin:0' }, 'Relógio e atividades'),
+        h('div', { class: 'mudo' }, tem ? [a.relogio ? RELOGIOS[a.relogio] || a.relogio : 'Relógio não informado', a.intervals_id ? ` · intervals.icu ${a.intervals_id}` : ' · sem intervals.icu'].join('') : 'Conecte o seu relógio para a equipe acompanhar o que você fez.')),
+      h('div', { class: 'linha' }, a.intervals_id && h('a', { class: 'botao sec mini', href: linkIntervals(a.intervals_id), target: '_blank', rel: 'noopener' }, 'Ver atividades'),
+        ehDono && h('a', { class: 'botao leve mini', href: '#/eu/perfil' }, tem ? 'Alterar' : 'Informar'))),
+    ehDono && guiaRelogio());
+}
+
+// Imprimir / salvar PDF da seção atual (o navegador oferece "Salvar como PDF").
+function botaoImprimir(a, titulo) {
+  return h('div', { class: 'acoes nao-imprime', style: 'margin:0 0 .75rem;justify-content:flex-end' },
+    h('button', { class: 'sec mini', onclick: () => imprimir(a, titulo) }, 'Imprimir / salvar PDF'));
+}
+function imprimir(a, titulo) {
+  document.querySelectorAll('.cabecalho-impressao').forEach((x) => x.remove());
+  const cab = h('div', { class: 'cabecalho-impressao' }, h('strong', null, 'Aprumo Endurance'), h('span', null, ` · ${titulo} · ${a.nome} · emitido em ${fmtData(hoje())}`));
+  $app.prepend(cab);
+  const antes = document.title; document.title = `Aprumo - ${titulo} - ${a.nome}`;
+  setTimeout(() => { window.print(); document.title = antes; cab.remove(); }, 50);
+}
+
 async function secaoTreino(a, corpo) {
   const papel = S.perfil.papel;
   const ehDono = papel === 'atleta' && S.atleta?.id === a.id;
@@ -1555,6 +1605,7 @@ async function secaoTreino(a, corpo) {
     q(sb.from('sessoes_treino').select('*').eq('atleta_id', a.id).order('data')),
   ]);
   limpa(corpo);
+  poe(corpo, cartaoRelogio(a, ehDono), semanas.length ? botaoImprimir(a, 'Planilha de treino') : null);
   const aviso = !a.treino_origem && papel === 'admin' ? h('div', { class: 'card briefing-box' }, 'Defina quem prescreve o treino deste atleta na aba ', h('a', { href: `#/a/${a.id}/equipe` }, 'Equipe'), '.') : null;
   if (aviso) poe(corpo, aviso);
   if (podeLancar) {
@@ -1660,6 +1711,8 @@ function atletaMeuPerfil(a, corpo) {
     { k: 'treinador_contato', label: 'Contato do treinador' },
     { k: 'saude', label: 'Lesões ou condições de saúde', tipo: 'textarea', linhas: 3 },
     { k: 'relato_livre', label: 'Algo que queira contar à equipe', tipo: 'textarea', linhas: 3 },
+    { k: 'relogio', label: 'Relógio que você usa', tipo: 'select', opcoes: opcoes(RELOGIOS) },
+    { k: 'intervals_id', label: 'Seu ID no intervals.icu', ph: 'i123456', ajuda: 'Começa com "i" seguido de números. Não usa? Deixe em branco. O passo a passo está em Meu treino.' },
   ];
   const ini = { ...a, inicio_corrida: a.inicio_corrida ? a.inicio_corrida.slice(0, 7) : '' };
   poe(limpa(corpo), h('div', { class: 'card' }, h('h2', null, 'Meu perfil'),
@@ -1667,6 +1720,7 @@ function atletaMeuPerfil(a, corpo) {
     formulario(campos, ini, async (v) => {
       v.categoria = categoriaCBAT(v.nascimento, v.sexo)?.cat || null;
       if (v.inicio_corrida) v.inicio_corrida = v.inicio_corrida.slice(0, 7) + '-01';
+      if (v.intervals_id !== undefined) { const id = normalizaIntervals(v.intervals_id); if (id === false) return toast('ID do intervals.icu inválido. Ex.: i123456', true); v.intervals_id = id; }
       await q(sb.from('atletas').update(v).eq('id', a.id));
       Object.assign(a, v); toast('Perfil atualizado.');
     }, 'Salvar alterações')));

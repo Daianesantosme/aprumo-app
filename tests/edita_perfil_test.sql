@@ -12,3 +12,10 @@ select cidade, saude, perfil_atualizado_em is not null atualizou from atletas;
 update atletas set plano='anual' where id=meu_atleta();
 \echo 'atleta tenta mudar o objetivo da entrevista (deve falhar):'
 update atletas set objetivo='x' where id=meu_atleta();
+\set ON_ERROR_STOP 1
+\echo '012: atleta informa relógio e intervals.icu:'
+update atletas set relogio='garmin', intervals_id='i123456' where id=meu_atleta();
+select relogio, intervals_id from atletas;
+\set ON_ERROR_STOP 0
+\echo 'ID inválido (deve falhar):'
+update atletas set intervals_id='abc' where id=meu_atleta();
