@@ -1,0 +1,14 @@
+\set ON_ERROR_STOP 1
+\set adm '''00000000-0000-0000-0000-00000000000a'''
+\set at1 '''00000000-0000-0000-0000-0000000000c1'''
+insert into convites(email,nome,papel) values ('dai@x.com','Daiane','admin');
+insert into atletas(nome,email,status,plano) values ('A1','a1@x.com','ativo','temporada');
+insert into auth.users values (:adm,'dai@x.com'),(:at1,'a1@x.com');
+set role authenticated; set request.jwt.claim.sub = :at1;
+update atletas set cidade='Niterói', saude='Dor no joelho voltou', treinador_nome='Novo treinador' where id=meu_atleta();
+select cidade, saude, perfil_atualizado_em is not null atualizou from atletas;
+\set ON_ERROR_STOP 0
+\echo 'atleta tenta mudar o plano (deve falhar):'
+update atletas set plano='anual' where id=meu_atleta();
+\echo 'atleta tenta mudar o objetivo da entrevista (deve falhar):'
+update atletas set objetivo='x' where id=meu_atleta();

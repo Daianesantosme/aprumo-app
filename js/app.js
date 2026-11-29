@@ -352,8 +352,11 @@ async function adminPainel() {
   ]);
   const ativos = atletas.filter((a) => a.status === 'ativo');
   const paraAprovar = atletas.filter((a) => a.status === 'em_analise');
+  const atualizados = await q(sb.from('atletas').select('id,nome,perfil_atualizado_em').gte('perfil_atualizado_em', new Date(Date.now() - 7 * 864e5).toISOString()).order('perfil_atualizado_em', { ascending: false }));
   poe(limpa($app), 
     h('h1', null, 'Painel'),
+    atualizados.length && h('div', { class: 'card' }, h('h2', null, 'Perfis atualizados pelos atletas (7 dias)'),
+      atualizados.map((a) => h('div', { class: 'linha entre', style: 'padding:.3rem 0' }, h('span', null, h('strong', null, a.nome), h('span', { class: 'mudo' }, ' · ' + fmtDataHora(a.perfil_atualizado_em))), h('a', { href: `#/a/${a.id}/ficha` }, 'Ver ficha')))),
     paraAprovar.length && h('div', { class: 'card briefing-box' }, h('h2', null, 'Cadastros para aprovar'),
       paraAprovar.map((a) => h('div', { class: 'linha entre', style: 'padding:.4rem 0' }, h('strong', null, a.nome), h('a', { class: 'botao', href: `#/a/${a.id}/ficha` }, 'Revisar e aprovar')))),
     h('div', { class: 'grade' },
@@ -997,9 +1000,10 @@ async function rotasAtleta() {
   const atual = aba || 'inicio';
   const corpo = h('div');
   poe(limpa($app), h('h1', null, `Olá, ${a.nome.split(' ')[0]}`),
-    abas([['inicio', 'Início'], ['treino', 'Meu treino'], ['plano', 'Meu planejamento'], ['provas', 'Provas'], ['checkin', 'Check-in'], ['coletivos', 'Coletivos'], ['avaliacao', 'Avaliação física'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos']], atual, '#/eu'), corpo);
+    abas([['inicio', 'Início'], ['perfil', 'Meu perfil'], ['treino', 'Meu treino'], ['plano', 'Meu planejamento'], ['provas', 'Provas'], ['checkin', 'Check-in'], ['coletivos', 'Coletivos'], ['avaliacao', 'Avaliação física'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos']], atual, '#/eu'), corpo);
   if (atual === 'avaliacao') return secaoAvaliacoes(a, corpo, false);
   if (atual === 'treino') return secaoTreino(a, corpo);
+  if (atual === 'perfil') return atletaMeuPerfil(a, corpo);
   if (atual === 'coletivos') return atletaColetivos(a, corpo);
   if (atual === 'plano') return secaoPlanos(a, corpo, false);
   if (atual === 'provas') return secaoProvas(a, corpo, false);
@@ -1398,8 +1402,8 @@ function atletaCadastro(a) {
     { k: 'modalidade', label: 'Modalidade', tipo: 'select', req: true, opcoes: opcoes(MODALIDADES) },
     { k: 'inicio_corrida', label: 'Quando começou a correr (mês e ano)', tipo: 'month', req: true },
     { k: 'provas_alvo', label: 'Próximas provas (nome e data)', tipo: 'textarea', linhas: 2, ph: 'Ex.: Paraty 53k — setembro/2027' },
-    { k: 'treinador_nome', label: 'Treinador atual (se tiver)' },
-    { k: 'treinador_assessoria', label: 'Assessoria (se tiver)' },
+    { k: 'treinador_nome', label: 'Treinador atual', ajuda: 'Se você não tem treinador, deixe em branco.' },
+    { k: 'treinador_assessoria', label: 'Assessoria', ajuda: 'Se não treina com assessoria, deixe em branco.' },
     { k: 'saude', label: 'Lesões ou condições de saúde que devemos saber', tipo: 'textarea', linhas: 2 },
     { k: 'relato_livre', label: 'Tem algo que você gostaria de nos contar ou adiantar sobre você?', tipo: 'textarea', linhas: 3, ph: 'Espaço livre. Conte o que achar relevante.' },
     { k: 'como_conheceu', label: 'Como conheceu a Aprumo?' },
@@ -1637,6 +1641,35 @@ function formSemana(a, onde, sem, sessoes, aoSalvar) {
   });
   poe(limpa(onde), f);
   onde.style.display = 'block';
+}
+
+
+// ---- Atleta: editar o próprio perfil
+function atletaMeuPerfil(a, corpo) {
+  const campos = [
+    { k: 'nome', label: 'Nome completo', req: true },
+    { k: 'telefone', label: 'WhatsApp' },
+    { k: 'nascimento', label: 'Data de nascimento', tipo: 'date' },
+    { k: 'sexo', label: 'Sexo', tipo: 'select', opcoes: [['F', 'Feminino'], ['M', 'Masculino']] },
+    { k: 'cidade', label: 'Cidade onde mora' },
+    { k: 'modalidade', label: 'Modalidade', tipo: 'select', opcoes: opcoes(MODALIDADES) },
+    { k: 'inicio_corrida', label: 'Quando começou a correr (mês e ano)', tipo: 'month' },
+    { k: 'provas_alvo', label: 'Próximas provas (nome e data)', tipo: 'textarea', linhas: 2 },
+    { k: 'treinador_nome', label: 'Treinador atual', ajuda: 'Se você não tem treinador, deixe em branco.' },
+    { k: 'treinador_assessoria', label: 'Assessoria', ajuda: 'Se não treina com assessoria, deixe em branco.' },
+    { k: 'treinador_contato', label: 'Contato do treinador' },
+    { k: 'saude', label: 'Lesões ou condições de saúde', tipo: 'textarea', linhas: 3 },
+    { k: 'relato_livre', label: 'Algo que queira contar à equipe', tipo: 'textarea', linhas: 3 },
+  ];
+  const ini = { ...a, inicio_corrida: a.inicio_corrida ? a.inicio_corrida.slice(0, 7) : '' };
+  poe(limpa(corpo), h('div', { class: 'card' }, h('h2', null, 'Meu perfil'),
+    h('p', { class: 'mudo' }, 'Mudou alguma coisa? Atualize aqui. A Daiane é avisada da alteração. Plano e serviços são ajustados com ela.'),
+    formulario(campos, ini, async (v) => {
+      v.categoria = categoriaCBAT(v.nascimento, v.sexo)?.cat || null;
+      if (v.inicio_corrida) v.inicio_corrida = v.inicio_corrida.slice(0, 7) + '-01';
+      await q(sb.from('atletas').update(v).eq('id', a.id));
+      Object.assign(a, v); toast('Perfil atualizado.');
+    }, 'Salvar alterações')));
 }
 
 iniciar();
