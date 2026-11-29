@@ -1561,13 +1561,14 @@ function normalizaIntervals(txt) {
 const linkIntervals = (id) => `https://intervals.icu/athlete/${id}/activities`;
 
 function guiaRelogio() {
+  const lk = (u, t) => h('a', { href: u, target: '_blank', rel: 'noopener' }, t);
   return h('details', { class: 'guia' }, h('summary', null, 'Como conectar o seu relógio (passo a passo)'),
     h('ol', null,
-      h('li', null, 'Entre em ', h('a', { href: 'https://intervals.icu', target: '_blank', rel: 'noopener' }, 'intervals.icu'), ' e crie a sua conta gratuita (dá para entrar com a conta do Strava ou do Google).'),
-      h('li', null, 'Nas configurações (Settings), na parte de conexões, conecte a conta do seu relógio: Garmin Connect, Coros, Suunto, Polar ou o Strava, se o seu relógio só fala com ele.'),
-      h('li', null, 'Se o seu treinador montar os treinos no intervals.icu, ative o envio dos treinos planejados para o relógio na mesma conexão. Eles aparecem no relógio na próxima sincronização.'),
-      h('li', null, 'Copie o seu ID: ele aparece no endereço da página quando você abre o seu perfil (algo como i123456). Cole em Meu perfil → "Seu ID no intervals.icu".'),
-      h('li', null, 'Para a equipe ver as suas atividades lá dentro, combine com a Daiane o compartilhamento do acesso.')),
+      h('li', null, 'Entre em ', lk('https://intervals.icu', 'intervals.icu'), ' e crie a sua conta gratuita.'),
+      h('li', null, 'Vá em Configurações → aba ', h('strong', null, 'Conexões'), ' e conecte ', h('strong', null, 'direto a conta do seu relógio'), ' (Garmin, Coros, Suunto, Polar…). Deixe marcado "Baixar atividades" e, se o seu treino for montado lá, "Carregar treinos planejados": eles vão para o relógio na próxima sincronização.'),
+      h('li', null, 'Use o Strava só se o seu relógio não tiver conexão direta. Atividades que chegam pelo Strava ficam visíveis só para você: a equipe não enxerga.'),
+      h('li', null, 'Copie o seu ID: em Configurações, desça até ', h('strong', null, 'Configurações de Desenvolvedor → ID do Atleta'), ' (algo como i123456). Cole em Meu perfil → "Seu ID no intervals.icu".'),
+      h('li', null, 'Para a equipe acompanhar: abra ', lk('https://intervals.icu/athletes', 'intervals.icu/athletes'), ', clique em ', h('strong', null, 'Adicionar treinador'), ', busque "Daiane Santos" e envie o pedido. A Daiane aceita e passa a ver as suas atividades e o seu calendário.')),
     h('p', { class: 'mudo' }, 'A planilha da Aprumo continua sendo o lugar onde você marca o que fez e comenta. O intervals.icu é a ponte com o relógio.'));
 }
 
