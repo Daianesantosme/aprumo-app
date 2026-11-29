@@ -25,6 +25,7 @@ const AREAS_DAIANE = ['planejamento', 'mentoria', 'perfil'];
 const AREAS_EQUIPE = ['treino', 'fisio', 'nutri', 'sono', 'recuperacao'];
 const DIREITOS = { ...AREAS, coletivo: 'Treinos coletivos' };
 const WHATS = '5521965919904';
+const LINK_AGENDA = 'https://bookings.cloud.microsoft/book/AprumoEndurance@daianesantos.com.br/';
 const linkWhats = (txt) => `https://wa.me/${WHATS}?text=${encodeURIComponent(txt)}`;
 
 const CAMPOS_RELATORIO = {
@@ -977,8 +978,9 @@ async function rotasAtleta() {
   if (a.status === 'pre_cadastro') return atletaCadastro(a);
   if (a.status === 'em_analise') {
     poe(limpa($app), h('div', { class: 'card login' }, h('h2', null, 'Cadastro recebido'),
-      h('p', null, `Obrigado, ${a.nome.split(' ')[0]}. A Daiane vai revisar o seu cadastro e liberar o seu acesso completo.`),
-      h('p', { class: 'mudo' }, 'Você recebe um aviso quando estiver tudo pronto. Dúvidas: WhatsApp (21) 96591-9904.'),
+      h('p', null, `Obrigado, ${a.nome.split(' ')[0]}. O próximo passo é a sua entrevista de perfil com a Daiane: é nela que o seu planejamento começa.`),
+      h('div', { class: 'acoes', style: 'justify-content:center' }, h('a', { class: 'botao', href: LINK_AGENDA, target: '_blank', rel: 'noopener' }, 'Agendar minha entrevista de perfil')),
+      h('p', { class: 'mudo' }, 'Depois da entrevista, a Daiane libera o seu acesso completo. Dúvidas: WhatsApp (21) 96591-9904.'),
       h('div', { class: 'acoes', style: 'justify-content:center' }, h('button', { class: 'sec', onclick: () => { S.perfil = null; S.atleta = null; render(); } }, 'Atualizar'))));
     return;
   }
