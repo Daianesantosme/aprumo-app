@@ -711,13 +711,13 @@ async function adminEquipe() {
       h('table', { class: 'tabela' },
         h('thead', null, h('tr', null, ['Nome', 'E-mail', 'Papel', 'Áreas que atende', 'Organização', 'Ativo', ''].map((t) => h('th', null, t)))),
         h('tbody', null, perfis.map((p) => {
-          const nome = h('input', { value: p.nome || '' });
-          const papel = h('select', null, papeis.map(([v, l]) => h('option', { value: v }, l))); papel.value = p.papel;
+          const nome = h('input', { value: p.nome || '', style: 'min-width:9rem' });
+          const papel = h('select', { style: 'min-width:9.5rem' }, papeis.map(([v, l]) => h('option', { value: v }, l))); papel.value = p.papel;
           const area = seletorAreas(areasDe(p));
           const org = h('input', { value: p.organizacao || '' });
           const ativo = h('input', { type: 'checkbox', checked: p.ativo });
           const eu = p.id === S.perfil.id;
-          return h('tr', null, h('td', null, nome), h('td', { class: 'mudo' }, p.email), h('td', null, papel), h('td', null, area), h('td', null, org), h('td', null, ativo),
+          return h('tr', null, h('td', null, nome), h('td', { class: 'mudo' }, p.email), h('td', null, papel), h('td', null, ['atleta', 'pendente'].includes(p.papel) ? h('span', { class: 'mudo' }, '—') : area), h('td', null, org), h('td', null, ativo),
             h('td', null, h('button', { class: 'mini', onclick: async () => {
               if (eu && (papel.value !== 'admin' || !ativo.checked)) return toast('Você não pode tirar o seu próprio acesso de admin.', true);
               if (papel.value === 'atleta' && p.papel !== 'atleta') return toast('Para virar atleta, cadastre em Atletas com este e-mail.', true);
