@@ -736,6 +736,7 @@ async function secaoProvas(a, corpo, admin) {
     { k: 'resultado', label: 'Resultado', tipo: 'textarea', linhas: 2 },
   ];
   limpa(corpo);
+  if (provas.length) poe(corpo, botaoImprimir(a, "Provas e estratégia"));
   const area = h('div');
   if (admin) {
     const fp = formulario(campos, {}, async (v, f) => { await q(sb.from('provas').insert({ atleta_id: a.id, ...v })); toast('Prova adicionada.'); secaoProvas(a, corpo, admin); }, 'Adicionar');
