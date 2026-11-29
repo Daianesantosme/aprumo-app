@@ -14,6 +14,12 @@ const DB = {
     { id: 'u-at4', nome: 'Lucas Ribeiro', email: 'lucas@exemplo.com', papel: 'atleta', ativo: true },
     { id: 'u-pen', nome: '', email: 'curioso@exemplo.com', papel: 'pendente', ativo: true },
   ],
+  provas_catalogo: [
+    { id: 'pc1', nome: 'Maratona do Rio', local: 'Rio de Janeiro/RJ', distancias: '5k · 10k · 21k · 42k', modalidade: 'asfalto', data_proxima: null, ativo: true },
+    { id: 'pc2', nome: 'Paraty Brazil by UTMB', local: 'Paraty/RJ', distancias: '25k · 53k · 108k', modalidade: 'trail', data_proxima: null, ativo: true },
+    { id: 'pc3', nome: 'XTerra Ilhabela', local: 'Ilhabela/SP', distancias: '21k · 50k · 80k', modalidade: 'trail', data_proxima: null, ativo: true },
+  ],
+  avaliacoes_fisicas: [{ id: 'av1', atleta_id: 'a1', data: '2026-11-20', peso_kg: 58.4, altura_cm: 165, triceps: 14, subescapular: 11, peitoral: 7, axilar_media: 9, suprailiaca: 12, abdominal: 16, coxa: 21, avaliador_id: 'u-adm', avaliador_nome: 'Daiane Santos', observacoes: 'Avaliação inicial, feita no Rio.' }],
   produtos: [
     { id: 'pr-pil', nome: 'Piloto pro bono', tipo: 'pacote', descricao: 'Pacote da fase de testes: todos os serviços.', direitos: ['planejamento','mentoria','perfil','treino','fisio','nutri','sono','recuperacao','coletivo'], ativo: true, ordem: 1 },
     { id: 'pr-ess', nome: 'Essencial (exemplo)', tipo: 'pacote', descricao: 'Planejamento + treino + coletivos.', direitos: ['planejamento','treino','coletivo'], ativo: true, ordem: 2, preco: null },
@@ -113,7 +119,7 @@ function visivel(tabela, r) {
   if (p.papel === 'admin') return true;
   const meu = DB.atletas.find((a) => a.usuario_id === p.id)?.id;
   const vinc = (a) => DB.vinculos.some((v) => v.ativo && v.atleta_id === a && v.profissional_id === p.id);
-  if (tabela === 'produtos') return true;
+  if (tabela === 'produtos' || tabela === 'provas_catalogo') return true;
   if (p.papel === 'parceiro') return tabela === 'atualizacoes_parceiro' ? r.parceiro_id === p.id : tabela === 'perfis' ? r.id === p.id : false;
   if (p.papel === 'atleta') {
     if (['briefings', 'diagnosticos', 'convites', 'vinculos', 'parceiros_atleta', 'atualizacoes_parceiro', 'perfil_equipe'].includes(tabela)) return false;
@@ -155,6 +161,7 @@ function builder(tabela) {
         const n = { id: 'n' + Math.random().toString(36).slice(2), criado_em: new Date().toISOString(), atualizado_em: new Date().toISOString(), ...payload };
         if (tabela === 'relatorios') Object.assign(n, { autor_id: uid, autor_nome: eu().nome, lido_admin_em: eu().papel === 'admin' ? new Date().toISOString() : null });
         if (tabela === 'documentos') Object.assign(n, { enviado_por: uid, enviado_por_nome: eu().nome });
+        if (tabela === 'avaliacoes_fisicas') Object.assign(n, { avaliador_id: uid, avaliador_nome: eu().nome });
         if (tabela === 'atualizacoes_parceiro') Object.assign(n, { parceiro_id: uid, parceiro_nome: eu().nome, lido_em: null });
         if (tabela === 'inscricoes') { n.status = n.status || 'confirmado'; delete n.id; }
         t.push(n); linhas = [n];

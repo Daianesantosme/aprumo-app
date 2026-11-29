@@ -457,7 +457,7 @@ async function adminAtleta(id, aba) {
     h('div', { class: 'linha entre' }, h('h1', { style: 'margin-top:.4rem' }, a.nome),
       h('div', { class: 'linha' }, textoCategoria(a) && h('span', { class: 'chip coletivo' }, textoCategoria(a)), a.plano && h('span', { class: 'chip' }, PLANOS[a.plano]), h('span', { class: 'chip' }, CONDICOES[a.condicao]), h('span', { class: 'chip' }, STATUS[a.status]))),
     await roteiroAtleta(a),
-    abas([['ficha', 'Ficha'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['plano', 'Planejamento'], ['provas', 'Provas'], ['briefings', 'Direcionamento da equipe'], ['perfil', 'Perfil (Eneagrama)'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`),
+    abas([['ficha', 'Ficha'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['plano', 'Planejamento'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['briefings', 'Direcionamento da equipe'], ['perfil', 'Perfil (Eneagrama)'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`),
     corpo);
   const mapa = {
     ficha: () => adminFicha(a, corpo),
@@ -468,6 +468,7 @@ async function adminAtleta(id, aba) {
     perfil: () => adminDiagnostico(a, corpo),
     diagnostico: () => adminDiagnostico(a, corpo),
     servicos: () => adminServicos(a, corpo),
+    avaliacao: () => secaoAvaliacoes(a, corpo, true),
     relatorios: () => secaoRelatorios(a, corpo, { podeEscrever: true, areas: Object.keys(AREAS) }),
     documentos: () => secaoDocumentos(a, corpo, { podeEnviar: true }),
     checkins: () => secaoCheckins(a, corpo, false),
@@ -728,8 +729,8 @@ async function secaoProvas(a, corpo, admin) {
   const area = h('div');
   if (admin) {
     const fp = formulario(campos, {}, async (v, f) => { await q(sb.from('provas').insert({ atleta_id: a.id, ...v })); toast('Prova adicionada.'); secaoProvas(a, corpo, admin); }, 'Adicionar');
-    const { data: todas } = await sb.from('provas').select('nome,data,local,distancia_km,altimetria_m');
-    const conhecidas = [...new Map((todas || []).map((p) => [p.nome.trim().toLowerCase(), p])).values()];
+    const [{ data: todas }, { data: cat }] = await Promise.all([sb.from('provas').select('nome,data,local,distancia_km,altimetria_m'), sb.from('provas_catalogo').select('nome,local,data_proxima').eq('ativo', true)]);
+    const conhecidas = [...new Map([...(cat || []).map((c) => ({ nome: c.nome, local: c.local, data: c.data_proxima })), ...(todas || [])].map((p) => [p.nome.trim().toLowerCase(), p])).values()];
     fp.elements.nome.setAttribute('list', 'provas-conhecidas');
     fp.elements.nome.addEventListener('change', () => { const m = conhecidas.find((p) => p.nome.trim().toLowerCase() === fp.elements.nome.value.trim().toLowerCase());
       if (m) for (const k of ['data', 'local', 'distancia_km', 'altimetria_m']) if (!fp.elements[k].value && m[k] != null) fp.elements[k].value = m[k]; });
@@ -938,7 +939,8 @@ async function profAtleta(id, aba) {
   if (!a) { poe(limpa($app), vazio('Atleta não encontrado ou sem vínculo com você.')); return; }
   const corpo = h('div');
   poe(limpa($app), h('a', { href: '#/', class: 'mudo' }, '← Meus atletas'), h('h1', { style: 'margin-top:.4rem' }, a.nome),
-    abas([['visao', 'Visão geral'], ['relatorios', 'Relatórios'], ['plano', 'Planejamento'], ['provas', 'Provas'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`), corpo);
+    abas([['visao', 'Visão geral'], ['relatorios', 'Relatórios'], ['plano', 'Planejamento'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`), corpo);
+  if (aba === 'avaliacao') return secaoAvaliacoes(a, corpo, ['nutri', 'fisio'].includes(S.perfil.area));
   if (aba === 'relatorios') return secaoRelatorios(a, corpo, { podeEscrever: !!S.perfil.area, areas: [S.perfil.area], admin: false });
   if (aba === 'plano') return secaoPlanos(a, corpo, false);
   if (aba === 'provas') return secaoProvas(a, corpo, false);
@@ -988,7 +990,8 @@ async function rotasAtleta() {
   const atual = aba || 'inicio';
   const corpo = h('div');
   poe(limpa($app), h('h1', null, `Olá, ${a.nome.split(' ')[0]}`),
-    abas([['inicio', 'Início'], ['plano', 'Meu planejamento'], ['provas', 'Provas'], ['checkin', 'Check-in'], ['coletivos', 'Coletivos'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos']], atual, '#/eu'), corpo);
+    abas([['inicio', 'Início'], ['plano', 'Meu planejamento'], ['provas', 'Provas'], ['checkin', 'Check-in'], ['coletivos', 'Coletivos'], ['avaliacao', 'Avaliação física'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos']], atual, '#/eu'), corpo);
+  if (atual === 'avaliacao') return secaoAvaliacoes(a, corpo, false);
   if (atual === 'coletivos') return atletaColetivos(a, corpo);
   if (atual === 'plano') return secaoPlanos(a, corpo, false);
   if (atual === 'provas') return secaoProvas(a, corpo, false);
@@ -1396,6 +1399,14 @@ function atletaCadastro(a) {
     Object.assign(a, v, { status: 'em_analise' });
     toast('Cadastro enviado.'); render();
   }, 'Enviar cadastro');
+  sb.from('provas_catalogo').select('nome,data_proxima,distancias').eq('ativo', true).order('nome').then(({ data }) => {
+    if (!data?.length || !f.elements.provas_alvo) return;
+    const sel = h('select', { style: 'margin-bottom:.4rem' }, h('option', { value: '' }, 'Escolher uma prova da lista…'),
+      data.map((c) => h('option', { value: c.nome + (c.data_proxima ? ' — ' + fmtData(c.data_proxima) : '') }, c.nome + (c.distancias ? ` (${c.distancias})` : ''))));
+    sel.addEventListener('change', () => { if (!sel.value) return; const t = f.elements.provas_alvo; t.value = (t.value.trim() ? t.value.trim() + '\n' : '') + sel.value + ' — distância: '; sel.value = ''; t.focus(); });
+    f.elements.provas_alvo.before(sel);
+    const aj = f.elements.provas_alvo.parentElement.querySelector('label'); if (aj) aj.textContent = 'Próximas provas: escolha da lista ou escreva (nome, data, distância)';
+  });
   poe(limpa($app), h('div', { class: 'card', style: 'max-width:760px;margin:1rem auto' },
     h('h1', null, 'Seu cadastro na Aprumo'),
     h('p', { class: 'mudo' }, 'Leva uns 3 minutos. O restante a gente conversa na sua entrevista de perfil. Só a Daiane e a sua equipe têm acesso.'),
@@ -1448,7 +1459,65 @@ async function adminCalendario() {
           h('td', null, h('strong', null, g.nome), h('div', { class: 'mudo', style: 'font-size:.85rem' }, [g.local, [...new Set(g.itens.map((p) => p.distancia_km).filter(Boolean))].map((d) => d + ' km').join(' / ')].filter(Boolean).join(' · '))),
           h('td', null, g.itens.map((p) => h('div', null, h('a', { href: `#/a/${p.atleta_id}/provas` }, p.atletas?.nome || '—')))),
           h('td', null, g.itens.map((p) => h('div', null, p.prioridade ? h('span', { class: 'chip' }, p.prioridade) : '—')))))))))
-      : h('div', { class: 'card' }, vazio('Nenhuma prova cadastrada ainda. As provas entram pela aba Provas de cada atleta.')));
+      : h('div', { class: 'card' }, vazio('Nenhuma prova cadastrada ainda. As provas entram pela aba Provas de cada atleta.')),
+    await secaoCatalogoProvas());
+}
+
+
+// ---- Catálogo de provas (aparece como lista de escolha para atleta e admin)
+async function secaoCatalogoProvas() {
+  const cat = await q(sb.from('provas_catalogo').select('*').order('data_proxima', { nullsFirst: false }).order('nome'));
+  const campos = [
+    { k: 'nome', label: 'Prova', req: true }, { k: 'local', label: 'Local' }, { k: 'distancias', label: 'Distâncias', ph: '21k · 42k' },
+    { k: 'modalidade', label: 'Modalidade', tipo: 'select', opcoes: opcoes(MODALIDADES) }, { k: 'data_proxima', label: 'Próxima edição', tipo: 'date' },
+    { k: 'ativo', label: 'Aparece na lista de escolha', tipo: 'check', padrao: true },
+  ];
+  const card = h('div', { class: 'card rolar' }, h('h2', null, 'Catálogo de provas'),
+    h('p', { class: 'mudo' }, 'Provas frequentes que aparecem como opção para o atleta no cadastro e para você na aba Provas. Ele ainda pode escrever outra. Confira e preencha a data da próxima edição de cada uma.'));
+  const tabela = h('table', { class: 'tabela' }, h('thead', null, h('tr', null, ['Prova', 'Local', 'Distâncias', 'Próxima edição', ''].map((t) => h('th', null, t)))),
+    h('tbody', null, cat.map((c) => {
+      const tr = h('tr');
+      const ver = () => poe(limpa(tr), h('td', null, h('strong', null, c.nome), !c.ativo && h('span', { class: 'chip', style: 'margin-left:.4rem' }, 'oculta')), h('td', { class: 'mudo' }, c.local || ''), h('td', { class: 'mudo' }, c.distancias || ''),
+        h('td', null, c.data_proxima ? fmtData(c.data_proxima) : h('span', { class: 'chip alerta' }, 'sem data')), h('td', null, h('button', { class: 'leve mini', onclick: editar }, 'Editar')));
+      const editar = () => poe(limpa(tr), h('td', { colspan: 5 }, formulario(campos, c, async (v) => { await q(sb.from('provas_catalogo').update(v).eq('id', c.id)); Object.assign(c, v); toast('Salvo.'); ver(); }, 'Salvar',
+        h('button', { type: 'button', class: 'leve', onclick: ver }, 'Cancelar'))));
+      ver(); return tr;
+    })));
+  return poe(card, tabela, h('h3', { style: 'margin-top:1rem' }, 'Adicionar prova ao catálogo'),
+    formulario(campos, { ativo: true }, async (v) => { await q(sb.from('provas_catalogo').insert(v)); toast('Prova adicionada ao catálogo.'); adminCalendario(); }, 'Adicionar'));
+}
+
+// ---- Avaliação física (7 dobras)
+const DOBRAS = [['triceps', 'Tríceps'], ['subescapular', 'Subescapular'], ['peitoral', 'Peitoral'], ['axilar_media', 'Axilar média'], ['suprailiaca', 'Suprailíaca'], ['abdominal', 'Abdominal'], ['coxa', 'Coxa']];
+// Estimativa Jackson-Pollock 7 dobras + Siri. É estimativa; a interpretação é do nutricionista.
+function gorduraJP7(av, a) {
+  const vals = DOBRAS.map(([k]) => Number(av[k]));
+  if (vals.some((v) => !(v > 0)) || !a?.nascimento || !a?.sexo) return null;
+  const S = vals.reduce((x, y) => x + y, 0);
+  const idade = Math.floor((new Date(av.data) - new Date(a.nascimento)) / (365.25 * 864e5));
+  const D = a.sexo === 'M' ? 1.112 - 0.00043499 * S + 0.00000055 * S * S - 0.00028826 * idade : 1.097 - 0.00046971 * S + 0.00000056 * S * S - 0.00012828 * idade;
+  return { soma: S, pct: 495 / D - 450 };
+}
+async function secaoAvaliacoes(a, corpo, podeLancar) {
+  const lista = await q(sb.from('avaliacoes_fisicas').select('*').eq('atleta_id', a.id).order('data', { ascending: false }));
+  limpa(corpo);
+  if (podeLancar) poe(corpo, h('div', { class: 'card' }, h('h2', null, 'Nova avaliação'),
+    h('p', { class: 'mudo' }, 'Dobras em milímetros (protocolo de 7 dobras). Quem lança fica registrado. O nutricionista vê e interpreta; o percentual de gordura é estimado pela fórmula de Jackson-Pollock 7 dobras (Siri).'),
+    formulario([
+      { k: 'data', label: 'Data', tipo: 'date', req: true }, { k: 'peso_kg', label: 'Peso (kg)', tipo: 'number' }, { k: 'altura_cm', label: 'Altura (cm)', tipo: 'number' },
+      ...DOBRAS.map(([k, l]) => ({ k, label: `${l} (mm)`, tipo: 'number' })),
+      { k: 'cintura_cm', label: 'Cintura (cm)', tipo: 'number' }, { k: 'quadril_cm', label: 'Quadril (cm)', tipo: 'number' },
+      { k: 'observacoes', label: 'Observações', tipo: 'textarea', linhas: 2 },
+    ], { data: hoje() }, async (v) => { await q(sb.from('avaliacoes_fisicas').insert({ atleta_id: a.id, ...v })); toast('Avaliação registrada.'); secaoAvaliacoes(a, corpo, podeLancar); }, 'Registrar avaliação')));
+  if (!lista.length) return poe(corpo, vazio('Nenhuma avaliação física registrada.'));
+  poe(corpo, h('div', { class: 'card rolar' }, h('h2', null, 'Histórico'),
+    h('table', { class: 'tabela' },
+      h('thead', null, h('tr', null, ['Data', 'Peso', 'Σ 7 dobras', '% gordura (est.)', ...DOBRAS.map(([, l]) => l), 'Avaliador', ''].map((t) => h('th', null, t)))),
+      h('tbody', null, lista.map((av) => { const g = gorduraJP7(av, a); return h('tr', null,
+        h('td', null, fmtData(av.data)), h('td', null, av.peso_kg ? av.peso_kg + ' kg' : '—'), h('td', null, g ? g.soma.toFixed(1) + ' mm' : '—'), h('td', null, g ? h('strong', null, g.pct.toFixed(1) + '%') : '—'),
+        DOBRAS.map(([k]) => h('td', { class: 'mudo' }, av[k] ?? '—')), h('td', { class: 'mudo' }, av.avaliador_nome || ''),
+        h('td', null, (S.perfil.papel === 'admin' || av.avaliador_id === S.perfil.id) && h('button', { class: 'leve mini', onclick: async () => { if (!confirm('Apagar esta avaliação?')) return; await q(sb.from('avaliacoes_fisicas').delete().eq('id', av.id)); secaoAvaliacoes(a, corpo, podeLancar); } }, 'Apagar'))); })))),
+    lista.some((x) => x.observacoes) && h('div', { class: 'card' }, h('h3', null, 'Observações'), lista.filter((x) => x.observacoes).map((x) => h('p', { class: 'pre' }, h('strong', null, fmtData(x.data) + ': '), x.observacoes))));
 }
 
 iniciar();

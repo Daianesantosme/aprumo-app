@@ -11,10 +11,11 @@ const perfil=async(i)=>{d.querySelectorAll('#demo-barra button')[i].click(); awa
 const ver=(r)=>{const t=txt(); const bad=/undefined|NaN|\[object|Algo deu errado/.test(t); console.log((bad?'✗ ':'✓ ')+r.padEnd(30)+t.slice(0,95)); if(bad) erros.push(r+': '+t.slice(0,200));};
 ver('admin painel');
 for (const a of ['ficha','servicos','equipe','plano','provas','briefings','perfil','relatorios','documentos','checkins']) { await ir('#/a/a1/'+a); ver('admin a1 '+a); }
+await ir('#/a/a1/avaliacao'); ver('admin avaliação'); console.log(/\d+\.\d%/.test(txt())?'✓ % gordura estimado aparece':'✗ % gordura');
 await ir('#/a/a3/equipe'); ver('admin a3 equipe (só planejamento)');
 await ir('#/atletas'); ver('admin atletas'); await ir('#/equipe'); ver('admin equipe');
 await ir('#/produtos'); ver('admin produtos'); console.log(txt().includes('Pilar Mental')?'✓ Pilar Mental':'✗ nome Pilar Mental');
-await ir('#/calendario'); ver('admin calendário'); console.log(txt().includes('Paraty by UTMB 53k · 3 atletas')?'✓ calendário cruza 3 atletas na mesma prova':'✗ cruzamento calendário');
+await ir('#/calendario'); ver('admin calendário'); console.log(txt().includes('Catálogo de provas')?'✓ catálogo no calendário':'✗ catálogo'); console.log(txt().includes('Paraty by UTMB 53k · 3 atletas')?'✓ calendário cruza 3 atletas na mesma prova':'✗ cruzamento calendário');
 [...d.querySelectorAll('#app button')].find(b=>b.textContent==='Criar coletivo').click(); await z(300); const fe=[...d.querySelectorAll('#app form')][0]; console.log(fe && fe.elements.titulo.value.startsWith('Preparação Paraty')?'✓ coletivo pré-preenchido':'✗ prefill coletivo'); await ir('#/coletivos'); ver('admin coletivos'); await ir('#/ev/e1'); ver('admin evento e1');
 await perfil(1); ver('fisio inicio'); await ir('#/a/a1/visao'); console.log(txt().includes('Perfil do atleta para a equipe')?'✓ fisio vê perfil para a equipe':'✗ perfil equipe no fisio'); for (const a of ['visao','relatorios','documentos']) { await ir('#/a/a1/'+a); ver('fisio a1 '+a); }
 await perfil(2); ver('treinador inicio'); await ir('#/a/a1/visao'); ver('treinador visao'); await ir('#/coletivos'); ver('treinador coletivos'); await ir('#/ev/e2'); ver('treinador evento');
@@ -24,8 +25,9 @@ console.log(txt().includes('Teste de envio') ? '✓ parceiro enviou atualizaçã
 await perfil(4); ver('atleta inicio'); console.log(txt().includes('Disponível para você') ? '✓ vitrine aparece' : '✗ vitrine');
 for (const a of ['plano','relatorios','documentos','checkin','coletivos']) { await ir('#/eu/'+a); ver('atleta '+a); }
 const bc=[...d.querySelectorAll('#app button')].find(b=>b.textContent==='Confirmar presença'); bc.click(); await z(300); console.log(txt().includes('Você vai') ? '✓ atleta confirmou coletivo' : '✗ confirmação coletivo');
+await ir('#/eu/avaliacao'); ver('atleta avaliação');
 await perfil(5); ver('atleta novo: LGPD'); const ch=d.getElementById('aceite'); ch.checked=true; [...d.querySelectorAll('#app button')].find(b=>b.textContent==='Continuar').click(); await z(300); ver('atleta novo: cadastro');
-const fc2=d.querySelector('#app form'); const set=(k,v)=>{fc2.elements[k].value=v}; set('nome','Lucas Ribeiro'); set('telefone','21999990000'); set('nascimento','1990-05-05'); set('sexo','M'); set('modalidade','asfalto'); set('inicio_corrida','2020-03'); set('provas_alvo','Corrida X'); set('relato_livre','Quero voltar a correr sem dor');
+await z(200); console.log(d.querySelector('#app select option') && txt().includes('Escolher uma prova da lista')?'✓ lista de provas no cadastro':'✗ lista de provas no cadastro'); const fc2=d.querySelector('#app form'); const set=(k,v)=>{fc2.elements[k].value=v}; set('nome','Lucas Ribeiro'); set('telefone','21999990000'); set('nascimento','1990-05-05'); set('sexo','M'); set('modalidade','asfalto'); set('inicio_corrida','2020-03'); set('provas_alvo','Corrida X'); set('relato_livre','Quero voltar a correr sem dor');
 fc2.dispatchEvent(new w.Event('submit',{cancelable:true})); await z(300); ver('atleta novo: enviado'); console.log(txt().includes('Cadastro recebido')?'✓ atleta enviou cadastro':'✗ envio cadastro');
 await perfil(6); ver('pendente'); await perfil(7); ver('deslogado');
 await perfil(0); console.log(txt().includes('Cadastros para aprovar')?'✓ admin vê cadastros para aprovar':'✗ aprovação no painel');
