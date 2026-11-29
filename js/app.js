@@ -183,7 +183,7 @@ const rota = () => (location.hash.replace(/^#\/?/, '') || '').split('/').filter(
 window.addEventListener('hashchange', () => render());
 
 async function iniciar() {
-  if (SUPABASE_URL.startsWith('COLE_')) {
+  if (SUPABASE_URL.startsWith('COLE_') || SUPABASE_ANON_KEY.startsWith('COLE_')) {
     poe(limpa($app), h('div', { class: 'card' }, h('h2', null, 'Configuração pendente'),
       h('p', null, 'Preencha js/config.js com a URL e a chave anon do Supabase.')));
     return;
