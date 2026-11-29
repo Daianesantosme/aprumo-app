@@ -372,8 +372,8 @@ async function adminPainel() {
 async function adminAtletas() {
   const lista = await q(sb.from('atletas').select('*').order('nome'));
   const novo = h('div', { class: 'card', style: 'display:none' }, h('h2', null, 'Novo atleta'),
-    h('p', { class: 'mudo' }, 'O e-mail cadastrado aqui é o que o atleta usa para entrar. No primeiro acesso, a conta dele se conecta sozinha a este cadastro.'),
-    formulario(camposFicha(), { status: 'ativo', condicao: 'pago', inicio: hoje() }, async (v) => {
+    h('p', { class: 'mudo' }, 'Só o essencial para abrir o cadastro. O resto entra depois da entrevista, na ficha e nas outras abas. O e-mail cadastrado aqui é o que o atleta usa para entrar.'),
+    formulario(camposFicha().filter((c) => ['nome', 'email', 'telefone', 'nascimento', 'sexo', 'modalidade', 'plano', 'condicao', 'inicio', 'indicado_por'].includes(c.k)), { status: 'ativo', condicao: 'pago', inicio: hoje() }, async (v) => {
       if (v.email) v.email = v.email.toLowerCase();
       v.categoria = categoriaCBAT(v.nascimento, v.sexo)?.cat || null;
       const a = await q(sb.from('atletas').insert(v).select().single());
