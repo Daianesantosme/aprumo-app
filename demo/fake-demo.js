@@ -14,6 +14,13 @@ const DB = {
     { id: 'u-at4', nome: 'Lucas Ribeiro', email: 'lucas@exemplo.com', papel: 'atleta', ativo: true },
     { id: 'u-pen', nome: '', email: 'curioso@exemplo.com', papel: 'pendente', ativo: true },
   ],
+  semanas_treino: [{ id: 'sw1', atleta_id: 'a1', inicio: '2026-11-23', prescrito_tipo: 'treinador', prescrito_por: 'Bruno Lima', lancado_por: 'u-tre', lancado_por_nome: 'Bruno Lima', observacoes: 'Semana 1 do bloco de base. Sem descidas técnicas (orientação do fisio).' }],
+  sessoes_treino: [
+    { id: 'ss1', semana_id: 'sw1', atleta_id: 'a1', data: '2026-11-23', tipo: 'rodagem', descricao: 'Rodagem leve', volume: '8 km', intensidade: 'Z2', feito: true, comentario_atleta: 'Tranquilo.' },
+    { id: 'ss2', semana_id: 'sw1', atleta_id: 'a1', data: '2026-11-25', tipo: 'intervalado', descricao: '15 min aquecimento + 6×1 km forte / 2 min trote', volume: '11 km', intensidade: 'ritmo 4:50', feito: true, comentario_atleta: 'Pesado no último tiro.' },
+    { id: 'ss3', semana_id: 'sw1', atleta_id: 'a1', data: '2026-11-27', tipo: 'forca', descricao: 'Fortalecimento (protocolo do fisio)', volume: '45 min', intensidade: '', feito: null },
+    { id: 'ss4', semana_id: 'sw1', atleta_id: 'a1', data: '2026-11-28', tipo: 'longao', descricao: 'Longão em trilha leve, sem descida técnica', volume: '14 km', intensidade: 'Z2', feito: null },
+  ],
   provas_catalogo: [
     { id: 'pc1', nome: 'Maratona do Rio', local: 'Rio de Janeiro/RJ', distancias: '5k · 10k · 21k · 42k', modalidade: 'asfalto', data_proxima: null, ativo: true },
     { id: 'pc2', nome: 'Paraty Brazil by UTMB', local: 'Paraty/RJ', distancias: '25k · 53k · 108k', modalidade: 'trail', data_proxima: null, ativo: true },
@@ -51,7 +58,7 @@ const DB = {
   atletas: [
     { id: 'a1', usuario_id: 'u-at1', nome: 'Carolina Mendes', email: 'carolina@exemplo.com', telefone: '21 90000-0001', nascimento: '1989-04-12', sexo: 'F', cidade: 'Rio de Janeiro', modalidade: 'trail', categoria: 'F35', plano: 'temporada', condicao: 'probono', status: 'ativo', inicio: '2026-12-01', fim: '2027-09-30',
       objetivo: 'Completar o Paraty 53k (set/2027) forte no último terço, sem repetir a quebra da prova de 2026.', historico: 'Tendinopatia no tibial posterior esquerdo em 2025, tratada. Três provas de 21 a 30 km em trilha.', rotina: 'Trabalha 9h às 18h. Treina cedo; sábado é o dia do longão. Dois filhos.',
-      treinador_nome: null, treinador_assessoria: null, consentimento_lgpd_em: '2026-11-29T15:00:00Z', indicado_por: 'Renata Lopes (Nutri da Assessoria Ritmo)', outros_profissionais: 'Ana Souza — liberação miofascial — (21) 90000-0000' },
+      treinador_nome: null, treinador_assessoria: null, treino_origem: 'treinador', consentimento_lgpd_em: '2026-11-29T15:00:00Z', indicado_por: 'Renata Lopes (Nutri da Assessoria Ritmo)', outros_profissionais: 'Ana Souza — liberação miofascial — (21) 90000-0000' },
     { id: 'a2', usuario_id: null, nome: 'Rafael Torres', email: 'rafael@exemplo.com', nascimento: '1984-08-20', sexo: 'M', modalidade: 'asfalto', categoria: 'M40', plano: 'anual', condicao: 'probono', status: 'ativo', inicio: '2026-12-01',
       objetivo: 'Baixar a maratona de 3h28 para sub 3h15 na Maratona do Rio.', historico: 'Sem lesões recentes. Platô há 2 anos.', treinador_nome: 'Gustavo Faria', treinador_assessoria: 'Equipe Pace 42', treinador_contato: 'via Instagram' },
     { id: 'a4', usuario_id: 'u-at4', nome: 'lucas', email: 'lucas@exemplo.com', status: 'pre_cadastro', condicao: 'pago', consentimento_lgpd_em: null },
@@ -161,6 +168,7 @@ function builder(tabela) {
         const n = { id: 'n' + Math.random().toString(36).slice(2), criado_em: new Date().toISOString(), atualizado_em: new Date().toISOString(), ...payload };
         if (tabela === 'relatorios') Object.assign(n, { autor_id: uid, autor_nome: eu().nome, lido_admin_em: eu().papel === 'admin' ? new Date().toISOString() : null });
         if (tabela === 'documentos') Object.assign(n, { enviado_por: uid, enviado_por_nome: eu().nome });
+        if (tabela === 'semanas_treino') Object.assign(n, { lancado_por: uid, lancado_por_nome: eu().nome });
         if (tabela === 'avaliacoes_fisicas') Object.assign(n, { avaliador_id: uid, avaliador_nome: eu().nome });
         if (tabela === 'atualizacoes_parceiro') Object.assign(n, { parceiro_id: uid, parceiro_nome: eu().nome, lido_em: null });
         if (tabela === 'inscricoes') { n.status = n.status || 'confirmado'; delete n.id; }

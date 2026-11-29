@@ -11,6 +11,10 @@ const perfil=async(i)=>{d.querySelectorAll('#demo-barra button')[i].click(); awa
 const ver=(r)=>{const t=txt(); const bad=/undefined|NaN|\[object|Algo deu errado/.test(t); console.log((bad?'✗ ':'✓ ')+r.padEnd(30)+t.slice(0,95)); if(bad) erros.push(r+': '+t.slice(0,200));};
 ver('admin painel');
 for (const a of ['ficha','servicos','equipe','plano','provas','briefings','perfil','relatorios','documentos','checkins']) { await ir('#/a/a1/'+a); ver('admin a1 '+a); }
+await ir('#/a/a1/treino'); ver('admin treino'); console.log(txt().includes('Prescrito por: Bruno Lima')?'✓ semana mostra prescritor':'✗ prescritor');
+[...d.querySelectorAll('#app button')].find(b=>b.textContent==='+ Lançar semana').click(); await z(80);
+{ const f=d.querySelector('#app form'); f.querySelectorAll('input')[1].value='Márcio Souza'; const sel=f.querySelector('tbody select'); sel.value='rodagem'; f.querySelector('tbody textarea').value='Rodagem 10k';
+  f.dispatchEvent(new w.Event('submit',{cancelable:true})); await z(400); console.log(txt().includes('Prescrito por: Márcio Souza')?'✓ admin lançou em nome do treinador':'✗ lançar em nome'); }
 await ir('#/a/a1/avaliacao'); ver('admin avaliação'); console.log(/\d+\.\d%/.test(txt())?'✓ % gordura estimado aparece':'✗ % gordura');
 await ir('#/a/a3/equipe'); ver('admin a3 equipe (só planejamento)');
 await ir('#/atletas'); ver('admin atletas'); await ir('#/equipe'); ver('admin equipe');
@@ -26,6 +30,7 @@ await perfil(4); ver('atleta inicio'); console.log(txt().includes('Disponível p
 for (const a of ['plano','relatorios','documentos','checkin','coletivos']) { await ir('#/eu/'+a); ver('atleta '+a); }
 const bc=[...d.querySelectorAll('#app button')].find(b=>b.textContent==='Confirmar presença'); bc.click(); await z(300); console.log(txt().includes('Você vai') ? '✓ atleta confirmou coletivo' : '✗ confirmação coletivo');
 await ir('#/eu/avaliacao'); ver('atleta avaliação');
+await ir('#/eu/treino'); ver('atleta treino'); { const cb=[...d.querySelectorAll('#app input[type=checkbox]')].find(c=>!c.checked && !c.disabled); if(cb){cb.checked=true; cb.dispatchEvent(new w.Event('change')); await z(200); console.log('✓ atleta marcou treino feito');} else console.log('✗ checkbox do atleta'); }
 await perfil(5); ver('atleta novo: LGPD'); const ch=d.getElementById('aceite'); ch.checked=true; [...d.querySelectorAll('#app button')].find(b=>b.textContent==='Continuar').click(); await z(300); ver('atleta novo: cadastro');
 await z(200); console.log(d.querySelector('#app select option') && txt().includes('Escolher uma prova da lista')?'✓ lista de provas no cadastro':'✗ lista de provas no cadastro'); const fc2=d.querySelector('#app form'); const set=(k,v)=>{fc2.elements[k].value=v}; set('nome','Lucas Ribeiro'); set('telefone','21999990000'); set('nascimento','1990-05-05'); set('sexo','M'); set('modalidade','asfalto'); set('inicio_corrida','2020-03'); set('provas_alvo','Corrida X'); set('relato_livre','Quero voltar a correr sem dor');
 fc2.dispatchEvent(new w.Event('submit',{cancelable:true})); await z(300); ver('atleta novo: enviado'); console.log(txt().includes('Cadastro recebido')?'✓ atleta enviou cadastro':'✗ envio cadastro');

@@ -457,7 +457,7 @@ async function adminAtleta(id, aba) {
     h('div', { class: 'linha entre' }, h('h1', { style: 'margin-top:.4rem' }, a.nome),
       h('div', { class: 'linha' }, textoCategoria(a) && h('span', { class: 'chip coletivo' }, textoCategoria(a)), a.plano && h('span', { class: 'chip' }, PLANOS[a.plano]), h('span', { class: 'chip' }, CONDICOES[a.condicao]), h('span', { class: 'chip' }, STATUS[a.status]))),
     await roteiroAtleta(a),
-    abas([['ficha', 'Ficha'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['plano', 'Planejamento'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['briefings', 'Direcionamento da equipe'], ['perfil', 'Perfil (Eneagrama)'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`),
+    abas([['ficha', 'Ficha'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['plano', 'Planejamento'], ['treino', 'Planilha de treino'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['briefings', 'Direcionamento da equipe'], ['perfil', 'Perfil (Eneagrama)'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`),
     corpo);
   const mapa = {
     ficha: () => adminFicha(a, corpo),
@@ -469,6 +469,7 @@ async function adminAtleta(id, aba) {
     diagnostico: () => adminDiagnostico(a, corpo),
     servicos: () => adminServicos(a, corpo),
     avaliacao: () => secaoAvaliacoes(a, corpo, true),
+    treino: () => secaoTreino(a, corpo),
     relatorios: () => secaoRelatorios(a, corpo, { podeEscrever: true, areas: Object.keys(AREAS) }),
     documentos: () => secaoDocumentos(a, corpo, { podeEnviar: true }),
     checkins: () => secaoCheckins(a, corpo, false),
@@ -558,6 +559,10 @@ async function adminEquipeAtleta(a, corpo) {
       { k: 'treinador_contato', label: 'Contato do treinador' },
       { k: 'outros_profissionais', label: 'Outros profissionais (nome, especialidade, contato)', tipo: 'textarea', linhas: 3, ph: 'Ex.: Ana Souza — liberação miofascial — (21) 9…' },
     ], a, async (v) => { await q(sb.from('atletas').update(v).eq('id', a.id)); Object.assign(a, v); toast('Salvo.'); }, 'Salvar')));
+  poe(corpo, h('div', { class: 'card' }, h('h2', null, 'Quem prescreve o treino'),
+    h('p', { class: 'mudo' }, 'Define quem lança a planilha semanal. Treinador com login: ele mesmo lança. Treinador sem login: você lança em nome dele, com o original anexado. Autoprescrito: o próprio atleta lança.'),
+    formulario([{ k: 'treino_origem', label: 'Origem da prescrição', tipo: 'select', opcoes: [['treinador', 'Treinador com login (vinculado acima)'], ['externo', 'Treinador sem login (eu lanço em nome dele)'], ['autoprescrito', 'O próprio atleta (autoprescrito)']] }], a,
+      async (v) => { await q(sb.from('atletas').update(v).eq('id', a.id)); Object.assign(a, v); toast('Salvo.'); }, 'Salvar')));
   await secaoParceirosAtleta(a, corpo);
   const antigos = vinculos.filter((v) => !v.ativo);
   if (antigos.length) poe(corpo, h('div', { class: 'card' }, h('h3', null, 'Histórico de vínculos'),
@@ -939,8 +944,9 @@ async function profAtleta(id, aba) {
   if (!a) { poe(limpa($app), vazio('Atleta não encontrado ou sem vínculo com você.')); return; }
   const corpo = h('div');
   poe(limpa($app), h('a', { href: '#/', class: 'mudo' }, '← Meus atletas'), h('h1', { style: 'margin-top:.4rem' }, a.nome),
-    abas([['visao', 'Visão geral'], ['relatorios', 'Relatórios'], ['plano', 'Planejamento'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`), corpo);
+    abas([['visao', 'Visão geral'], ['treino', 'Planilha de treino'], ['relatorios', 'Relatórios'], ['plano', 'Planejamento'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`), corpo);
   if (aba === 'avaliacao') return secaoAvaliacoes(a, corpo, ['nutri', 'fisio'].includes(S.perfil.area));
+  if (aba === 'treino') return secaoTreino(a, corpo);
   if (aba === 'relatorios') return secaoRelatorios(a, corpo, { podeEscrever: !!S.perfil.area, areas: [S.perfil.area], admin: false });
   if (aba === 'plano') return secaoPlanos(a, corpo, false);
   if (aba === 'provas') return secaoProvas(a, corpo, false);
@@ -990,8 +996,9 @@ async function rotasAtleta() {
   const atual = aba || 'inicio';
   const corpo = h('div');
   poe(limpa($app), h('h1', null, `Olá, ${a.nome.split(' ')[0]}`),
-    abas([['inicio', 'Início'], ['plano', 'Meu planejamento'], ['provas', 'Provas'], ['checkin', 'Check-in'], ['coletivos', 'Coletivos'], ['avaliacao', 'Avaliação física'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos']], atual, '#/eu'), corpo);
+    abas([['inicio', 'Início'], ['treino', 'Meu treino'], ['plano', 'Meu planejamento'], ['provas', 'Provas'], ['checkin', 'Check-in'], ['coletivos', 'Coletivos'], ['avaliacao', 'Avaliação física'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos']], atual, '#/eu'), corpo);
   if (atual === 'avaliacao') return secaoAvaliacoes(a, corpo, false);
+  if (atual === 'treino') return secaoTreino(a, corpo);
   if (atual === 'coletivos') return atletaColetivos(a, corpo);
   if (atual === 'plano') return secaoPlanos(a, corpo, false);
   if (atual === 'provas') return secaoProvas(a, corpo, false);
@@ -1518,6 +1525,110 @@ async function secaoAvaliacoes(a, corpo, podeLancar) {
         DOBRAS.map(([k]) => h('td', { class: 'mudo' }, av[k] ?? '—')), h('td', { class: 'mudo' }, av.avaliador_nome || ''),
         h('td', null, (S.perfil.papel === 'admin' || av.avaliador_id === S.perfil.id) && h('button', { class: 'leve mini', onclick: async () => { if (!confirm('Apagar esta avaliação?')) return; await q(sb.from('avaliacoes_fisicas').delete().eq('id', av.id)); secaoAvaliacoes(a, corpo, podeLancar); } }, 'Apagar'))); })))),
     lista.some((x) => x.observacoes) && h('div', { class: 'card' }, h('h3', null, 'Observações'), lista.filter((x) => x.observacoes).map((x) => h('p', { class: 'pre' }, h('strong', null, fmtData(x.data) + ': '), x.observacoes))));
+}
+
+
+// ---- Planilha de treino semanal
+const TIPOS_TREINO = { rodagem: 'Rodagem', intervalado: 'Intervalado', tempo: 'Ritmo / tempo', longao: 'Longão', subida: 'Subida / trilha', forca: 'Força', regenerativo: 'Regenerativo', descanso: 'Descanso', prova: 'Prova', outro: 'Outro' };
+const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+const segundaDe = (d) => { const x = new Date((d || hoje()) + 'T12:00:00'); const w = (x.getDay() + 6) % 7; x.setDate(x.getDate() - w); return x.toISOString().slice(0, 10); };
+const somaDias = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+const ORIGEM = { treinador: 'Treinador', externo: 'Treinador (lançado pela Aprumo)', autoprescrito: 'Autoprescrito' };
+
+async function secaoTreino(a, corpo) {
+  const papel = S.perfil.papel;
+  const ehDono = papel === 'atleta' && S.atleta?.id === a.id;
+  const podeLancar = papel === 'admin' || (papel === 'profissional' && S.perfil.area === 'treino') || (ehDono && a.treino_origem === 'autoprescrito');
+  const [semanas, sessoes] = await Promise.all([
+    q(sb.from('semanas_treino').select('*').eq('atleta_id', a.id).order('inicio', { ascending: false }).limit(12)),
+    q(sb.from('sessoes_treino').select('*').eq('atleta_id', a.id).order('data')),
+  ]);
+  limpa(corpo);
+  const aviso = !a.treino_origem && papel === 'admin' ? h('div', { class: 'card briefing-box' }, 'Defina quem prescreve o treino deste atleta na aba ', h('a', { href: `#/a/${a.id}/equipe` }, 'Equipe'), '.') : null;
+  if (aviso) poe(corpo, aviso);
+  if (podeLancar) {
+    const caixa = h('div', { class: 'card', style: 'display:none' });
+    poe(corpo, h('div', { class: 'acoes', style: 'margin:0 0 1rem' }, h('button', { onclick: () => { caixa.style.display = 'block'; formSemana(a, caixa, null, [], () => secaoTreino(a, corpo)); } }, '+ Lançar semana')), caixa);
+  } else if (ehDono) {
+    poe(corpo, h('p', { class: 'mudo' }, 'A sua planilha é prescrita pelo seu treinador. Marque o que fez e comente: a equipe acompanha por aqui.'));
+  }
+  if (!semanas.length) return poe(corpo, vazio('Nenhuma semana de treino lançada ainda.'));
+  for (const sem of semanas) poe(corpo, cartaoSemana(a, sem, sessoes.filter((x) => x.semana_id === sem.id), { podeLancar, ehDono, recarregar: () => secaoTreino(a, corpo) }));
+}
+
+function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar }) {
+  const card = h('div', { class: 'card rolar' });
+  const ver = () => poe(limpa(card),
+    h('div', { class: 'linha entre' },
+      h('div', null, h('h2', { style: 'margin:0' }, `Semana de ${fmtData(sem.inicio)} a ${fmtData(somaDias(sem.inicio, 6))}`),
+        h('div', { class: 'mudo', style: 'font-size:.85rem' }, `Prescrito por: ${sem.prescrito_por || '—'} · ${ORIGEM[sem.prescrito_tipo] || ''}${sem.lancado_por_nome && sem.lancado_por_nome !== sem.prescrito_por ? ` · lançado por ${sem.lancado_por_nome}` : ''}`)),
+      h('div', { class: 'linha' }, (sem.caminho || sem.link) && h('button', { class: 'sec mini', onclick: () => abrirArquivo(sem) }, 'Ver original'),
+        podeLancar && h('button', { class: 'leve mini', onclick: () => formSemana(a, card, sem, sessoes, recarregar) }, 'Editar'))),
+    sem.observacoes && h('p', { class: 'pre', style: 'margin:.5rem 0' }, sem.observacoes),
+    sessoes.length ? h('table', { class: 'tabela', style: 'margin-top:.5rem' },
+      h('thead', null, h('tr', null, ['Dia', 'Treino', 'Volume', 'Intensidade', 'Feito', 'Comentário do atleta'].map((t) => h('th', null, t)))),
+      h('tbody', null, sessoes.map((x) => {
+        const dia = DIAS[(new Date(x.data + 'T12:00:00').getDay() + 6) % 7];
+        const feito = h('input', { type: 'checkbox', checked: !!x.feito, disabled: !ehDono });
+        const coment = ehDono ? h('input', { value: x.comentario_atleta || '', placeholder: 'Como foi?' }) : null;
+        const salvar = async () => { await q(sb.from('sessoes_treino').update({ feito: feito.checked, comentario_atleta: coment ? coment.value.trim() || null : x.comentario_atleta }).eq('id', x.id)); x.feito = feito.checked; if (coment) x.comentario_atleta = coment.value.trim(); toast('Registrado.'); };
+        if (ehDono) { feito.addEventListener('change', salvar); coment.addEventListener('change', salvar); }
+        return h('tr', null, h('td', null, h('strong', null, dia), h('div', { class: 'mudo', style: 'font-size:.8rem' }, fmtData(x.data))),
+          h('td', null, x.tipo && h('span', { class: 'chip treino' }, TIPOS_TREINO[x.tipo] || x.tipo), h('div', { class: 'pre' }, x.descricao || '')),
+          h('td', null, x.volume || ''), h('td', null, x.intensidade || ''), h('td', null, feito), h('td', null, coment || h('span', { class: 'pre mudo' }, x.comentario_atleta || '')));
+      }))) : vazio('Semana sem sessões.'));
+  ver();
+  return card;
+}
+
+function formSemana(a, onde, sem, sessoes, aoSalvar) {
+  const admin = S.perfil.papel === 'admin';
+  const inicio = h('input', { type: 'date', value: sem?.inicio || segundaDe(), required: true });
+  const prescritoPor = h('input', { value: sem?.prescrito_por || a.treinador_nome || '', placeholder: 'Nome do treinador' });
+  const obs = h('textarea', { rows: 2, value: sem?.observacoes || '', placeholder: 'Observações da semana (foco, cuidados)' });
+  const link = h('input', { type: 'url', value: sem?.link || '', placeholder: 'https://… (planilha online, se houver)' });
+  const arquivo = h('input', { type: 'file' });
+  const linhas = DIAS.map((d, i) => {
+    const ex = sessoes.find((x) => x.data === somaDias(sem?.inicio || inicio.value, i));
+    const tipo = h('select', null, h('option', { value: '' }, '—'), opcoes(TIPOS_TREINO).map(([v, l]) => h('option', { value: v }, l))); tipo.value = ex?.tipo || '';
+    return { d, i, tipo, desc: h('textarea', { rows: 2, value: ex?.descricao || '', placeholder: 'Ex.: 15 min aquecimento + 6×1 km forte / 2 min trote' }), vol: h('input', { value: ex?.volume || '', placeholder: '10 km / 60 min' }), int: h('input', { value: ex?.intensidade || '', placeholder: 'Z2, ritmo 5:00…' }) };
+  });
+  const bt = h('button', { type: 'submit' }, 'Salvar semana');
+  const f = h('form', null,
+    h('h2', null, sem ? 'Editar semana' : 'Lançar semana'),
+    h('div', { class: 'campos' },
+      h('div', null, h('label', null, 'Semana começando em (segunda)'), inicio),
+      admin && a.treino_origem !== 'autoprescrito' ? h('div', null, h('label', null, 'Prescrito por'), prescritoPor, h('div', { class: 'ajuda' }, 'Quem passou o treino. Você aparece como quem lançou.')) : null,
+      h('div', { class: 'cheio' }, h('label', null, 'Original (foto ou PDF da planilha enviada pelo treinador)'), arquivo, h('div', { class: 'ajuda' }, sem?.caminho ? 'Já existe um original anexado; envie outro só se quiser substituir.' : 'Recomendado sempre que você lança em nome de outra pessoa.')),
+      h('div', { class: 'cheio' }, h('label', null, 'Link (opcional)'), link),
+      h('div', { class: 'cheio' }, h('label', null, 'Observações'), obs)),
+    h('div', { class: 'rolar', style: 'margin-top:1rem' }, h('table', { class: 'tabela' },
+      h('thead', null, h('tr', null, ['Dia', 'Tipo', 'Treino', 'Volume', 'Intensidade'].map((t) => h('th', null, t)))),
+      h('tbody', null, linhas.map((l) => h('tr', null, h('td', null, h('strong', null, l.d)), h('td', null, l.tipo), h('td', { style: 'min-width:240px' }, l.desc), h('td', null, l.vol), h('td', null, l.int)))))),
+    h('div', { class: 'acoes' }, bt, h('button', { type: 'button', class: 'leve', onclick: aoSalvar }, 'Cancelar'),
+      sem && h('button', { type: 'button', class: 'perigo', onclick: async () => { if (!confirm('Apagar esta semana?')) return; await q(sb.from('semanas_treino').delete().eq('id', sem.id)); aoSalvar(); } }, 'Apagar semana')));
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault(); bt.disabled = true;
+    try {
+      const ini = segundaDe(inicio.value);
+      if (link.value && !seguroHttps(link.value)) return toast('O link precisa começar com https://', true);
+      let caminho = sem?.caminho || null;
+      if (arquivo.files[0]) { const c = await enviarArquivo(`${a.id}/treino`, arquivo.files[0]); if (!c) return; caminho = c; }
+      const dados = { atleta_id: a.id, inicio: ini, observacoes: obs.value.trim() || null, link: link.value.trim() || null, caminho,
+        prescrito_tipo: a.treino_origem === 'autoprescrito' ? 'autoprescrito' : 'externo', prescrito_por: admin ? (prescritoPor.value.trim() || null) : null };
+      const salvo = sem ? await q(sb.from('semanas_treino').update(dados).eq('id', sem.id).select().single()) : await q(sb.from('semanas_treino').insert(dados).select().single());
+      if (sem) await q(sb.from('sessoes_treino').delete().eq('semana_id', sem.id));
+      const novas = linhas.filter((l) => l.tipo.value || l.desc.value.trim()).map((l) => {
+        const data = somaDias(ini, l.i); const antes = sessoes.find((x) => x.data === data);   // preserva o que o atleta já marcou
+        return { semana_id: salvo.id, atleta_id: a.id, data, tipo: l.tipo.value || null, descricao: l.desc.value.trim() || null, volume: l.vol.value.trim() || null, intensidade: l.int.value.trim() || null,
+          feito: antes?.feito ?? null, comentario_atleta: antes?.comentario_atleta ?? null };
+      });
+      if (novas.length) await q(sb.from('sessoes_treino').insert(novas));
+      toast('Semana salva.'); aoSalvar();
+    } finally { bt.disabled = false; }
+  });
+  poe(limpa(onde), f);
+  onde.style.display = 'block';
 }
 
 iniciar();
