@@ -98,6 +98,9 @@ const DB = {
     conteudo: 'OBJETIVO\nParaty 53k (A) em setembro, com o último terço mais forte que o primeiro.\n\nFASES\n1. Dez–Fev · Base e fortalecimento. Volume progressivo, força 2x/semana com o Linaldo.\n2. Mar–Mai · Específico de subida. Prova B: 25 km em maio.\n3. Jun–Ago · Simulados longos, estratégia de nutrição testada em treino.\n4. Set · Polimento e prova.\n\nDIREÇÃO\nMarcos de revisão no fim de cada fase. Check-in semanal obrigatório.' }],
   provas: [
     { id: 'pr1', atleta_id: 'a1', nome: 'Paraty by UTMB 53k', data: '2027-09-10', local: 'Paraty/RJ', distancia_km: 53, altimetria_m: 2900, prioridade: 'A', meta: 'Terminar forte; ritmo controlado até o km 35.', estrategia: 'Até o km 35: frequência cardíaca abaixo de 150 nas subidas, caminhada ativa acima de 12% de inclinação.\nNutrição: 60 g de carboidrato por hora, gel a cada 40 min.\nPlano B: se a panturrilha travar, reduzir para caminhada nas descidas técnicas.' },
+    { id: 'pr6', atleta_id: 'a1', nome: 'WTR Floresta da Tijuca', data: '2027-03-13', distancia_km: 21.28, altimetria_m: 1090, prioridade: 'B' },
+    { id: 'pr7', atleta_id: 'a1', nome: 'WTR Arraial do Cabo', data: '2027-05-01', distancia_km: 21, altimetria_m: 740, prioridade: 'C' },
+    { id: 'pr8', atleta_id: 'a1', nome: 'La Misión Brasil 35k', data: '2027-08-14', distancia_km: 38.06, altimetria_m: 2520, prioridade: 'B' },
     { id: 'pr2', atleta_id: 'a1', nome: 'Desafio da Serra 25k', data: '2027-05-16', local: 'Petrópolis/RJ', distancia_km: 25, altimetria_m: 1300, prioridade: 'B', meta: 'Testar nutrição e descida.' },
     { id: 'pr4', atleta_id: 'a2', nome: 'Paraty by UTMB 53k', data: '2027-09-10', local: 'Paraty/RJ', distancia_km: 53, prioridade: 'B' },
     { id: 'pr5', atleta_id: 'a3', nome: 'Paraty by UTMB 53k', data: '2027-09-10', local: 'Paraty/RJ', distancia_km: 53, prioridade: 'A' },

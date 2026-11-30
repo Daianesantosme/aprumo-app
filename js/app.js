@@ -1115,32 +1115,36 @@ function graficoBarras(semanas, valores, { max, cor, sufixo = '', limite, rotulo
   if (limite != null) g.append(svgEl('line', { x1: ml, x2: ml + iw, y1: y(limite), y2: y(limite), class: 'limite' }), svgEl('text', { x: ml + iw, y: y(limite) - 5, class: 'eixo', 'text-anchor': 'end' }, rotuloLimite || ''));
   return g;
 }
-// Linha da temporada (manual de marca): traços = provas-marco, losango dourado = prova-alvo, hoje marcado.
+// Linha da temporada (manual de marca), em ziguezague vertical: lê bem no celular e no computador.
+// Traço = prova do ciclo (marco M01, M02…), losango dourado = prova-alvo (A), círculo vermelho = hoje.
 function linhaTemporada(provas) {
-  const futuras = provas.filter((p) => p.data).sort((a, b) => (a.data < b.data ? -1 : 1));
-  if (!futuras.length) return null;
-  const ini = new Date(Math.min(new Date(hoje()), new Date(futuras[0].data)).valueOf()), fim = new Date(futuras[futuras.length - 1].data + 'T12:00:00');
-  const span = Math.max(1, fim - ini), W = larguraGrafico(), H = 92, m = 24, x = (d) => m + ((new Date(d + 'T12:00:00') - ini) / span) * (W - 2 * m);
-  const g = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'grafico', role: 'img', 'aria-label': 'Linha da temporada' });
-  g.append(svgEl('rect', { x: m, y: 44, width: W - 2 * m, height: 3, fill: '#2C7351' }));
+  const limite = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
+  const lista = provas.filter((p) => p.data && p.data >= limite).sort((x, y) => (x.data < y.data ? -1 : 1));
+  if (!lista.length) return null;
+  const hj = hoje(), diasAte = (d) => Math.round((new Date(d + 'T12:00:00') - new Date(hj + 'T12:00:00')) / 864e5);
   let n = 0;
-  futuras.forEach((p, i) => {
-    const cx = x(p.data), alvo = p.prioridade === 'A', acima = i % 2 === 0;
-    if (alvo) g.append(svgEl('path', { d: `M${cx} 33 L${cx + 12} 45.5 L${cx} 58 L${cx - 12} 45.5 Z`, fill: '#A17936' }, svgEl('title', {}, `${p.nome} · ${fmtData(p.data)} · prova-alvo`)));
-    else { n++; g.append(svgEl('rect', { x: cx - 2, y: 32, width: 4, height: 27, fill: '#0C361E' }, svgEl('title', {}, `${p.nome} · ${fmtData(p.data)}`))); }
-    const anc = cx > W - Math.min(140, W / 3) ? 'end' : cx < Math.min(140, W / 3) ? 'start' : 'middle', tx = anc === 'end' ? Math.min(cx + 12, W - 2) : anc === 'start' ? Math.max(cx - 12, 2) : cx;
-    g.append(svgEl('text', { x: tx, y: acima ? 20 : 76, class: 'eixo forte', 'text-anchor': anc }, alvo ? 'PROVA-ALVO' : `M${String(n).padStart(2, '0')}`),
-      svgEl('text', { x: tx, y: acima ? 8 : 89, class: 'eixo', 'text-anchor': anc }, `${p.nome.length > (W < 420 ? 16 : 22) ? p.nome.slice(0, W < 420 ? 15 : 21) + '…' : p.nome} · ${ddmm(p.data)}`));
-  });
-  const xh = x(hoje()); g.append(svgEl('circle', { cx: xh, cy: 45.5, r: 6, fill: '#fff', stroke: '#A81218', 'stroke-width': 2.5 }, svgEl('title', {}, 'Hoje')));
-  return g;
+  const itens = lista.map((p) => ({ tipo: 'prova', p, marco: p.prioridade === 'A' ? 'PROVA-ALVO' : `M${String(++n).padStart(2, '0')}` }));
+  const pos = itens.findIndex((it) => it.p.data >= hj);
+  itens.splice(pos < 0 ? itens.length : pos, 0, { tipo: 'hoje' });
+  const quando = (d) => { const x = diasAte(d); return x === 0 ? 'hoje' : x > 0 ? (x < 14 ? `em ${x} dias` : `em ${Math.round(x / 7)} semanas`) : (x > -14 ? `há ${-x} dias` : `há ${Math.round(-x / 7)} semanas`); };
+  return h('div', { class: 'temporada' }, itens.map((it) => {
+    if (it.tipo === 'hoje') return h('div', { class: 't-item t-hoje' }, h('span', { class: 't-mk mk-hoje' }), h('div', { class: 't-card' }, h('strong', null, 'Hoje'), h('span', { class: 'mudo' }, ' · ' + fmtData(hj))));
+    const p = it.p, alvo = p.prioridade === 'A', passou = p.data < hj;
+    return h('div', { class: 't-item' + (alvo ? ' alvo' : '') + (passou ? ' passou' : '') },
+      h('span', { class: 't-mk ' + (alvo ? 'mk-alvo' : 'mk-marco') }),
+      h('div', { class: 't-card' },
+        h('div', { class: 't-rotulo' }, it.marco, p.prioridade && !alvo ? ` · prova ${p.prioridade}` : ''),
+        h('strong', null, p.nome),
+        h('div', { class: 'mudo' }, [fmtData(p.data), quando(p.data), p.distancia_km && `${String(p.distancia_km).replace('.', ',')} km`, p.altimetria_m && `${p.altimetria_m} m D+`].filter(Boolean).join(' · ')),
+        passou && h('div', { style: 'font-size:.85rem;margin-top:.2rem' }, p.resultado ? 'Resultado: ' + p.resultado : h('span', { class: 'mudo' }, 'Resultado não registrado'))));
+  }));
 }
 async function secaoEvolucao(a, corpo, quem) {
   const N = 12, semanas = semanasRecentes(N), desde = semanas[0];
   const [chks, sess, provas] = await Promise.all([
     q(sb.from('checkins').select('data,sono,energia,motivacao,dor').eq('atleta_id', a.id).gte('data', desde)),
     q(sb.from('sessoes_treino').select('data,feito').eq('atleta_id', a.id).gte('data', desde).lte('data', hoje())),
-    q(sb.from('provas').select('nome,data,prioridade,resultado').eq('atleta_id', a.id)),
+    q(sb.from('provas').select('nome,data,prioridade,resultado,distancia_km,altimetria_m').eq('atleta_id', a.id)),
   ]);
   const porSemana = (lista) => semanas.map((s) => lista.filter((r) => segunda(r.data) === s));
   const media = (arr, k) => { const v = arr.map((r) => r[k]).filter((n) => n != null); return v.length ? Math.round((v.reduce((x, y) => x + y, 0) / v.length) * 10) / 10 : null; };
@@ -1165,8 +1169,8 @@ async function secaoEvolucao(a, corpo, quem) {
       tile('corpo', 'Treinos feitos (4 sem.)', med4(ader) != null ? `${med4(ader)}%` : null, 'do que estava na planilha'),
       tile('mente', 'Motivação (4 sem.)', media(cs.slice(-4).flat(), 'motivacao') != null ? String(media(cs.slice(-4).flat(), 'motivacao')).replace('.', ',') : null, 'média de 1 a 5'),
       tile('conexao', 'Constância', `${semanasComCheckin}/${N}`, 'semanas com check-in')),
-    linhaTemporada(provas) && h('div', { class: 'card' }, h('h3', null, iconePilar('direcao', 18), ' Linha da temporada'), linhaTemporada(provas),
-      h('p', { class: 'mudo', style: 'font-size:.8rem' }, 'Traços: provas do ciclo (marcos). Losango dourado: prova-alvo. Círculo vermelho: hoje.')),
+    linhaTemporada(provas) && h('div', { class: 'card' }, h('h3', null, iconePilar('direcao', 18), ' Linha da temporada'),
+      h('p', { class: 'mudo', style: 'font-size:.8rem' }, 'Traço: prova do ciclo (marco). Losango dourado: prova-alvo. Círculo vermelho: hoje. Mostra as provas dos últimos 60 dias em diante.'), linhaTemporada(provas)),
     semDados ? h('div', { class: 'card' }, vazio(quem === 'atleta' ? 'Os gráficos aparecem a partir dos seus primeiros check-ins e treinos registrados.' : 'Ainda sem check-ins ou treinos registrados nas últimas 12 semanas.')) : [
       h('div', { class: 'card' }, h('h3', null, iconePilar('mente', 18), ' Sono, energia e motivação'), h('p', { class: 'mudo', style: 'font-size:.85rem' }, 'Média semanal dos check-ins, de 1 a 5.'),
         graficoLinhas(semanas, [

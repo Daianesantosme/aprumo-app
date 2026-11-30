@@ -251,3 +251,29 @@ svg.grafico circle, svg.grafico path[fill] { cursor: default; }
 .tabela-dados summary { cursor: pointer; font-weight: 600; }
 svg.grafico { max-width: 720px; }
 @media (min-width: 900px) { .grade.numeros { grid-template-columns: repeat(4, 1fr); } }
+
+/* Linha da temporada em ziguezague vertical */
+.temporada { position: relative; margin: .8rem 0 .2rem; padding: .2rem 0; }
+.temporada::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1.5px; background: #2C7351; border-radius: 2px; }
+.t-item { position: relative; width: 50%; padding: .35rem 1.6rem .9rem 0; box-sizing: border-box; text-align: right; }
+.t-item:nth-child(even) { margin-left: 50%; padding: .35rem 0 .9rem 1.6rem; text-align: left; }
+.t-mk { position: absolute; top: .6rem; right: -9px; width: 18px; height: 18px; box-sizing: border-box; }
+.t-item:nth-child(even) .t-mk { right: auto; left: -9px; }
+.t-mk.mk-marco { height: 5px; width: 26px; top: .95rem; right: -13px; background: #0C361E; border-radius: 1px; }
+.t-item:nth-child(even) .t-mk.mk-marco { left: -13px; }
+.t-mk.mk-alvo { background: #A17936; transform: rotate(45deg); width: 20px; height: 20px; right: -10px; }
+.t-item:nth-child(even) .t-mk.mk-alvo { left: -10px; }
+.t-mk.mk-hoje { background: #fff; border: 3px solid #A81218; border-radius: 50%; }
+.t-card { display: inline-block; max-width: 100%; background: #FDFBF8; border: 1px solid var(--linha); border-radius: 8px; padding: .5rem .7rem; text-align: left; }
+.t-item.alvo .t-card { border-color: #D9C08E; background: #FBF5E8; }
+.t-item.passou .t-card { opacity: .75; }
+.t-hoje .t-card { background: transparent; border: 0; padding: .35rem 0; }
+.t-rotulo { font-size: .72rem; font-weight: 700; letter-spacing: .05em; color: #8A6414; text-transform: uppercase; margin-bottom: .1rem; }
+@media (max-width: 640px) {
+  .temporada::before { left: 10px; }
+  .t-item, .t-item:nth-child(even) { width: 100%; margin-left: 0; padding: .3rem 0 .8rem 2.1rem; text-align: left; }
+  .t-mk, .t-item:nth-child(even) .t-mk { right: auto; left: 2px; }
+  .t-mk.mk-marco, .t-item:nth-child(even) .t-mk.mk-marco { left: -2px; width: 25px; }
+  .t-mk.mk-alvo, .t-item:nth-child(even) .t-mk.mk-alvo { left: 1.5px; }
+}
+@media print { .temporada::before { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
