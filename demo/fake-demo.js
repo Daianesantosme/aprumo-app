@@ -26,6 +26,7 @@ const DB = {
     { id: 'pc2', nome: 'Paraty Brazil by UTMB', local: 'Paraty/RJ', distancias: '25k · 53k · 108k', modalidade: 'trail', data_proxima: null, ativo: true },
     { id: 'pc3', nome: 'XTerra Ilhabela', local: 'Ilhabela/SP', distancias: '21k · 50k · 80k', modalidade: 'trail', data_proxima: null, ativo: true },
   ],
+  provas_distancias: [{ id: 'pd1', catalogo_id: 'pc2', nome: 'PTR 55', km: 53, dplus: 3200, fonte: 'site oficial, edição 2027', ordem: 2 }, { id: 'pd2', catalogo_id: 'pc2', nome: 'PTR 25', km: 25, dplus: 750, fonte: 'site oficial, edição 2027', ordem: 4 }],
   avaliacoes_fisicas: [{ id: 'av1', atleta_id: 'a1', data: '2026-11-20', peso_kg: 58.4, altura_cm: 165, triceps: 14, subescapular: 11, peitoral: 7, axilar_media: 9, suprailiaca: 12, abdominal: 16, coxa: 21, avaliador_id: 'u-adm', avaliador_nome: 'Daiane Santos', observacoes: 'Avaliação inicial, feita no Rio.' }],
   produtos: [
     { id: 'pr-pil', nome: 'Piloto pro bono', tipo: 'pacote', descricao: 'Pacote da fase de testes: todos os serviços.', direitos: ['planejamento','mentoria','perfil','treino','fisio','nutri','sono','recuperacao','coletivo'], ativo: true, ordem: 1 },
@@ -121,6 +122,7 @@ const direitosDe = (a) => [...new Set(DB.atleta_produtos.filter((x) => x.atleta_
 function embed(tabela, r) {
   const o = { ...r };
   if ('atleta_id' in r && tabela !== 'atletas') o.atletas = { ...(atletaDe(r.atleta_id) || {}) };
+  if (tabela === 'provas_catalogo') o.provas_distancias = (DB.provas_distancias || []).filter((d) => d.catalogo_id === r.id).map((d) => ({ ...d }));
   if (tabela === 'atleta_produtos') o.produtos = { ...(DB.produtos.find((p) => p.id === r.produto_id) || {}) };
   if (tabela === 'parceiros_atleta') { const pp = DB.perfis.find((p) => p.id === r.parceiro_id) || {}; o.perfis = { nome: pp.nome, organizacao: pp.organizacao, area: pp.area }; }
   if (tabela === 'vinculos') o.perfis = { nome: nomeDe(r.profissional_id), organizacao: DB.perfis.find((p) => p.id === r.profissional_id)?.organizacao };
@@ -131,7 +133,7 @@ function visivel(tabela, r) {
   if (p.papel === 'admin') return true;
   const meu = DB.atletas.find((a) => a.usuario_id === p.id)?.id;
   const vinc = (a) => DB.vinculos.some((v) => v.ativo && v.atleta_id === a && v.profissional_id === p.id);
-  if (tabela === 'produtos' || tabela === 'provas_catalogo' || tabela === 'questionario_itens') return true;
+  if (tabela === 'produtos' || tabela === 'provas_catalogo' || tabela === 'provas_distancias' || tabela === 'questionario_itens') return true;
   if (tabela === 'questionario_chave' || tabela === 'eneagrama_tipos') return false;
   if (p.papel === 'parceiro') return tabela === 'atualizacoes_parceiro' ? r.parceiro_id === p.id : tabela === 'perfis' ? r.id === p.id : false;
   if (p.papel === 'atleta') {

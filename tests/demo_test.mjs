@@ -78,3 +78,14 @@ await ir('#/a/a1/briefings'); { const t = txt(); console.log(t.includes('Ficha T
 await ir('#/conta'); { const t = txt(); console.log(t.includes('Minha conta') && t.includes('Criar senha') ? '✓ Minha conta com criar senha' : '✗ minha conta'); const f = d.querySelector('#app form'); f.elements.senha.value='abc'; f.elements.confirma.value='abc'; f.dispatchEvent(new w.Event('submit',{cancelable:true})); await z(100); console.log(d.getElementById('toast').textContent.includes('8 caracteres') ? '✓ senha curta recusada' : '✗ validação senha'); }
 console.log(!!d.querySelector('#topo a[href="#/conta"]') ? '✓ nome no topo leva a Minha conta' : '✗ link conta no topo');
 console.log(erros.length? '\nERROS:\n'+erros.join('\n') : '\nSem erros.');
+// distâncias do catálogo preenchem km e altimetria
+await perfil(0); await ir('#/a/a1/provas'); { const f = [...d.querySelectorAll('#app form')].find((x) => x.elements.distancia_km && x.elements.nome && !x.elements.nome.value);
+  f.elements.nome.value = 'Paraty Brazil by UTMB'; f.elements.nome.dispatchEvent(new w.Event('change')); await z(50);
+  const sel = [...f.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.textContent.includes('PTR 55')));
+  if (!sel) console.log('✗ seletor de distância não apareceu'); else { sel.value = [...sel.options].find((o) => o.textContent.includes('PTR 55')).value; sel.dispatchEvent(new w.Event('change')); await z(20);
+  console.log(f.elements.distancia_km.value === '53' && f.elements.altimetria_m.value === '3200' && f.textContent.includes('site oficial') ? '✓ distância do catálogo preenche km e altimetria' : '✗ preenchimento: ' + f.elements.distancia_km.value + '/' + f.elements.altimetria_m.value); } }
+await ir('#/calendario'); console.log(txt().includes('2 distâncias · 2 com altimetria') ? '✓ catálogo mostra distâncias com altimetria' : '✗ catálogo distâncias');
+await perfil(4); await ir('#/eu/perfil'); await z(50); { const f = d.querySelector('#app form'); const sels = [...f.querySelectorAll('select')].filter((s) => !s.name);
+  const s1 = sels.find((s) => [...s.options].some((o) => o.textContent.startsWith('Paraty'))); const ip = [...s1.options].find((o) => o.textContent.startsWith('Paraty')).value; s1.value = ip; s1.dispatchEvent(new w.Event('change')); await z(20);
+  const s2 = sels.find((s) => s !== s1); const op = [...s2.options].find((o) => o.textContent.includes('PTR 55')); s2.value = op.value; s2.dispatchEvent(new w.Event('change')); await z(20);
+  console.log(f.elements.provas_alvo.value.includes('Paraty Brazil by UTMB — PTR 55 · 53 km · 3200 m D+') ? '✓ atleta escolhe prova e distância (com altimetria) no perfil' : '✗ seletor atleta: ' + f.elements.provas_alvo.value); }

@@ -1111,6 +1111,7 @@ async function secaoPlanos(a, corpo, admin) {
   }
 }
 
+const fmtDistancia = (d) => [d.nome, d.km != null && `${String(d.km).replace('.', ',')} km`, d.dplus != null && `${d.dplus} m D+`].filter(Boolean).join(' · ');
 async function secaoProvas(a, corpo, admin) {
   const provas = await q(sb.from('provas').select('*').eq('atleta_id', a.id).order('data', { nullsFirst: false }));
   const campos = [
@@ -1135,11 +1136,26 @@ async function secaoProvas(a, corpo, admin) {
   const area = h('div');
   if (admin) {
     const fp = formulario(campos, {}, async (v, f) => { await q(sb.from('provas').insert({ atleta_id: a.id, ...v })); toast('Prova adicionada.'); secaoProvas(a, corpo, admin); }, 'Adicionar');
-    const [{ data: todas }, { data: cat }] = await Promise.all([sb.from('provas').select('nome,data,local,distancia_km,altimetria_m'), sb.from('provas_catalogo').select('nome,local,data_proxima').eq('ativo', true)]);
+    const [{ data: todas }, { data: cat }] = await Promise.all([sb.from('provas').select('nome,data,local,distancia_km,altimetria_m'), sb.from('provas_catalogo').select('nome,local,data_proxima,provas_distancias(nome,km,dplus,fonte,ordem)').eq('ativo', true)]);
     const conhecidas = [...new Map([...(cat || []).map((c) => ({ nome: c.nome, local: c.local, data: c.data_proxima })), ...(todas || [])].map((p) => [p.nome.trim().toLowerCase(), p])).values()];
     fp.elements.nome.setAttribute('list', 'provas-conhecidas');
-    fp.elements.nome.addEventListener('change', () => { const m = conhecidas.find((p) => p.nome.trim().toLowerCase() === fp.elements.nome.value.trim().toLowerCase());
-      if (m) for (const k of ['data', 'local', 'distancia_km', 'altimetria_m']) if (!fp.elements[k].value && m[k] != null) fp.elements[k].value = m[k]; });
+    // Distâncias do catálogo: escolher uma preenche km e altimetria.
+    const selDist = h('select'); const dicaDist = h('div', { class: 'ajuda' });
+    const campoDist = h('div', { style: 'display:none' }, h('label', null, 'Distância desta prova'), selDist, dicaDist);
+    fp.elements.distancia_km.parentElement.before(campoDist);
+    selDist.addEventListener('change', () => {
+      const d = selDist._lista?.[selDist.value]; if (!d) return;
+      fp.elements.distancia_km.value = d.km ?? '';
+      fp.elements.altimetria_m.value = d.dplus ?? '';
+      dicaDist.textContent = d.dplus != null ? `Altimetria: ${d.fonte || 'catálogo'}.` : 'Altimetria desta distância ainda não cadastrada: preencha se souber.';
+    });
+    fp.elements.nome.addEventListener('change', () => { const nome = fp.elements.nome.value.trim().toLowerCase(); const m = conhecidas.find((p) => p.nome.trim().toLowerCase() === nome);
+      if (m) for (const k of ['data', 'local', 'distancia_km', 'altimetria_m']) if (!fp.elements[k].value && m[k] != null) fp.elements[k].value = m[k];
+      const c = (cat || []).find((x) => x.nome.trim().toLowerCase() === nome);
+      const lista = (c?.provas_distancias || []).sort((x, y) => x.ordem - y.ordem);
+      selDist._lista = lista; dicaDist.textContent = '';
+      poe(limpa(selDist), h('option', { value: '' }, 'Escolher a distância…'), lista.map((d, i) => h('option', { value: i }, fmtDistancia(d))));
+      campoDist.style.display = lista.length ? '' : 'none'; });
     poe(corpo, h('div', { class: 'card' }, h('h2', null, 'Adicionar prova'),
       h('p', { class: 'mudo' }, 'Ao digitar, escolha uma prova já cadastrada para outros atletas: assim o Calendário agrupa todo mundo que vai na mesma prova.'),
       h('datalist', { id: 'provas-conhecidas' }, conhecidas.map((p) => h('option', { value: p.nome }))), fp));
@@ -1894,9 +1910,35 @@ async function adminCalendario() {
 }
 
 
+// Distâncias de uma prova do catálogo (km e altimetria), editáveis pela admin.
+function editorDistancias(c) {
+  const caixa = h('div', { style: 'margin-top:1rem' });
+  const desenha = () => {
+    const lista = (c.provas_distancias = (c.provas_distancias || []).sort((x, y) => x.ordem - y.ordem));
+    const linha = (d) => {
+      const i = { nome: h('input', { value: d?.nome ?? '', placeholder: 'Long', style: 'width:7rem' }), km: h('input', { type: 'number', step: 'any', value: d?.km ?? '', placeholder: 'km', style: 'width:5rem' }),
+        dplus: h('input', { type: 'number', value: d?.dplus ?? '', placeholder: 'D+ (m)', style: 'width:6rem' }), fonte: h('input', { value: d?.fonte ?? '', placeholder: 'fonte (ITRA, site…)', style: 'width:10rem' }) };
+      const salvar = async () => {
+        if (!i.nome.value.trim()) return toast('Dê um nome à distância.', true);
+        const v = { catalogo_id: c.id, nome: i.nome.value.trim(), km: i.km.value === '' ? null : Number(i.km.value), dplus: i.dplus.value === '' ? null : parseInt(i.dplus.value, 10), fonte: i.fonte.value.trim() || null, ordem: d?.ordem ?? lista.length + 1 };
+        if (d) { await q(sb.from('provas_distancias').update(v).eq('id', d.id)); Object.assign(d, v); }
+        else { const r = await q(sb.from('provas_distancias').insert(v).select().single()); lista.push(r); }
+        toast('Distância salva.'); desenha();
+      };
+      return h('div', { class: 'linha', style: 'margin:.3rem 0' }, i.nome, i.km, i.dplus, i.fonte,
+        h('button', { type: 'button', class: 'sec mini', onclick: salvar }, d ? 'Salvar' : 'Adicionar'),
+        d && h('button', { type: 'button', class: 'leve mini', onclick: async () => { await q(sb.from('provas_distancias').delete().eq('id', d.id)); c.provas_distancias = lista.filter((x) => x !== d); desenha(); } }, 'Tirar'));
+    };
+    poe(limpa(caixa), h('strong', null, 'Distâncias desta prova'), h('div', { class: 'mudo', style: 'font-size:.85rem' }, 'Ao escolher a prova na aba Provas, a distância escolhida preenche km e altimetria sozinha.'),
+      lista.map(linha), linha(null));
+  };
+  desenha();
+  return caixa;
+}
+
 // ---- Catálogo de provas (aparece como lista de escolha para atleta e admin)
 async function secaoCatalogoProvas() {
-  const cat = await q(sb.from('provas_catalogo').select('*').order('data_proxima', { nullsFirst: false }).order('nome'));
+  const cat = await q(sb.from('provas_catalogo').select('*,provas_distancias(*)').order('data_proxima', { nullsFirst: false }).order('nome'));
   const campos = [
     { k: 'nome', label: 'Prova', req: true }, { k: 'local', label: 'Local' }, { k: 'distancias', label: 'Distâncias', ph: '21k · 42k' },
     { k: 'modalidade', label: 'Modalidade', tipo: 'select', opcoes: opcoes(MODALIDADES) }, { k: 'data_proxima', label: 'Próxima edição', tipo: 'date' },
@@ -1907,10 +1949,10 @@ async function secaoCatalogoProvas() {
   const tabelaDe = (lista) => h('table', { class: 'tabela', style: 'margin-bottom:1rem' }, h('thead', null, h('tr', null, ['Prova', 'Local', 'Distâncias', 'Próxima edição', ''].map((t) => h('th', null, t)))),
     h('tbody', null, lista.map((c) => {
       const tr = h('tr');
-      const ver = () => poe(limpa(tr), h('td', null, h('strong', null, c.nome), !c.ativo && h('span', { class: 'chip', style: 'margin-left:.4rem' }, 'oculta')), h('td', { class: 'mudo' }, c.local || ''), h('td', { class: 'mudo' }, c.distancias || ''),
+      const ver = () => poe(limpa(tr), h('td', null, h('strong', null, c.nome), !c.ativo && h('span', { class: 'chip', style: 'margin-left:.4rem' }, 'oculta')), h('td', { class: 'mudo' }, c.local || ''), h('td', { class: 'mudo' }, c.distancias || '', (c.provas_distancias || []).length > 0 && h('div', { style: 'font-size:.8rem' }, `${c.provas_distancias.length} distâncias · ${c.provas_distancias.filter((d) => d.dplus != null).length} com altimetria`)),
         h('td', null, c.data_proxima ? fmtData(c.data_proxima) : h('span', { class: 'chip alerta' }, 'sem data')), h('td', null, h('button', { class: 'leve mini', onclick: editar }, 'Editar')));
-      const editar = () => poe(limpa(tr), h('td', { colspan: 5 }, formulario(campos, c, async (v) => { await q(sb.from('provas_catalogo').update(v).eq('id', c.id)); Object.assign(c, v); toast('Salvo.'); ver(); }, 'Salvar',
-        h('button', { type: 'button', class: 'leve', onclick: ver }, 'Cancelar'))));
+      const editar = () => { const { provas_distancias: _pd, ...dados } = c; poe(limpa(tr), h('td', { colspan: 5 }, formulario(campos, dados, async (v) => { await q(sb.from('provas_catalogo').update(v).eq('id', c.id)); Object.assign(c, v); toast('Salvo.'); ver(); }, 'Salvar',
+        h('button', { type: 'button', class: 'leve', onclick: ver }, 'Cancelar')), editorDistancias(c))); };
       ver(); return tr;
     })));
   const grupos = [['asfalto', 'Asfalto'], ['trail', 'Trail'], [null, 'Outras']].map(([m, rot]) => {
@@ -2110,16 +2152,31 @@ function formSemana(a, onde, sem, sessoes, aoSalvar) {
 
 // Lista de provas do catálogo, separada em Asfalto e Trail, acima do campo "Próximas provas".
 function anexaSeletorProvas(f) {
-  sb.from('provas_catalogo').select('nome,data_proxima,distancias,modalidade').eq('ativo', true).order('nome').then(({ data }) => {
+  sb.from('provas_catalogo').select('nome,data_proxima,distancias,modalidade,provas_distancias(nome,km,dplus,ordem)').eq('ativo', true).order('nome').then(({ data }) => {
     if (!data?.length || !f.elements.provas_alvo) return;
-    const opc = (c) => h('option', { value: c.nome + (c.data_proxima ? ' — ' + fmtData(c.data_proxima) : '') }, c.nome + (c.distancias ? ` (${c.distancias})` : ''));
-    const grupo = (rot, lista) => lista.length ? h('optgroup', { label: rot }, lista.map(opc)) : null;
+    const opc = (c, i) => h('option', { value: i }, c.nome + (c.distancias ? ` (${c.distancias})` : ''));
+    const grupo = (rot, lista) => lista.length ? h('optgroup', { label: rot }, lista.map((c) => opc(c, data.indexOf(c)))) : null;
     const sel = h('select', { style: 'margin-bottom:.4rem' }, h('option', { value: '' }, 'Escolher uma prova da lista…'),
       grupo('Asfalto', data.filter((c) => c.modalidade === 'asfalto')),
       grupo('Trail', data.filter((c) => c.modalidade === 'trail')),
       grupo('Outras', data.filter((c) => !['asfalto', 'trail'].includes(c.modalidade))));
-    sel.addEventListener('change', () => { if (!sel.value) return; const t = f.elements.provas_alvo; t.value = (t.value.trim() ? t.value.trim() + '\n' : '') + sel.value + ' — distância: '; sel.value = ''; t.focus(); });
-    f.elements.provas_alvo.before(sel);
+    const selD = h('select', { style: 'margin-bottom:.4rem;display:none' });
+    let escolhida = null;
+    const anota = (txt) => { const t = f.elements.provas_alvo; t.value = (t.value.trim() ? t.value.trim() + '\n' : '') + txt; t.focus(); };
+    const titulo = (c) => c.nome + (c.data_proxima ? ' — ' + fmtData(c.data_proxima) : '');
+    sel.addEventListener('change', () => {
+      if (sel.value === '') return; escolhida = data[sel.value]; sel.value = '';
+      const ds = (escolhida.provas_distancias || []).sort((x, y) => x.ordem - y.ordem);
+      if (!ds.length) { selD.style.display = 'none'; return anota(titulo(escolhida) + ' — distância: '); }
+      selD._lista = ds;
+      poe(limpa(selD), h('option', { value: '' }, `Qual distância na ${escolhida.nome}?`), ds.map((d, i) => h('option', { value: i }, fmtDistancia(d))));
+      selD.style.display = ''; selD.focus();
+    });
+    selD.addEventListener('change', () => {
+      const d = selD._lista?.[selD.value]; if (!d || !escolhida) return;
+      anota(`${titulo(escolhida)} — ${fmtDistancia(d)}`); selD.style.display = 'none'; escolhida = null;
+    });
+    f.elements.provas_alvo.before(sel, selD);
     const aj = f.elements.provas_alvo.parentElement.querySelector('label'); if (aj) aj.textContent = 'Próximas provas: escolha da lista ou escreva (nome, data, distância)';
   });
 }
