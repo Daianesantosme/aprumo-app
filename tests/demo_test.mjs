@@ -95,3 +95,11 @@ await ir('#/ev/e1'); console.log(txt().includes('Percurso: 12,5 km · 650 m D+')
 { Object.defineProperty(w.navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', configurable: true }); await perfil(4); await ir('#/eu'); const t = d.getElementById('topo')?.textContent || d.body.textContent;
   console.log(t.includes('Adicionar à Tela de Início') ? '✓ aviso de instalar no iPhone' : '✗ aviso instalar');
   const bt = [...d.querySelectorAll('.aviso-instalar button')].find((b) => b.textContent === 'Agora não'); bt?.click(); await ir('#/eu'); console.log(!d.querySelector('.aviso-instalar') ? '✓ "Agora não" esconde o aviso' : '✗ dispensar aviso'); }
+// v0.14: mural, história, avisos
+await perfil(0); await ir('#/a/a1/mural'); ver('admin mural'); console.log(txt().includes('Mural da equipe') && txt().includes('Joelho esquerdo respondeu bem') ? '✓ mural mostra recado da equipe' : '✗ mural');
+{ const t = d.querySelector('#app textarea'); t.value = 'Recado de teste da admin'; [...d.querySelectorAll('#app button')].find((b) => b.textContent === 'Publicar no mural').click(); await z(300); console.log(txt().includes('Recado de teste da admin') ? '✓ admin publica recado' : '✗ publicar recado'); }
+await ir('#/a/a1/historia'); ver('admin história'); console.log(txt().includes('Quebra no último terço') && txt().includes('Impacto emocional: Negativo') && txt().includes('Adicionar marco ou fase') ? '✓ história com marcos, impacto e formulário' : '✗ história admin');
+await ir('#/avisos'); ver('admin avisos'); console.log(txt().includes('Novo recado no mural') ? '✓ tela de avisos' : '✗ avisos'); console.log(d.querySelector('#topo .sino') ? '✓ sino no topo da admin' : '✗ sino');
+await perfil(1); await ir('#/a/a1/historia'); ver('fisio história'); console.log(txt().includes('Sua área') && !txt().includes('Adicionar marco') ? '✓ fisio lê história, destaque da área, sem editar' : '✗ história fisio');
+await ir('#/a/a1/mural'); console.log(txt().includes('Recado de teste da admin') ? '✓ fisio vê o mural' : '✗ mural fisio'); console.log(!d.querySelector('#topo .sino') ? '✓ profissional sem sino (por enquanto)' : '✗ sino prof');
+await perfil(4); await ir('#/eu'); console.log(!txt().includes('Mural da equipe') && !txt().includes('História no esporte') ? '✓ atleta não vê mural nem história' : '✗ atleta vê equipe');

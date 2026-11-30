@@ -323,6 +323,7 @@ function desenhaTopo() {
     h('a', { class: 'marca', href: '#/' }, h('span', null, '[ '), 'aprumo', h('span', null, ' ]')),
     h('nav', null, links.map(([k, l]) => h('a', { href: '#/' + k, class: r === k || (k === '' && (r === '' || r === 'a')) ? 'ativo' : '' }, l))),
     S.session && h('div', { class: 'quem' },
+      p?.papel === 'admin' && sinoAvisos(),
       h('a', { href: '#/conta', class: 'conta-link', title: 'Minha conta: senha de acesso' }, p?.nome || S.session.user.email),
       h('button', { class: 'mini', onclick: async () => { await sb.auth.signOut(); location.hash = '#/'; } }, 'Sair'))));
   if (S.session) { const b = avisoInstalar(); if (b) $topo.append(b); }
@@ -464,6 +465,7 @@ async function rotasAdmin() {
   if (r0 === 'calendario') return adminCalendario();
   if (r0 === 'coletivos') return telaColetivos();
   if (r0 === 'ev' && id) return telaEvento(id);
+  if (r0 === 'avisos') return telaAvisos();
   return adminPainel();
 }
 
@@ -591,13 +593,15 @@ async function adminAtleta(id, aba) {
     h('div', { class: 'linha entre' }, h('h1', { style: 'margin-top:.4rem' }, a.nome),
       h('div', { class: 'linha' }, textoCategoria(a) && h('span', { class: 'chip coletivo' }, textoCategoria(a)), a.plano && h('span', { class: 'chip' }, PLANOS[a.plano]), h('span', { class: 'chip' }, CONDICOES[a.condicao]), h('span', { class: 'chip' }, STATUS[a.status]))),
     await roteiroAtleta(a),
-    abas([['ficha', 'Ficha'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['plano', 'Planejamento'], ['treino', 'Planilha de treino'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['briefings', 'Direcionamento da equipe'], ['perfil', 'Perfil (Eneagrama)'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`),
+    abas([['ficha', 'Ficha'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['plano', 'Planejamento'], ['treino', 'Planilha de treino'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['briefings', 'Direcionamento da equipe'], ['perfil', 'Perfil (Eneagrama)'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`),
     corpo);
   const mapa = {
     ficha: () => adminFicha(a, corpo),
     plano: () => secaoPlanos(a, corpo, true),
     provas: () => secaoProvas(a, corpo, true),
     equipe: () => adminEquipeAtleta(a, corpo),
+    mural: () => secaoMural(a, corpo),
+    historia: () => secaoHistoria(a, corpo, true),
     briefings: () => adminBriefings(a, corpo),
     perfil: () => adminDiagnostico(a, corpo),
     diagnostico: () => adminDiagnostico(a, corpo),
@@ -902,6 +906,153 @@ async function cartaoQuestionarios(a, preencher) {
         await q(sb.from('questionario_respostas').update({ concluido_em: null }).eq('atleta_id', a.id)); toast('Questionários reabertos.'); render();
       } }, 'Reabrir para refazer')));
   return card;
+}
+
+// ---- Avisos (sino da admin): tudo que a equipe ou o atleta faz chega aqui e por e-mail.
+function sinoAvisos() {
+  const n = h('span', { class: 'sino-n', style: 'display:none' });
+  const a = h('a', { href: '#/avisos', class: 'sino', title: 'Avisos', 'aria-label': 'Avisos' }, '🔔', n);
+  sb.from('avisos').select('id', { count: 'exact', head: true }).is('lido_em', null).then(({ count }) => {
+    if (count > 0) { n.textContent = count > 99 ? '99+' : String(count); n.style.display = ''; }
+  });
+  return a;
+}
+async function telaAvisos() {
+  const lista = await q(sb.from('avisos').select('*').order('criado_em', { ascending: false }).limit(150));
+  const naoLidos = lista.filter((x) => !x.lido_em);
+  const abrir = async (x) => { if (!x.lido_em) await sb.from('avisos').update({ lido_em: new Date().toISOString() }).eq('id', x.id); location.hash = x.link || '#/'; };
+  poe(limpa($app),
+    h('div', { class: 'linha entre' }, h('h1', null, 'Avisos'),
+      naoLidos.length > 0 && h('button', { class: 'sec mini', onclick: async () => {
+        await q(sb.from('avisos').update({ lido_em: new Date().toISOString() }).is('lido_em', null)); toast('Tudo marcado como lido.'); desenhaTopo(); telaAvisos();
+      } }, 'Marcar tudo como lido')),
+    h('p', { class: 'mudo' }, 'Tudo que a equipe ou os atletas criam, alteram ou apagam. O que você mesma faz não gera aviso. Cada aviso também vai para o seu e-mail.'),
+    lista.length ? h('div', { class: 'card' }, lista.map((x) => h('div', { class: 'aviso' + (x.lido_em ? '' : ' novo'), onclick: () => abrir(x) },
+      h('div', { class: 'linha entre' }, h('strong', null, x.titulo), h('span', { class: 'mudo', style: 'font-size:.8rem' }, fmtDataHora(x.criado_em))),
+      (x.detalhe || x.autor_nome) && h('div', { class: 'mudo', style: 'font-size:.88rem' }, [x.detalhe, x.autor_nome && `por ${x.autor_nome}`].filter(Boolean).join(' · '))))) : h('div', { class: 'card' }, vazio('Nenhum aviso ainda.')));
+}
+
+// ---- Mural da equipe: recados + o que aconteceu com o atleta, numa linha do tempo. O atleta não vê.
+async function secaoMural(a, corpo) {
+  const desde = new Date(Date.now() - 90 * 864e5).toISOString();
+  const [recados, rels, docs, chks, provas] = await Promise.all([
+    q(sb.from('recados').select('*').eq('atleta_id', a.id).order('criado_em', { ascending: false }).limit(100)),
+    q(sb.from('relatorios').select('id,area,resumo,alertas,autor_nome,data_atendimento,criado_em').eq('atleta_id', a.id).gte('criado_em', desde)),
+    q(sb.from('documentos').select('id,titulo,tipo,enviado_por_nome,criado_em').eq('atleta_id', a.id).gte('criado_em', desde)),
+    q(sb.from('checkins').select('*').eq('atleta_id', a.id).gte('criado_em', desde)),
+    q(sb.from('provas').select('id,nome,data,prioridade,resultado').eq('atleta_id', a.id)),
+  ]);
+  const itens = [
+    ...recados.map((r) => ({ quando: r.criado_em, tipo: 'recado', r })),
+    ...rels.map((r) => ({ quando: r.criado_em, tipo: 'relatorio', r })),
+    ...docs.map((r) => ({ quando: r.criado_em, tipo: 'documento', r })),
+    ...chks.map((r) => ({ quando: r.criado_em, tipo: 'checkin', r })),
+    ...provas.filter((p) => p.data && p.data <= hoje() && p.data >= desde.slice(0, 10)).map((r) => ({ quando: r.data + 'T12:00:00', tipo: 'prova', r })),
+  ].sort((x, y) => (x.quando < y.quando ? 1 : -1));
+  const txt = h('textarea', { rows: 3, placeholder: 'Recado para a equipe: o que mudou, o que observar, o que combinar. Ex.: ajustei a carga da semana por causa do joelho esquerdo.' });
+  const enviar = h('button', { onclick: async () => {
+    const t = txt.value.trim(); if (!t) return toast('Escreva o recado.', true);
+    if (!liberaTextoEquipe(t)) return;
+    enviar.disabled = true;
+    try { await q(sb.from('recados').insert({ atleta_id: a.id, texto: t })); toast('Recado publicado.'); secaoMural(a, corpo); } finally { enviar.disabled = false; }
+  } }, 'Publicar no mural');
+  const rotuloArea = (x) => (x === 'admin' ? 'Daiane' : AREAS[x] || '');
+  const item = ({ tipo, r }) => {
+    if (tipo === 'recado') {
+      const meu = r.autor_id === S.perfil.id;
+      const caixa = h('div', { class: 'mural-item recado' });
+      const ver = () => poe(limpa(caixa),
+        h('div', { class: 'linha entre' }, h('div', { class: 'linha' }, h('strong', null, r.autor_nome || '—'), r.autor_area && r.autor_area !== 'admin' && chipArea(r.autor_area)),
+          h('span', { class: 'mudo', style: 'font-size:.8rem' }, fmtDataHora(r.criado_em) + (r.editado_em ? ' · editado' : ''))),
+        h('div', { class: 'pre', style: 'margin-top:.3rem' }, r.texto),
+        (meu || S.perfil.papel === 'admin') && h('div', { class: 'linha', style: 'margin-top:.3rem' },
+          meu && h('button', { class: 'leve mini', onclick: editar }, 'Editar'),
+          h('button', { class: 'leve mini', onclick: async () => { if (!confirm('Apagar este recado?')) return; await q(sb.from('recados').delete().eq('id', r.id)); secaoMural(a, corpo); } }, 'Apagar')));
+      const editar = () => { const e = h('textarea', { rows: 3, value: r.texto });
+        poe(limpa(caixa), e, h('div', { class: 'linha', style: 'margin-top:.4rem' },
+          h('button', { class: 'mini', onclick: async () => { const t = e.value.trim(); if (!t) return; if (!liberaTextoEquipe(t)) return; await q(sb.from('recados').update({ texto: t }).eq('id', r.id)); r.texto = t; r.editado_em = new Date().toISOString(); ver(); } }, 'Salvar'),
+          h('button', { class: 'leve mini', onclick: ver }, 'Cancelar'))); };
+      ver(); return caixa;
+    }
+    const linha = (icone, titulo, texto, href) => h('a', { class: 'mural-item evento', href },
+      h('div', { class: 'linha entre' }, h('span', null, icone, ' ', h('strong', null, titulo)), h('span', { class: 'mudo', style: 'font-size:.8rem' }, fmtDataHora(r.criado_em || r.data))),
+      texto && h('div', { class: 'mudo', style: 'font-size:.88rem;margin-top:.2rem' }, texto));
+    const base = `#/a/${a.id}/`;
+    if (tipo === 'relatorio') return linha('📋', `Relatório de ${AREAS[r.area] || r.area}${r.autor_nome ? ' · ' + r.autor_nome : ''}`, [(r.resumo || '').slice(0, 180), r.alertas && '⚠ ' + r.alertas].filter(Boolean).join(' — '), base + 'relatorios');
+    if (tipo === 'documento') return linha('📎', `Documento: ${r.titulo}`, r.enviado_por_nome && `enviado por ${r.enviado_por_nome}`, base + 'documentos');
+    if (tipo === 'checkin') return linha((r.dor ?? 0) >= 5 ? '⚠️' : '✅', `Check-in do atleta${(r.dor ?? 0) >= 5 ? ' · dor ' + r.dor : ''}`, [`sono ${r.sono ?? '–'}`, `energia ${r.energia ?? '–'}`, `motivação ${r.motivacao ?? '–'}`, `dor ${r.dor ?? '–'}`, r.comentario].filter(Boolean).join(' · '), base + 'checkins');
+    if (tipo === 'prova') return linha('🏁', `Prova: ${r.nome}${r.prioridade ? ' (' + r.prioridade + ')' : ''}`, r.resultado ? 'Resultado: ' + r.resultado : 'Resultado ainda não registrado', base + 'provas');
+    return null;
+  };
+  poe(limpa(corpo),
+    h('div', { class: 'card' }, h('h2', null, 'Mural da equipe'),
+      h('p', { class: 'mudo' }, 'Espaço da equipe deste atleta: recados curtos e tudo o que aconteceu nos últimos 90 dias. Só a equipe vinculada e você veem. O atleta não vê. Sem tipo ou termos do Eneagrama.'),
+      txt, h('div', { class: 'acoes' }, enviar)),
+    h('div', { class: 'card' }, itens.length ? itens.map(item) : vazio('Nada por aqui ainda. O primeiro recado abre a conversa da equipe.')));
+}
+
+// ---- História do atleta no esporte: o que a equipe precisa saber de onde ele vem. O atleta não vê.
+const IMPACTOS = { positivo: 'Positivo', negativo: 'Negativo', misto: 'Misto' };
+async function secaoHistoria(a, corpo, admin) {
+  const [hist, marcos] = await Promise.all([
+    q(sb.from('historia_atleta').select('*').eq('atleta_id', a.id).maybeSingle()),
+    q(sb.from('historia_marcos').select('*').eq('atleta_id', a.id)),
+  ]);
+  marcos.sort((x, y) => (x.ordem - y.ordem) || String(x.quando).localeCompare(String(y.quando), 'pt-BR', { numeric: true }) || (x.criado_em < y.criado_em ? -1 : 1));
+  const minhas = admin ? [] : minhasAreas();
+  const pontos = (n) => n ? '●'.repeat(n) + '○'.repeat(5 - n) : '';
+  const cartao = (m) => {
+    const caixa = h('div', { class: 'marco ' + (m.impacto || '') + (minhas.length && m.areas?.some((x) => minhas.includes(x)) ? ' minha-area' : '') });
+    const ver = () => poe(limpa(caixa),
+      h('div', { class: 'linha entre' },
+        h('div', { class: 'linha' }, h('span', { class: 'chip' }, m.tipo === 'fase' ? 'Fase' : 'Marco'), m.quando && h('strong', null, m.quando), h('strong', null, m.titulo)),
+        admin && h('div', { class: 'linha' }, h('button', { class: 'leve mini', onclick: editar }, 'Editar'),
+          h('button', { class: 'leve mini', onclick: async () => { if (!confirm('Apagar este item da história?')) return; await q(sb.from('historia_marcos').delete().eq('id', m.id)); secaoHistoria(a, corpo, admin); } }, 'Apagar'))),
+      (m.impacto || m.intensidade) && h('div', { class: 'linha', style: 'margin-top:.3rem' },
+        m.impacto && h('span', { class: 'chip impacto-' + m.impacto }, 'Impacto emocional: ' + IMPACTOS[m.impacto]),
+        m.intensidade && h('span', { class: 'mudo', title: 'Peso emocional para o atleta (1 a 5)' }, 'Peso ' + pontos(m.intensidade))),
+      m.descricao && h('div', { class: 'pre', style: 'margin-top:.35rem' }, m.descricao),
+      m.importancia && h('div', { class: 'importa' }, h('strong', null, 'Por que importa para a equipe: '), m.importancia),
+      h('div', { class: 'linha', style: 'margin-top:.35rem' }, (m.areas || []).length ? m.areas.map(chipArea) : h('span', { class: 'mudo', style: 'font-size:.8rem' }, 'Relevante para toda a equipe'),
+        minhas.length > 0 && m.areas?.some((x) => minhas.includes(x)) && h('span', { class: 'chip alerta' }, 'Sua área')));
+    const editar = () => poe(limpa(caixa), formMarco(m, async (v) => { await q(sb.from('historia_marcos').update(v).eq('id', m.id)); Object.assign(m, v); toast('Salvo.'); ver(); }, ver));
+    ver(); return caixa;
+  };
+  const formMarco = (m, salvar, cancelar) => {
+    const sel = seletorAreas(m.areas || [], AREAS_EQUIPE);
+    const f = formulario([
+      { k: 'tipo', label: 'Tipo', tipo: 'select', vazio: false, opcoes: [['marco', 'Marco (um momento)'], ['fase', 'Fase (um período)']] },
+      { k: 'quando', label: 'Quando', ph: '2024 ou 2017–2023' },
+      { k: 'titulo', label: 'Título', req: true, ph: 'Quebra no km 35 da primeira maratona' },
+      { k: 'impacto', label: 'Impacto emocional', tipo: 'select', opcoes: [['positivo', 'Positivo'], ['negativo', 'Negativo'], ['misto', 'Misto']] },
+      { k: 'intensidade', label: 'Peso emocional para o atleta (1 a 5)', tipo: 'select', opcoes: [['1', '1 — leve'], ['2', '2'], ['3', '3 — médio'], ['4', '4'], ['5', '5 — marcante']] },
+      { k: 'descricao', label: 'O que aconteceu', tipo: 'textarea', linhas: 3 },
+      { k: 'importancia', label: 'Por que importa para a equipe', tipo: 'textarea', linhas: 2, ph: 'Ex.: ainda tem medo de repetir a quebra; sair forte no início é gatilho.' },
+    ], { ...m, intensidade: m.intensidade ? String(m.intensidade) : '' }, async (v) => {
+      v.intensidade = v.intensidade ? parseInt(v.intensidade, 10) : null; v.impacto = v.impacto || null; v.areas = sel.valor();
+      if (!liberaTextoEquipe(v.titulo, v.descricao, v.importancia)) return;
+      await salvar(v);
+    }, m.id ? 'Salvar' : 'Adicionar à história', cancelar && h('button', { type: 'button', class: 'leve', onclick: cancelar }, 'Cancelar'));
+    f.querySelector('.campos').append(h('div', { class: 'cheio' }, h('label', null, 'Relevante principalmente para (vazio = toda a equipe)'), sel));
+    return f;
+  };
+  const fases = marcos.filter((m) => m.tipo === 'fase'), pontuais = marcos.filter((m) => m.tipo !== 'fase');
+  poe(limpa(corpo),
+    h('div', { class: 'card' }, h('h2', null, 'História no esporte'),
+      h('p', { class: 'mudo' }, admin ? 'O que a equipe precisa saber de onde este atleta vem: a história, os momentos que marcaram e o peso emocional de cada um. Os profissionais vinculados leem; o atleta não vê. Sem tipo ou termos do Eneagrama.' : 'De onde este atleta vem e o que marcou a trajetória dele. Itens marcados com "Sua área" pedem atenção especial no seu atendimento.'),
+      admin ? formulario([
+        { k: 'resumo', label: 'A história em poucas linhas', tipo: 'textarea', linhas: 5 },
+        { k: 'importancia', label: 'O que o esporte significa para ele', tipo: 'textarea', linhas: 3 },
+      ], hist || {}, async (v) => {
+        if (!liberaTextoEquipe(v.resumo, v.importancia)) return;
+        await q(sb.from('historia_atleta').upsert({ atleta_id: a.id, ...v, atualizado_em: new Date().toISOString() }, { onConflict: 'atleta_id' })); toast('História salva.');
+      }, 'Salvar história')
+        : hist ? [hist.resumo && h('div', { class: 'pre' }, hist.resumo), hist.importancia && h('div', { class: 'importa' }, h('strong', null, 'O que o esporte significa para ele: '), hist.importancia)]
+          : vazio('A Daiane ainda não registrou a história deste atleta.')),
+    fases.length > 0 && h('div', { class: 'card' }, h('h2', null, 'Fases'), fases.map(cartao)),
+    h('div', { class: 'card' }, h('h2', null, 'Marcos'), pontuais.length ? pontuais.map(cartao) : vazio(admin ? 'Nenhum marco ainda.' : 'Nenhum marco registrado.')),
+    admin && h('div', { class: 'card' }, h('h2', null, 'Adicionar marco ou fase'),
+      formMarco({}, async (v) => { await q(sb.from('historia_marcos').insert({ atleta_id: a.id, ...v })); toast('Adicionado à história.'); secaoHistoria(a, corpo, admin); })));
 }
 
 // ---- Lugar fixo para um PDF (Diagnóstico do atleta, Ficha Técnica da equipe). Substituir apaga o anterior.
@@ -1395,8 +1546,10 @@ async function profAtleta(id, aba) {
   if (!a) { poe(limpa($app), vazio('Atleta não encontrado ou sem vínculo com você.')); return; }
   const corpo = h('div');
   poe(limpa($app), h('a', { href: '#/', class: 'mudo' }, '← Meus atletas'), h('h1', { style: 'margin-top:.4rem' }, a.nome),
-    abas([['visao', 'Visão geral'], ['treino', 'Planilha de treino'], ['relatorios', 'Relatórios'], ['plano', 'Planejamento'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`), corpo);
+    abas([['visao', 'Visão geral'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['treino', 'Planilha de treino'], ['relatorios', 'Relatórios'], ['plano', 'Planejamento'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`), corpo);
   if (aba === 'avaliacao') return secaoAvaliacoes(a, corpo, minhasAreas().some((x) => ['nutri', 'fisio'].includes(x)));
+  if (aba === 'mural') return secaoMural(a, corpo);
+  if (aba === 'historia') return secaoHistoria(a, corpo, false);
   if (aba === 'treino') return secaoTreino(a, corpo);
   if (aba === 'relatorios') {
     const vs = await q(sb.from('vinculos').select('area').eq('atleta_id', a.id).eq('profissional_id', S.perfil.id).eq('ativo', true));

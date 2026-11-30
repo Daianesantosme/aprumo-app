@@ -26,6 +26,10 @@ const DB = {
     { id: 'pc2', nome: 'Paraty Brazil by UTMB', local: 'Paraty/RJ', distancias: '25k · 53k · 108k', modalidade: 'trail', data_proxima: null, ativo: true },
     { id: 'pc3', nome: 'XTerra Ilhabela', local: 'Ilhabela/SP', distancias: '21k · 50k · 80k', modalidade: 'trail', data_proxima: null, ativo: true },
   ],
+  recados: [{ id: 'rc1', atleta_id: 'a1', autor_id: 'u-fis', autor_nome: 'Linaldo Nascimento', autor_area: 'fisio', texto: 'Joelho esquerdo respondeu bem. Liberado para subida leve esta semana.', criado_em: '2026-11-28T14:00:00Z' }],
+  historia_atleta: [{ atleta_id: 'a1', resumo: 'Corre desde 2017 (fictício). Voltou em 2024 depois de uma pausa longa.', importancia: 'É onde ela se reconhece. Treinar é identidade, não só saúde.' }],
+  historia_marcos: [{ id: 'hm1', atleta_id: 'a1', tipo: 'marco', quando: '2025', titulo: 'Quebra no último terço de uma prova longa', descricao: 'Saiu com o grupo da frente.', impacto: 'negativo', intensidade: 5, importancia: 'Ainda teme repetir; largada forte é gatilho.', areas: ['fisio', 'treino'], ordem: 0 }, { id: 'hm2', atleta_id: 'a1', tipo: 'fase', quando: '2017–2023', titulo: 'Corrida recreativa', descricao: '', impacto: 'positivo', intensidade: 3, importancia: '', areas: [], ordem: 0 }],
+  avisos: [{ id: 'av1', destinatario: 'u-adm', atleta_id: 'a1', tabela: 'recados', operacao: 'INSERT', titulo: 'Novo recado no mural — Carolina Mendes', detalhe: 'Joelho esquerdo respondeu bem.', link: '#/a/a1/mural', autor_nome: 'Linaldo Nascimento', lido_em: null, criado_em: '2026-11-28T14:00:00Z' }],
   provas_distancias: [{ id: 'pd1', catalogo_id: 'pc2', nome: 'PTR 55', km: 53, dplus: 3200, fonte: 'site oficial, edição 2027', ordem: 2 }, { id: 'pd2', catalogo_id: 'pc2', nome: 'PTR 25', km: 25, dplus: 750, fonte: 'site oficial, edição 2027', ordem: 4 }],
   avaliacoes_fisicas: [{ id: 'av1', atleta_id: 'a1', data: '2026-11-20', peso_kg: 58.4, altura_cm: 165, triceps: 14, subescapular: 11, peitoral: 7, axilar_media: 9, suprailiaca: 12, abdominal: 16, coxa: 21, avaliador_id: 'u-adm', avaliador_nome: 'Daiane Santos', observacoes: 'Avaliação inicial, feita no Rio.' }],
   produtos: [
@@ -137,7 +141,7 @@ function visivel(tabela, r) {
   if (tabela === 'questionario_chave' || tabela === 'eneagrama_tipos') return false;
   if (p.papel === 'parceiro') return tabela === 'atualizacoes_parceiro' ? r.parceiro_id === p.id : tabela === 'perfis' ? r.id === p.id : false;
   if (p.papel === 'atleta') {
-    if (['briefings', 'diagnosticos', 'convites', 'questionario_chave', 'vinculos', 'parceiros_atleta', 'atualizacoes_parceiro', 'perfil_equipe'].includes(tabela)) return false;
+    if (['briefings', 'diagnosticos', 'convites', 'questionario_chave', 'vinculos', 'parceiros_atleta', 'atualizacoes_parceiro', 'perfil_equipe', 'historia_atleta', 'historia_marcos', 'recados', 'avisos'].includes(tabela)) return false;
     if (tabela === 'eventos') return r.publicado;
     if (tabela === 'atletas') return r.id === meu;
     if (tabela === 'perfis') return r.id === p.id;
@@ -146,7 +150,7 @@ function visivel(tabela, r) {
     return true;
   }
   if (p.papel === 'profissional') {
-    if (['diagnosticos', 'convites', 'parceiros_atleta', 'atualizacoes_parceiro', 'atleta_produtos', 'questionario_respostas', 'perfil_atleta'].includes(tabela)) return false;
+    if (['diagnosticos', 'convites', 'parceiros_atleta', 'atualizacoes_parceiro', 'atleta_produtos', 'questionario_respostas', 'perfil_atleta', 'avisos'].includes(tabela)) return false;
     if (tabela === 'eventos') return r.condutor_id === p.id;
     if (tabela === 'inscricoes') return DB.eventos.some((e) => e.id === r.evento_id && e.condutor_id === p.id);
     if (tabela === 'perfis') return r.id === p.id;
@@ -161,9 +165,9 @@ function visivel(tabela, r) {
   return false;
 }
 function builder(tabela) {
-  const f = []; let op = 'select', payload = null, single = false, conflito = null;
+  const f = []; let op = 'select', payload = null, single = false, conflito = null, contar = false;
   const b = {
-    select() { return b; }, order() { return b; }, limit() { return b; }, gte() { return b; },
+    select(_c, o) { if (o?.count) contar = true; return b; }, order() { return b; }, limit() { return b; }, gte() { return b; },
     is(k, v) { f.push([k, v]); return b; }, eq(k, v) { f.push([k, v]); return b; },
     in(k, vs) { f.push([k, { in: vs }]); return b; },
     insert(p) { op = 'insert'; payload = p; return b; }, update(p) { op = 'update'; payload = p; return b; },
@@ -180,6 +184,7 @@ function builder(tabela) {
         if (tabela === 'avaliacoes_fisicas') Object.assign(n, { avaliador_id: uid, avaliador_nome: eu().nome });
         if (tabela === 'atualizacoes_parceiro') Object.assign(n, { parceiro_id: uid, parceiro_nome: eu().nome, lido_em: null });
         if (tabela === 'inscricoes') { n.status = n.status || 'confirmado'; delete n.id; }
+        if (tabela === 'recados') Object.assign(n, { autor_id: uid, autor_nome: eu().nome, autor_area: eu().papel === 'admin' ? 'admin' : eu().area });
         t.push(n); linhas = [n];
       } else if (op === 'upsert') {
         const ks = (conflito || 'id').split(',');
@@ -189,7 +194,7 @@ function builder(tabela) {
       } else if (op === 'update') linhas.forEach((r) => Object.assign(r, payload));
       else if (op === 'delete') linhas.forEach((r) => t.splice(t.indexOf(r), 1));
       linhas = linhas.map((r) => embed(tabela, r));
-      return Promise.resolve({ data: single ? linhas[0] || null : linhas, error: null }).then(res, rej);
+      return Promise.resolve({ data: single ? linhas[0] || null : linhas, error: null, count: contar ? linhas.length : null }).then(res, rej);
     },
   };
   return b;
