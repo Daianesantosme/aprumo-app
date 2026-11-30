@@ -199,7 +199,8 @@ function traduzErro(m = '') {
 
 const fmtData = (d) => (d ? new Date(d.length === 10 ? d + 'T12:00:00' : d).toLocaleDateString('pt-BR') : '—');
 const fmtDataHora = (d) => (d ? new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
-const hoje = () => new Date().toISOString().slice(0, 10);
+// Data local (fuso do aparelho), não UTC: depois das 21h no Brasil o UTC já é o dia seguinte.
+const hoje = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const chipArea = (a) => h('span', { class: 'chip ' + a }, AREAS[a] || a);
 const vazio = (txt) => h('p', { class: 'vazio' }, txt);
 const opcoes = (obj) => Object.entries(obj);
@@ -467,7 +468,7 @@ async function adminPainel() {
       parceiros.map((u) => cartaoAtualizacao(u, true, () => adminPainel()))),
     coletivos.length > 0 && h('div', { class: 'card' }, h('h2', null, 'Próximos coletivos'),
       h('table', { class: 'tabela' }, h('tbody', null, coletivos.map((e) => h('tr', { class: 'click', onclick: () => (location.hash = `#/ev/${e.id}`) },
-        h('td', null, fmtData(e.data)), h('td', null, h('strong', null, e.titulo)), h('td', { class: 'mudo' }, e.local || '')))))),
+        h('td', null, fmtData(e.data)), h('td', null, h('strong', null, e.titulo), kmAlt(e) && h('div', { class: 'mudo', style: 'font-size:.8rem' }, kmAlt(e))), h('td', { class: 'mudo' }, e.local || '')))))),
     h('div', { class: 'card' }, h('h2', null, 'Relatórios novos da equipe'),
       naoLidos.length ? naoLidos.map((r) => h('div', { class: 'linha entre', style: 'padding:.5rem 0;border-bottom:1px solid var(--linha)' },
         h('div', null, h('div', { class: 'linha' }, chipArea(r.area), h('strong', null, r.atletas?.nome || ''), h('span', { class: 'mudo' }, `${r.autor_nome || ''} · ${fmtData(r.data_atendimento)}`), r.alertas && h('span', { class: 'chip alerta' }, 'alerta')),
@@ -1674,7 +1675,7 @@ async function telaColetivos() {
   const futuros = eventos.filter((e) => e.data >= hoje()).reverse();
   const passados = eventos.filter((e) => e.data < hoje());
   const linha = (e) => h('tr', { class: 'click', onclick: () => (location.hash = `#/ev/${e.id}`) },
-    h('td', null, fmtData(e.data), e.hora && ` · ${e.hora.slice(0, 5)}`), h('td', null, h('strong', null, e.titulo), e.tema && h('div', { class: 'mudo' }, e.tema)),
+    h('td', null, fmtData(e.data), e.hora && ` · ${e.hora.slice(0, 5)}`), h('td', null, h('strong', null, e.titulo), (e.tema || kmAlt(e)) && h('div', { class: 'mudo' }, [e.tema, kmAlt(e)].filter(Boolean).join(' · '))),
     h('td', { class: 'mudo' }, e.local || ''), h('td', null, !e.publicado && h('span', { class: 'chip' }, 'rascunho')));
   poe(limpa($app),
     h('div', { class: 'linha entre' }, h('h1', null, admin ? 'Treinos coletivos' : 'Coletivos que você conduz'), admin && h('button', { onclick: () => (novo.style.display = 'block') }, '+ Novo coletivo')),
@@ -1683,6 +1684,7 @@ async function telaColetivos() {
     passados.length > 0 && h('div', { class: 'card rolar' }, h('h2', null, 'Realizados'), h('table', { class: 'tabela' }, h('tbody', null, passados.map(linha)))));
 }
 
+const kmAlt = (e) => [e.distancia_km && `${String(e.distancia_km).replace('.', ',')} km`, e.altimetria_m != null && e.altimetria_m !== '' && `${e.altimetria_m} m D+`].filter(Boolean).join(' · ');
 function camposEvento(opcoesCondutor) {
   return [
     { k: 'titulo', label: 'Título', req: true, ph: 'In-trail Floresta da Tijuca' },
@@ -1690,6 +1692,8 @@ function camposEvento(opcoesCondutor) {
     { k: 'data', label: 'Data', tipo: 'date', req: true },
     { k: 'hora', label: 'Hora', tipo: 'time' },
     { k: 'local', label: 'Local / ponto de encontro' },
+    { k: 'distancia_km', label: 'Quilometragem (opcional)', tipo: 'number', ph: 'Ex.: 12' },
+    { k: 'altimetria_m', label: 'Altimetria em m D+ (opcional)', tipo: 'number', ph: 'Ex.: 650' },
     { k: 'vagas', label: 'Vagas (vazio = sem limite)', tipo: 'number' },
     { k: 'condutor_id', label: 'Quem conduz (com login)', tipo: 'select', opcoes: opcoesCondutor },
     { k: 'condutor_nome', label: 'Ou condutor sem login', ph: 'Nome e assessoria' },
@@ -1712,6 +1716,7 @@ async function telaEvento(id) {
     poe(limpa(card), h('div', { class: 'linha entre' }, h('div', null,
       h('div', { class: 'mudo' }, [fmtData(e.data), e.hora?.slice(0, 5), e.local].filter(Boolean).join(' · ')),
       e.tema && h('p', { style: 'margin:.3rem 0' }, h('strong', null, 'Tema: '), e.tema),
+      kmAlt(e) && h('p', { style: 'margin:.3rem 0' }, h('strong', null, 'Percurso: '), kmAlt(e)),
       condutor && h('p', { style: 'margin:.3rem 0' }, h('strong', null, 'Conduz: '), condutor),
       h('p', { style: 'margin:.3rem 0' }, h('strong', null, 'Vagas: '), e.vagas ? `${confirmados.length} de ${e.vagas} (${restantes ?? 0} livres)` : `${confirmados.length} confirmados · sem limite`),
       e.descricao && h('p', { class: 'pre mudo' }, e.descricao)),
@@ -1756,7 +1761,7 @@ async function atletaColetivos(a, corpo) {
       const lotado = e.vagas && (vagas[e.id] ?? 1) <= 0 && !confirmado;
       return h('div', { class: 'card' }, h('div', { class: 'linha entre' },
         h('div', null, h('strong', null, e.titulo), h('div', { class: 'mudo' }, [fmtData(e.data), e.hora?.slice(0, 5), e.local].filter(Boolean).join(' · ')),
-          e.tema && h('div', null, e.tema), e.vagas && h('div', { class: 'mudo', style: 'font-size:.85rem' }, `${Math.max(vagas[e.id] ?? 0, 0)} vagas livres`)),
+          e.tema && h('div', null, e.tema), kmAlt(e) && h('div', { class: 'mudo' }, kmAlt(e)), e.vagas && h('div', { class: 'mudo', style: 'font-size:.85rem' }, `${Math.max(vagas[e.id] ?? 0, 0)} vagas livres`)),
         temDireito && (confirmado
           ? h('div', { class: 'linha' }, h('span', { class: 'chip fisio' }, 'Você vai'), h('button', { class: 'leve mini', onclick: async () => { await q(sb.from('inscricoes').update({ status: 'cancelado' }).eq('evento_id', e.id).eq('atleta_id', a.id)); atletaColetivos(a, corpo); } }, 'Cancelar'))
           : h('button', { disabled: lotado, onclick: async () => {

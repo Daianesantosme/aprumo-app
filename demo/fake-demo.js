@@ -47,7 +47,7 @@ const DB = {
   parceiros_atleta: [{ id: 'pa1', atleta_id: 'a1', parceiro_id: 'u-par', resumo: 'Objetivo: Paraty 53k em setembro. Fase de base até fevereiro, volume subindo. Preciso que você observe a ingestão de carboidrato nos longões de sábado.', ativo: true, atualizado_em: '2026-11-29T10:00:00Z' }],
   atualizacoes_parceiro: [{ id: 'up1', atleta_id: 'a1', parceiro_id: 'u-par', parceiro_nome: 'Renata Lopes', texto: 'Ajustei o café da manhã de sábado: +40 g de carboidrato antes do longão.', link: 'https://exemplo.com', lido_em: null, criado_em: new Date(Date.now() - 864e5).toISOString() }],
   eventos: [
-    { id: 'e1', titulo: 'In-trail Floresta da Tijuca', tema: 'Técnica de descida', data: dia(6), hora: '06:30:00', local: 'Estacionamento da Cascatinha', condutor_id: 'u-adm', vagas: 12, publicado: true, descricao: 'Levar 500 ml de água e lanterna. Nível intermediário. 2h.' },
+    { id: 'e1', titulo: 'In-trail Floresta da Tijuca', tema: 'Técnica de descida', distancia_km: 12.5, altimetria_m: 650, data: dia(6), hora: '06:30:00', local: 'Estacionamento da Cascatinha', condutor_id: 'u-adm', vagas: 12, publicado: true, descricao: 'Levar 500 ml de água e lanterna. Nível intermediário. 2h.' },
     { id: 'e2', titulo: 'Treino de subida', tema: 'Força em rampa', data: dia(13), hora: '07:00:00', local: 'Vista Chinesa', condutor_id: 'u-tre', vagas: null, publicado: true },
     { id: 'e0', titulo: 'Longão coletivo', data: dia(-7), local: 'Aterro do Flamengo', condutor_id: 'u-tre', vagas: 20, publicado: true },
   ],
