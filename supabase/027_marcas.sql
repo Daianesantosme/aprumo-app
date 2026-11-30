@@ -2,6 +2,9 @@
 -- (5, 10, 21, 42 km) com data e contexto, melhores provas de trail, UTMB Index/ITRA e frequência cardíaca.
 -- Tudo opcional, autodeclarado, em um campo jsonb. O atleta edita no cadastro e no perfil.
 alter table public.atletas add column if not exists marcas jsonb;
+-- Marco zero: as marcas da primeira vez que foram informadas (no cadastro). Ninguém edita pelo app;
+-- serve de base para acompanhar a evolução enquanto o atleta segue na Aprumo.
+alter table public.atletas add column if not exists marcas_cadastro jsonb;
 
 create or replace function public.protege_atleta() returns trigger
 language plpgsql set search_path = public as $$
@@ -29,6 +32,9 @@ begin
     if old.status <> 'pre_cadastro' and (to_jsonb(new) - base) is distinct from (to_jsonb(old) - base) then
       new.perfil_atualizado_em := now();
     end if;
+  end if;
+  if new.marcas is not null and old.marcas_cadastro is null then
+    new.marcas_cadastro := new.marcas;
   end if;
   return new;
 end $$;

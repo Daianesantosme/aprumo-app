@@ -84,6 +84,7 @@ await ir('#/a/a1/plano'); console.log(txt().includes('3:58')&&txt().includes('4:
 { await ir('#/a/a1/ficha'); const ed=d.querySelector('.editor-marcas'); ed.querySelectorAll('input')[0].value='abc'; [...d.querySelectorAll('#app button')].find(b=>b.textContent==='Salvar marcas').click(); await z(200); console.log(d.body.textContent.includes('Confira o formato do tempo')?'✓ tempo inválido barrado':'✗ validação de tempo'); }
 await perfil(4); await ir('#/eu/perfil'); console.log(d.querySelector('.editor-marcas')?'✓ atleta edita as marcas no perfil':'✗ editor no perfil do atleta'); ver('atleta perfil com marcas');
 await perfil(1); await ir('#/a/a1/visao'); console.log(txt().includes('Marcas declaradas pelo atleta')?'✓ fisio vê as marcas':'✗ marcas no profissional');
+console.log(txt().includes('No cadastro: 51:20')&&txt().includes('1:40 mais rápido')?'✓ evolução desde o cadastro':'✗ evolução marcas');
 console.log(erros.length? '\nERROS:\n'+erros.join('\n') : '\nSem erros.');
 // distâncias do catálogo preenchem km e altimetria
 await perfil(0); await ir('#/a/a1/provas'); { const f = [...d.querySelectorAll('#app form')].find((x) => x.elements.distancia_km && x.elements.nome && !x.elements.nome.value);
