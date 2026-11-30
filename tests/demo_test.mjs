@@ -92,3 +92,6 @@ await perfil(4); await ir('#/eu/perfil'); await z(50); { const f = d.querySelect
 await perfil(0); await ir('#/coletivos'); console.log(txt().includes('12,5 km · 650 m D+') ? '✓ coletivo mostra km e altimetria' : '✗ km coletivo'); console.log(!txt().includes('Treino de subida · undefined') ? '✓ coletivo sem km não mostra lixo' : '✗ lixo');
 await ir('#/ev/e1'); console.log(txt().includes('Percurso: 12,5 km · 650 m D+') ? '✓ página do coletivo com percurso' : '✗ percurso coletivo');
 { await ir('#/coletivos'); const f = d.querySelector('#app form'); console.log(f && f.elements.distancia_km && f.elements.altimetria_m && !f.elements.distancia_km.required ? '✓ formulário do coletivo com km e altimetria opcionais' : '✗ campos opcionais'); }
+{ Object.defineProperty(w.navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', configurable: true }); await perfil(4); await ir('#/eu'); const t = d.getElementById('topo')?.textContent || d.body.textContent;
+  console.log(t.includes('Adicionar à Tela de Início') ? '✓ aviso de instalar no iPhone' : '✗ aviso instalar');
+  const bt = [...d.querySelectorAll('.aviso-instalar button')].find((b) => b.textContent === 'Agora não'); bt?.click(); await ir('#/eu'); console.log(!d.querySelector('.aviso-instalar') ? '✓ "Agora não" esconde o aviso' : '✗ dispensar aviso'); }

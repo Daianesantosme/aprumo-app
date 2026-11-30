@@ -325,6 +325,26 @@ function desenhaTopo() {
     S.session && h('div', { class: 'quem' },
       h('a', { href: '#/conta', class: 'conta-link', title: 'Minha conta: senha de acesso' }, p?.nome || S.session.user.email),
       h('button', { class: 'mini', onclick: async () => { await sb.auth.signOut(); location.hash = '#/'; } }, 'Sair'))));
+  if (S.session) { const b = avisoInstalar(); if (b) $topo.append(b); }
+}
+
+// ---- Instalar na tela inicial do celular (PWA)
+let eventoInstalar = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); eventoInstalar = e; if (S.session) desenhaTopo(); });
+window.addEventListener('appinstalled', () => { eventoInstalar = null; desenhaTopo(); });
+const instalado = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
+const ehCelular = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+function avisoInstalar() {
+  let dispensado = false; try { dispensado = localStorage.getItem('aprumo_instalar') === 'nao'; } catch { /* sem armazenamento */ }
+  if (instalado() || dispensado || (!ehCelular() && !eventoInstalar)) return null;
+  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const fechar = (ev) => { try { localStorage.setItem('aprumo_instalar', 'nao'); } catch { /* sem armazenamento */ } ev.target.closest('.aviso-instalar')?.remove(); };
+  return h('div', { class: 'aviso-instalar' },
+    h('span', null, eventoInstalar ? 'Use a Aprumo como app, direto da tela inicial.'
+      : ios ? 'Para ter a Aprumo na tela inicial: no Safari, toque em Compartilhar (quadrado com seta) e depois em "Adicionar à Tela de Início".'
+        : 'Para ter a Aprumo na tela inicial: no Chrome, toque nos três pontinhos e depois em "Adicionar à tela inicial" ou "Instalar app".'),
+    eventoInstalar && h('button', { class: 'mini', onclick: async () => { eventoInstalar.prompt(); await eventoInstalar.userChoice; eventoInstalar = null; desenhaTopo(); } }, 'Instalar'),
+    h('button', { class: 'leve mini', onclick: fechar }, 'Agora não'));
 }
 
 // ---------------------------------------------------------------------
