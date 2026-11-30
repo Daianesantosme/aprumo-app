@@ -2,6 +2,9 @@
 -- cria, altera ou apaga. Fica no sino do app e vai por e-mail (Resend), se a chave estiver no Vault.
 -- As ações da própria admin não geram aviso para ela mesma.
 
+-- pg_net faz a chamada HTTP ao Resend (existe no Supabase; fora dele o e-mail é simplesmente pulado).
+do $$ begin create extension if not exists pg_net; exception when others then null; end $$;
+
 create table if not exists public.avisos (
   id            uuid primary key default gen_random_uuid(),
   destinatario  uuid not null references public.perfis(id) on delete cascade,
