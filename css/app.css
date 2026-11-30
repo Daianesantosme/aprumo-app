@@ -283,3 +283,8 @@ svg.grafico { max-width: 720px; }
 .chip.sinal-ok { background: #E2EFE8; color: #2C7351; }
 .num-alerta { color: #A33A2A; font-weight: 700; }
 svg.mini { display: block; }
+.chip.funcao-alvo { background: #F3E6C8; color: #6E4F12; font-weight: 700; }
+.chip.funcao-preparatoria { background: #E2EFE8; color: #1F6B45; }
+.chip.funcao-treino { background: #E6ECF3; color: #2F5574; }
+.chip.funcao-recuperacao { background: #EFE6DF; color: #6B4A33; }
+.chip.funcao-vivencia { background: #F4E4E6; color: #8A2E3B; }

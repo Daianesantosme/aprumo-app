@@ -201,6 +201,19 @@ const fmtData = (d) => (d ? new Date(d.length === 10 ? d + 'T12:00:00' : d).toLo
 const fmtDataHora = (d) => (d ? new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 // Data local (fuso do aparelho), não UTC: depois das 21h no Brasil o UTC já é o dia seguinte.
 const hoje = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+// Função da prova na temporada (macro e micro)
+const FUNCOES = { alvo: 'Alvo', preparatoria: 'Preparatória', treino: 'Prova-treino', recuperacao: 'Recuperação', vivencia: 'Vivência' };
+const FUNCAO_DESC = { alvo: 'a macro da temporada', preparatoria: 'degrau rumo à macro, com desempenho real', treino: 'testar estratégia, ritmo, nutrição ou equipamento', recuperacao: 'depois da macro, controlada, sem buscar pico', vivencia: 'prova leve, para viver e curtir, sem meta' };
+const funcaoDe = (p) => p.funcao || ({ A: 'alvo', B: 'preparatoria', C: 'treino' })[p.prioridade] || null;
+// Uma macro por temporada: avisa (não bloqueia) quando já existe outra prova-alvo no mesmo ano.
+async function confirmaMacro(atletaId, v, idAtual) {
+  if (v.funcao !== 'alvo' || !v.data) return true;
+  const ano = v.data.slice(0, 4);
+  const outras = (await q(sb.from('provas').select('id,nome,data,funcao,prioridade').eq('atleta_id', atletaId))).filter((x) => x.id !== idAtual && funcaoDe(x) === 'alvo' && (x.data || '').startsWith(ano));
+  return !outras.length || confirm(`Já existe prova-alvo em ${ano}: ${outras.map((x) => x.nome).join(', ')}. Duas macros na mesma temporada pedem um intervalo de recuperação bem definido entre elas. Salvar mesmo assim?`);
+}
+const chipFuncao = (p) => { const f = funcaoDe(p); return f ? h('span', { class: 'chip funcao-' + f, title: FUNCAO_DESC[f] }, FUNCOES[f]) : null; };
+
 // ---- Pilares do método (ícones do manual de marca v1.0): Corpo, Mente, Direção, Conexão
 const PILARES = {
   corpo: { nome: 'Corpo', desc: 'treino, fisio, nutrição, sono', svg: '<rect x="14" y="4" width="12" height="26" rx="6" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="20" cy="35" r="3" fill="#A17936"/>' },
@@ -527,7 +540,7 @@ async function adminPainel() {
     h('div', { class: 'grade' },
       h('div', { class: 'card' }, h('h2', null, 'Próximas provas'),
         provas.length ? h('table', { class: 'tabela' }, h('tbody', null, provas.map((p) => h('tr', { class: 'click', onclick: () => (location.hash = `#/a/${p.atleta_id}/provas`) },
-          h('td', null, fmtData(p.data)), h('td', null, p.atletas?.nome), h('td', null, p.nome, ' ', p.prioridade && h('span', { class: 'chip' }, p.prioridade)))))) : vazio('Nenhuma prova cadastrada.')),
+          h('td', null, fmtData(p.data)), h('td', null, p.atletas?.nome), h('td', null, p.nome, ' ', chipFuncao(p)))))) : vazio('Nenhuma prova cadastrada.')),
       h('div', { class: 'card' }, h('h2', null, 'Check-ins recentes'),
         checkins.length ? h('table', { class: 'tabela' }, h('tbody', null, checkins.slice(0, 12).map((c) => h('tr', { class: 'click', onclick: () => (location.hash = `#/a/${c.atleta_id}/checkins`) },
           h('td', null, fmtData(c.data)), h('td', null, c.atletas?.nome), h('td', null, `Sono ${c.sono ?? '—'} · Energia ${c.energia ?? '—'} · Dor ${c.dor ?? '—'}`))))) : vazio('Nenhum check-in nos últimos 14 dias.'))),
@@ -958,7 +971,7 @@ async function secaoMural(a, corpo) {
     q(sb.from('relatorios').select('id,area,resumo,alertas,autor_nome,data_atendimento,criado_em').eq('atleta_id', a.id).gte('criado_em', desde)),
     q(sb.from('documentos').select('id,titulo,tipo,enviado_por_nome,criado_em').eq('atleta_id', a.id).gte('criado_em', desde)),
     q(sb.from('checkins').select('*').eq('atleta_id', a.id).gte('criado_em', desde)),
-    q(sb.from('provas').select('id,nome,data,prioridade,resultado').eq('atleta_id', a.id)),
+    q(sb.from('provas').select('id,nome,data,prioridade,funcao,resultado').eq('atleta_id', a.id)),
   ]);
   const itens = [
     ...recados.map((r) => ({ quando: r.criado_em, tipo: 'recado', r })),
@@ -999,7 +1012,7 @@ async function secaoMural(a, corpo) {
     if (tipo === 'relatorio') return linha('📋', `Relatório de ${AREAS[r.area] || r.area}${r.autor_nome ? ' · ' + r.autor_nome : ''}`, [(r.resumo || '').slice(0, 180), r.alertas && '⚠ ' + r.alertas].filter(Boolean).join(' — '), base + 'relatorios');
     if (tipo === 'documento') return linha('📎', `Documento: ${r.titulo}`, r.enviado_por_nome && `enviado por ${r.enviado_por_nome}`, base + 'documentos');
     if (tipo === 'checkin') return linha((r.dor ?? 0) >= 5 ? '⚠️' : '✅', `Check-in do atleta${(r.dor ?? 0) >= 5 ? ' · dor ' + r.dor : ''}`, [`sono ${r.sono ?? '–'}`, `energia ${r.energia ?? '–'}`, `motivação ${r.motivacao ?? '–'}`, `dor ${r.dor ?? '–'}`, r.comentario].filter(Boolean).join(' · '), base + 'checkins');
-    if (tipo === 'prova') return linha('🏁', `Prova: ${r.nome}${r.prioridade ? ' (' + r.prioridade + ')' : ''}`, r.resultado ? 'Resultado: ' + r.resultado : 'Resultado ainda não registrado', base + 'provas');
+    if (tipo === 'prova') return linha('🏁', `Prova: ${r.nome}${funcaoDe(r) ? ' (' + FUNCOES[funcaoDe(r)] + ')' : ''}`, r.resultado ? 'Resultado: ' + r.resultado : 'Resultado ainda não registrado', base + 'provas');
     return null;
   };
   poe(limpa(corpo),
@@ -1125,17 +1138,17 @@ function linhaTemporada(provas) {
   if (!lista.length) return null;
   const hj = hoje(), diasAte = (d) => Math.round((new Date(d + 'T12:00:00') - new Date(hj + 'T12:00:00')) / 864e5);
   let n = 0;
-  const itens = lista.map((p) => ({ tipo: 'prova', p, marco: p.prioridade === 'A' ? 'PROVA-ALVO' : `M${String(++n).padStart(2, '0')}` }));
+  const itens = lista.map((p) => ({ tipo: 'prova', p, marco: funcaoDe(p) === 'alvo' ? 'PROVA-ALVO' : `M${String(++n).padStart(2, '0')}` }));
   const pos = itens.findIndex((it) => it.p.data >= hj);
   itens.splice(pos < 0 ? itens.length : pos, 0, { tipo: 'hoje' });
   const quando = (d) => { const x = diasAte(d); return x === 0 ? 'hoje' : x > 0 ? (x < 14 ? `em ${x} dias` : `em ${Math.round(x / 7)} semanas`) : (x > -14 ? `há ${-x} dias` : `há ${Math.round(-x / 7)} semanas`); };
   return h('div', { class: 'temporada' }, itens.map((it) => {
     if (it.tipo === 'hoje') return h('div', { class: 't-item t-hoje' }, h('span', { class: 't-mk mk-hoje' }), h('div', { class: 't-card' }, h('strong', null, 'Hoje'), h('span', { class: 'mudo' }, ' · ' + fmtData(hj))));
-    const p = it.p, alvo = p.prioridade === 'A', passou = p.data < hj;
+    const p = it.p, alvo = funcaoDe(p) === 'alvo', passou = p.data < hj;
     return h('div', { class: 't-item' + (alvo ? ' alvo' : '') + (passou ? ' passou' : '') },
       h('span', { class: 't-mk ' + (alvo ? 'mk-alvo' : 'mk-marco') }),
       h('div', { class: 't-card' },
-        h('div', { class: 't-rotulo' }, it.marco, p.prioridade && !alvo ? ` · prova ${p.prioridade}` : ''),
+        h('div', { class: 't-rotulo' }, it.marco, funcaoDe(p) && !alvo ? ` · ${FUNCOES[funcaoDe(p)]}` : ''),
         h('strong', null, p.nome),
         h('div', { class: 'mudo' }, [fmtData(p.data), quando(p.data), p.distancia_km && `${String(p.distancia_km).replace('.', ',')} km`, p.altimetria_m && `${p.altimetria_m} m D+`].filter(Boolean).join(' · ')),
         passou && h('div', { style: 'font-size:.85rem;margin-top:.2rem' }, p.resultado ? 'Resultado: ' + p.resultado : h('span', { class: 'mudo' }, 'Resultado não registrado'))));
@@ -1146,7 +1159,7 @@ async function secaoEvolucao(a, corpo, quem) {
   const [chks, sess, provas] = await Promise.all([
     q(sb.from('checkins').select('data,sono,energia,motivacao,dor').eq('atleta_id', a.id).gte('data', desde)),
     q(sb.from('sessoes_treino').select('data,feito').eq('atleta_id', a.id).gte('data', desde).lte('data', hoje())).then((l) => l.filter((r) => r.data < hoje() || r.feito != null)),
-    q(sb.from('provas').select('nome,data,prioridade,resultado,distancia_km,altimetria_m').eq('atleta_id', a.id)),
+    q(sb.from('provas').select('nome,data,prioridade,funcao,resultado,distancia_km,altimetria_m').eq('atleta_id', a.id)),
   ]);
   const porSemana = (lista) => semanas.map((s) => lista.filter((r) => segunda(r.data) === s));
   const media = (arr, k) => { const v = arr.map((r) => r[k]).filter((n) => n != null); return v.length ? Math.round((v.reduce((x, y) => x + y, 0) / v.length) * 10) / 10 : null; };
@@ -1204,7 +1217,7 @@ async function dadosEvolucao(ativos) {
   const [chks, sess, provas, rels, recs] = await Promise.all([
     q(sb.from('checkins').select('atleta_id,data,sono,energia,motivacao,dor').in('atleta_id', ids).gte('data', desde)),
     q(sb.from('sessoes_treino').select('atleta_id,data,feito').in('atleta_id', ids).gte('data', desde).lte('data', hoje())),
-    q(sb.from('provas').select('atleta_id,nome,data,prioridade').in('atleta_id', ids).gte('data', hoje())),
+    q(sb.from('provas').select('atleta_id,nome,data,prioridade,funcao').in('atleta_id', ids).gte('data', hoje())),
     q(sb.from('relatorios').select('atleta_id,area,alertas,criado_em').in('atleta_id', ids).gte('criado_em', d30)),
     q(sb.from('checkins').select('atleta_id,data').in('atleta_id', ids).order('data', { ascending: false }).limit(500)),
   ]);
@@ -1225,7 +1238,7 @@ async function dadosEvolucao(ativos) {
     if (ader != null && ader < 60) sinais.push(['alerta', `treinos feitos ${ader}%`]);
     if (caindo) sinais.push(['alerta', 'motivação caindo']);
     if (alertas) sinais.push(['critico', `${alertas} relatório${alertas > 1 ? 's' : ''} com alerta`]);
-    if (prox && prox.prioridade === 'A' && Math.round((new Date(prox.data + 'T12:00:00') - new Date(hoje() + 'T12:00:00')) / 864e5) <= 21) sinais.push(['info', 'prova-alvo em até 3 semanas']);
+    if (prox && funcaoDe(prox) === 'alvo' && Math.round((new Date(prox.data + 'T12:00:00') - new Date(hoje() + 'T12:00:00')) / 864e5) <= 21) sinais.push(['info', 'prova-alvo em até 3 semanas']);
     return { a, bem, dorMax, ader, diasSem, prox, r30, sinais };
   });
 }
@@ -1520,7 +1533,7 @@ async function secaoProvas(a, corpo, admin) {
   const campos = [
     { k: 'nome', label: 'Prova', req: true }, { k: 'data', label: 'Data', tipo: 'date' }, { k: 'local', label: 'Local' },
     { k: 'distancia_km', label: 'Distância (km)', tipo: 'number' }, { k: 'altimetria_m', label: 'Altimetria (m D+)', tipo: 'number' },
-    { k: 'prioridade', label: 'Prioridade', tipo: 'select', opcoes: [['A', 'A — prova-alvo'], ['B', 'B — preparatória'], ['C', 'C — treino']] },
+    { k: 'funcao', label: 'Função na temporada', tipo: 'select', opcoes: Object.entries(FUNCOES).map(([k, l]) => [k, `${l} — ${FUNCAO_DESC[k]}`]), ajuda: 'Alvo é a macro (uma por temporada). As outras são micros que servem a ela.' },
     { k: 'meta', label: 'Meta', tipo: 'textarea', linhas: 2 },
     { k: 'estrategia', label: 'Estratégia de prova (ritmo, nutrição, pontos-chave, plano B)', tipo: 'textarea', linhas: 5 },
     { k: 'resultado', label: 'Resultado', tipo: 'textarea', linhas: 2 },
@@ -1538,7 +1551,7 @@ async function secaoProvas(a, corpo, admin) {
   }
   const area = h('div');
   if (admin) {
-    const fp = formulario(campos, {}, async (v, f) => { await q(sb.from('provas').insert({ atleta_id: a.id, ...v })); toast('Prova adicionada.'); secaoProvas(a, corpo, admin); }, 'Adicionar');
+    const fp = formulario(campos, {}, async (v, f) => { if (!(await confirmaMacro(a.id, v))) return; await q(sb.from('provas').insert({ atleta_id: a.id, ...v })); toast('Prova adicionada.'); secaoProvas(a, corpo, admin); }, 'Adicionar');
     const [{ data: todas }, { data: cat }] = await Promise.all([sb.from('provas').select('nome,data,local,distancia_km,altimetria_m'), sb.from('provas_catalogo').select('nome,local,data_proxima,provas_distancias(nome,km,dplus,fonte,ordem)').eq('ativo', true)]);
     const conhecidas = [...new Map([...(cat || []).map((c) => ({ nome: c.nome, local: c.local, data: c.data_proxima })), ...(todas || [])].map((p) => [p.nome.trim().toLowerCase(), p])).values()];
     fp.elements.nome.setAttribute('list', 'provas-conhecidas');
@@ -1568,13 +1581,13 @@ async function secaoProvas(a, corpo, admin) {
   for (const p of provas) {
     const card = h('div', { class: 'card' });
     const ver = () => poe(limpa(card), h('div', { class: 'linha entre' },
-      h('div', null, h('div', { class: 'linha' }, p.prioridade && h('span', { class: 'chip' }, p.prioridade), h('strong', null, p.nome)),
+      h('div', null, h('div', { class: 'linha' }, chipFuncao(p), h('strong', null, p.nome)),
         h('div', { class: 'mudo' }, [fmtData(p.data), p.local, p.distancia_km && `${p.distancia_km} km`, p.altimetria_m && `${p.altimetria_m} m D+`].filter(Boolean).join(' · '))),
       admin && h('button', { class: 'leve mini', onclick: editar }, 'Editar')),
       p.meta && h('p', { class: 'pre', style: 'margin:.5rem 0 0' }, h('strong', null, 'Meta: '), p.meta),
       p.estrategia && h('div', { class: 'briefing-box pre', style: 'margin-top:.5rem' }, h('strong', null, 'Estratégia de prova'), '\n', p.estrategia),
       p.resultado && h('p', { class: 'pre', style: 'margin:.25rem 0 0' }, h('strong', null, 'Resultado: '), p.resultado));
-    const editar = () => poe(limpa(card), formulario(campos, p, async (v) => { await q(sb.from('provas').update(v).eq('id', p.id)); Object.assign(p, v); ver(); }, 'Salvar',
+    const editar = () => poe(limpa(card), formulario(campos, p, async (v) => { if (!(await confirmaMacro(a.id, v, p.id))) return; await q(sb.from('provas').update(v).eq('id', p.id)); Object.assign(p, v); ver(); }, 'Salvar',
       h('span', null, h('button', { type: 'button', class: 'leve', onclick: ver }, 'Cancelar'), ' ',
         h('button', { type: 'button', class: 'perigo', onclick: async () => { if (!confirm('Apagar prova?')) return; await q(sb.from('provas').delete().eq('id', p.id)); secaoProvas(a, corpo, admin); } }, 'Apagar'))));
     ver();
@@ -2059,7 +2072,7 @@ async function rotasParceiro() {
       return h('div', { class: 'card' }, h('h2', null, x.nome),
         h('div', { class: 'briefing-box pre' }, x.resumo || 'A Daiane ainda não escreveu o resumo deste atleta.'),
         (x.provas || []).length ? h('div', { style: 'margin-top:.75rem' }, h('strong', null, 'Próximas provas'),
-          x.provas.map((p) => h('div', { class: 'mudo' }, [fmtData(p.data), p.nome, p.distancia_km && `${p.distancia_km} km`, p.prioridade && `prioridade ${p.prioridade}`].filter(Boolean).join(' · ')))) : null,
+          x.provas.map((p) => h('div', { class: 'mudo' }, [fmtData(p.data), p.nome, p.distancia_km && `${p.distancia_km} km`, funcaoDe(p) && FUNCOES[funcaoDe(p)]].filter(Boolean).join(' · ')))) : null,
         h('h3', { style: 'margin-top:1rem' }, 'Enviar atualização'), f);
     }) : h('div', { class: 'card' }, vazio('Nenhum atleta compartilhado com você ainda.')),
     minhas.length > 0 && h('div', { class: 'card' }, h('h2', null, 'Atualizações enviadas'), minhas.map((u) => cartaoAtualizacao(u, false))));
@@ -2319,7 +2332,7 @@ async function adminCalendario() {
           h('td', null, fmtData(g.data)),
           h('td', null, h('strong', null, g.nome), h('div', { class: 'mudo', style: 'font-size:.85rem' }, [g.local, [...new Set(g.itens.map((p) => p.distancia_km).filter(Boolean))].map((d) => d + ' km').join(' / ')].filter(Boolean).join(' · '))),
           h('td', null, g.itens.map((p) => h('div', null, h('a', { href: `#/a/${p.atleta_id}/provas` }, p.atletas?.nome || '—')))),
-          h('td', null, g.itens.map((p) => h('div', null, p.prioridade ? h('span', { class: 'chip' }, p.prioridade) : '—')))))))))
+          h('td', null, g.itens.map((p) => h('div', null, chipFuncao(p) || '—')))))))))
       : h('div', { class: 'card' }, vazio('Nenhuma prova cadastrada ainda. As provas entram pela aba Provas de cada atleta.')),
     await secaoCatalogoProvas());
 }

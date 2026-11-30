@@ -111,3 +111,4 @@ await perfil(4); await ir('#/eu/evolucao'); ver('atleta evolução'); console.lo
 await perfil(1); await ir('#/a/a1/evolucao'); ver('fisio evolução');
 await perfil(0); await ir('#/'); console.log(txt().includes('Como estão os atletas') ? '✓ painel mostra quadro de evolução' : '✗ quadro painel');
 await ir('#/evolucao'); ver('admin evolução geral'); console.log(txt().includes('Evolução dos atletas') && txt().includes('Como ler os sinais') ? '✓ tela de evolução geral' : '✗ evolução geral');
+await perfil(0); await ir('#/a/a1/provas'); console.log(d.querySelector('#app select[name="funcao"]') && txt().includes('Vivência') ? '✓ função da prova (com Vivência) no formulário' : '✗ função prova'); console.log(txt().includes('Alvo') ? '✓ chip de função na lista' : '✗ chip função');
