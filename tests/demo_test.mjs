@@ -109,3 +109,5 @@ console.log(txt().includes('PROVA-ALVO') || txt().includes('M01') ? '✓ linha d
 console.log(d.querySelectorAll('.abas .ic-pilar').length >= 4 ? '✓ ícones dos pilares nas abas' : '✗ ícones nas abas');
 await perfil(4); await ir('#/eu/evolucao'); ver('atleta evolução'); console.log(txt().includes('Minha evolução') ? '✓ atleta vê a própria evolução' : '✗ evolução atleta');
 await perfil(1); await ir('#/a/a1/evolucao'); ver('fisio evolução');
+await perfil(0); await ir('#/'); console.log(txt().includes('Como estão os atletas') ? '✓ painel mostra quadro de evolução' : '✗ quadro painel');
+await ir('#/evolucao'); ver('admin evolução geral'); console.log(txt().includes('Evolução dos atletas') && txt().includes('Como ler os sinais') ? '✓ tela de evolução geral' : '✗ evolução geral');

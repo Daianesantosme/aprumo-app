@@ -330,7 +330,7 @@ function desenhaTopo() {
   const r = rota()[0] || '';
   const links = [];
   const p = S.perfil;
-  if (p?.papel === 'admin') links.push(['', 'Painel'], ['atletas', 'Atletas'], ['calendario', 'Calendário'], ['coletivos', 'Coletivos'], ['produtos', 'Produtos'], ['equipe', 'Equipe']);
+  if (p?.papel === 'admin') links.push(['', 'Painel'], ['evolucao', 'Evolução'], ['atletas', 'Atletas'], ['calendario', 'Calendário'], ['coletivos', 'Coletivos'], ['produtos', 'Produtos'], ['equipe', 'Equipe']);
   if (p?.papel === 'profissional') { links.push(['', 'Meus atletas']); if (areasDe(p).includes('treino')) links.push(['coletivos', 'Coletivos']); }
   if (p?.papel === 'parceiro') links.push(['', 'Meus atletas']);
   if (p?.papel === 'atleta') links.push(['', 'Início']);
@@ -481,6 +481,7 @@ async function rotasAdmin() {
   if (r0 === 'coletivos') return telaColetivos();
   if (r0 === 'ev' && id) return telaEvento(id);
   if (r0 === 'avisos') return telaAvisos();
+  if (r0 === 'evolucao') return telaEvolucaoGeral();
   return adminPainel();
 }
 
@@ -512,6 +513,7 @@ async function adminPainel() {
       h('div', { class: 'card' }, h('div', { class: 'num' }, naoLidos.length), h('div', { class: 'mudo' }, 'relatórios para ler')),
       h('div', { class: 'card' }, h('div', { class: 'num' }, checkins.filter((c) => (c.dor ?? 0) >= 5).length), h('div', { class: 'mudo' }, 'check-ins com dor ≥ 5 (14 dias)')),
       h('div', { class: 'card' }, h('div', { class: 'num' }, parceiros.length), h('div', { class: 'mudo' }, 'atualizações de parceiros'))),
+    await quadroEvolucao(ativos),
     parceiros.length > 0 && h('div', { class: 'card' }, h('h2', null, 'Atualizações de parceiros externos'),
       parceiros.map((u) => cartaoAtualizacao(u, true, () => adminPainel()))),
     coletivos.length > 0 && h('div', { class: 'card' }, h('h2', null, 'Próximos coletivos'),
@@ -1143,7 +1145,7 @@ async function secaoEvolucao(a, corpo, quem) {
   const N = 12, semanas = semanasRecentes(N), desde = semanas[0];
   const [chks, sess, provas] = await Promise.all([
     q(sb.from('checkins').select('data,sono,energia,motivacao,dor').eq('atleta_id', a.id).gte('data', desde)),
-    q(sb.from('sessoes_treino').select('data,feito').eq('atleta_id', a.id).gte('data', desde).lte('data', hoje())),
+    q(sb.from('sessoes_treino').select('data,feito').eq('atleta_id', a.id).gte('data', desde).lte('data', hoje())).then((l) => l.filter((r) => r.data < hoje() || r.feito != null)),
     q(sb.from('provas').select('nome,data,prioridade,resultado,distancia_km,altimetria_m').eq('atleta_id', a.id)),
   ]);
   const porSemana = (lista) => semanas.map((s) => lista.filter((r) => segunda(r.data) === s));
@@ -1185,6 +1187,92 @@ async function secaoEvolucao(a, corpo, quem) {
         ader.some((v) => v != null) ? graficoBarras(semanas, ader, { max: 100, cor: '#2C7351', sufixo: '%', titulo: 'Treinos feitos por semana', nome: 'Treinos feitos' }) : vazio('Ainda sem planilha com sessões marcadas.')),
       h('div', { class: 'card' }, tabela),
     ]);
+}
+
+// ---- Visão geral da evolução de todos os atletas (admin): um olhar por pilar e os sinais de falha.
+function miniLinha(vals, cor = '#1F8250', min = 1, max = 5) {
+  const W = 84, H = 26, pts = vals.map((v, i) => (v == null ? null : [4 + (i * (W - 8)) / Math.max(1, vals.length - 1), H - 4 - ((v - min) / (max - min)) * (H - 8)]));
+  const g = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'mini', role: 'img', 'aria-label': 'Tendência de bem-estar' });
+  let d = ''; pts.forEach((p, i) => { if (!p) return; d += (d && pts[i - 1] ? ' L' : ' M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); });
+  if (d) g.append(svgEl('path', { d, fill: 'none', stroke: cor, 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+  const ult = [...pts].reverse().find(Boolean); if (ult) g.append(svgEl('circle', { cx: ult[0], cy: ult[1], r: 3, fill: cor }));
+  return g;
+}
+async function dadosEvolucao(ativos) {
+  if (!ativos.length) return [];
+  const ids = ativos.map((a) => a.id), semanas = semanasRecentes(8), desde = semanas[0], d30 = new Date(Date.now() - 30 * 864e5).toISOString();
+  const [chks, sess, provas, rels, recs] = await Promise.all([
+    q(sb.from('checkins').select('atleta_id,data,sono,energia,motivacao,dor').in('atleta_id', ids).gte('data', desde)),
+    q(sb.from('sessoes_treino').select('atleta_id,data,feito').in('atleta_id', ids).gte('data', desde).lte('data', hoje())),
+    q(sb.from('provas').select('atleta_id,nome,data,prioridade').in('atleta_id', ids).gte('data', hoje())),
+    q(sb.from('relatorios').select('atleta_id,area,alertas,criado_em').in('atleta_id', ids).gte('criado_em', d30)),
+    q(sb.from('checkins').select('atleta_id,data').in('atleta_id', ids).order('data', { ascending: false }).limit(500)),
+  ]);
+  return ativos.map((a) => {
+    const c = chks.filter((r) => r.atleta_id === a.id), ss = sess.filter((r) => r.atleta_id === a.id && (r.data < hoje() || r.feito != null));
+    const bem = semanas.map((w) => { const v = c.filter((r) => segunda(r.data) === w).flatMap((r) => [r.sono, r.energia, r.motivacao]).filter((n) => n != null); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; });
+    const d14 = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10), d28 = new Date(Date.now() - 28 * 864e5).toISOString().slice(0, 10);
+    const dorMax = Math.max(-1, ...c.filter((r) => r.data >= d14 && r.dor != null).map((r) => r.dor));
+    const s28 = ss.filter((r) => r.data >= d28), ader = s28.length ? Math.round((s28.filter((r) => r.feito === true).length / s28.length) * 100) : null;
+    const ultimo = recs.find((r) => r.atleta_id === a.id)?.data, diasSem = ultimo ? Math.round((new Date(hoje() + 'T12:00:00') - new Date(ultimo + 'T12:00:00')) / 864e5) : null;
+    const prox = provas.filter((p) => p.atleta_id === a.id).sort((x, y) => (x.data < y.data ? -1 : 1))[0];
+    const r30 = rels.filter((r) => r.atleta_id === a.id), alertas = r30.filter((r) => r.alertas).length;
+    const motiv = c.filter((r) => r.motivacao != null).sort((x, y) => (x.data < y.data ? -1 : 1)).map((r) => r.motivacao);
+    const caindo = motiv.length >= 4 && (motiv.slice(-2).reduce((x, y) => x + y, 0) / 2) <= (motiv.slice(0, 2).reduce((x, y) => x + y, 0) / 2) - 1;
+    const sinais = [];
+    if (diasSem == null) sinais.push(['alerta', 'nunca fez check-in']); else if (diasSem >= 8) sinais.push(['alerta', `sem check-in há ${diasSem} dias`]);
+    if (dorMax >= 5) sinais.push(['critico', `dor ${dorMax} (14 dias)`]);
+    if (ader != null && ader < 60) sinais.push(['alerta', `treinos feitos ${ader}%`]);
+    if (caindo) sinais.push(['alerta', 'motivação caindo']);
+    if (alertas) sinais.push(['critico', `${alertas} relatório${alertas > 1 ? 's' : ''} com alerta`]);
+    if (prox && prox.prioridade === 'A' && Math.round((new Date(prox.data + 'T12:00:00') - new Date(hoje() + 'T12:00:00')) / 864e5) <= 21) sinais.push(['info', 'prova-alvo em até 3 semanas']);
+    return { a, bem, dorMax, ader, diasSem, prox, r30, sinais };
+  });
+}
+function linhaEvolucao(x) {
+  const diasProva = x.prox ? Math.round((new Date(x.prox.data + 'T12:00:00') - new Date(hoje() + 'T12:00:00')) / 864e5) : null;
+  const areas = [...new Set(x.r30.map((r) => r.area))];
+  return h('tr', { class: 'click', onclick: () => (location.hash = `#/a/${x.a.id}/evolucao`) },
+    h('td', null, h('strong', null, x.a.nome)),
+    h('td', null, x.bem.some((v) => v != null) ? miniLinha(x.bem) : h('span', { class: 'mudo' }, '—')),
+    h('td', null, x.dorMax >= 0 ? h('span', { class: x.dorMax >= 5 ? 'num-alerta' : '' }, String(x.dorMax)) : '—'),
+    h('td', null, x.ader != null ? `${x.ader}%` : '—'),
+    h('td', null, x.diasSem == null ? 'nunca' : x.diasSem === 0 ? 'hoje' : `há ${x.diasSem} d`),
+    h('td', null, x.prox ? `${x.prox.nome.length > 18 ? x.prox.nome.slice(0, 17) + '…' : x.prox.nome} · ${diasProva} d` : '—'),
+    h('td', null, areas.length ? h('span', { class: 'linha' }, areas.map(chipArea)) : h('span', { class: 'mudo' }, 'nenhum')),
+    h('td', null, x.sinais.length ? h('span', { class: 'linha' }, x.sinais.map(([t, l]) => h('span', { class: 'chip sinal-' + t }, l))) : h('span', { class: 'chip sinal-ok' }, 'no eixo')));
+}
+const CABECALHO_EVOLUCAO = ['Atleta', 'Bem-estar (8 sem.)', 'Dor máx. (14 d)', 'Treinos feitos (4 sem.)', 'Último check-in', 'Próxima prova', 'Relatórios (30 d)', 'Sinais'];
+async function quadroEvolucao(ativos) {
+  const dados = await dadosEvolucao(ativos);
+  if (!dados.length) return null;
+  dados.sort((x, y) => y.sinais.filter((s) => s[0] !== 'info').length - x.sinais.filter((s) => s[0] !== 'info').length);
+  return h('div', { class: 'card' }, h('div', { class: 'linha entre' }, h('h2', null, 'Como estão os atletas'), h('a', { href: '#/evolucao', class: 'mudo' }, 'Ver tudo →')),
+    h('p', { class: 'mudo', style: 'font-size:.85rem' }, 'Quem tem sinal de atenção aparece primeiro. Toque no atleta para abrir os gráficos completos.'),
+    h('table', { class: 'tabela' }, h('thead', null, h('tr', null, CABECALHO_EVOLUCAO.map((t) => h('th', null, t)))), h('tbody', null, dados.slice(0, 8).map(linhaEvolucao))));
+}
+async function telaEvolucaoGeral() {
+  poe(limpa($app), h('p', { class: 'carregando' }, 'Carregando evolução…'));
+  const atletas = await q(sb.from('atletas').select('id,nome,status').eq('status', 'ativo').order('nome'));
+  const dados = await dadosEvolucao(atletas);
+  const comSinal = dados.filter((x) => x.sinais.some((s) => s[0] !== 'info'));
+  const media = (arr) => (arr.length ? Math.round(arr.reduce((x, y) => x + y, 0) / arr.length) : null);
+  const aderMedia = media(dados.map((x) => x.ader).filter((v) => v != null));
+  const cartaoPilar = (p, titulo, valor, sub) => h('div', { class: 'card tile-pilar' }, h('div', { class: 'linha' }, iconePilar(p, 20), h('span', { class: 'mudo' }, titulo)), h('div', { class: 'num' }, valor ?? '—'), sub && h('div', { class: 'mudo', style: 'font-size:.8rem' }, sub));
+  dados.sort((x, y) => y.sinais.filter((s) => s[0] !== 'info').length - x.sinais.filter((s) => s[0] !== 'info').length || x.a.nome.localeCompare(y.a.nome));
+  poe(limpa($app), h('h1', null, 'Evolução dos atletas'),
+    h('p', { class: 'mudo' }, 'Um olhar por pilar e os sinais de falha de cada atleta ativo. Os números vêm dos check-ins, da planilha de treino, das provas e dos relatórios da equipe.'),
+    h('div', { class: 'grade numeros' },
+      cartaoPilar('conexao', 'Atletas com sinal de atenção', `${comSinal.length}/${dados.length}`, 'pedem uma conversa'),
+      cartaoPilar('corpo', 'Treinos feitos (média, 4 sem.)', aderMedia != null ? `${aderMedia}%` : null, 'do que estava nas planilhas'),
+      cartaoPilar('corpo', 'Com dor ≥ 5 (14 dias)', String(dados.filter((x) => x.dorMax >= 5).length), 'atletas'),
+      cartaoPilar('direcao', 'Prova nos próximos 30 dias', String(dados.filter((x) => x.prox && (new Date(x.prox.data + 'T12:00:00') - Date.now()) / 864e5 <= 30).length), 'atletas')),
+    h('div', { class: 'card' }, dados.length ? h('table', { class: 'tabela' }, h('thead', null, h('tr', null, CABECALHO_EVOLUCAO.map((t) => h('th', null, t)))), h('tbody', null, dados.map(linhaEvolucao))) : vazio('Nenhum atleta ativo.')),
+    h('div', { class: 'card' }, h('h3', null, 'Como ler os sinais'), h('ul', { class: 'mudo', style: 'font-size:.88rem;margin:.3rem 0 0 1rem;padding:0' },
+      h('li', null, 'Vermelho: dor 5 ou mais nos últimos 14 dias, ou relatório da equipe com alerta.'),
+      h('li', null, 'Amarelo: 8 dias ou mais sem check-in, menos de 60% dos treinos feitos em 4 semanas, ou motivação caindo nos últimos check-ins.'),
+      h('li', null, 'Azul: prova-alvo em até 3 semanas.'),
+      h('li', null, 'Verde ("no eixo"): nenhum sinal.'))));
 }
 
 // ---- Lugar fixo para um PDF (Diagnóstico do atleta, Ficha Técnica da equipe). Substituir apaga o anterior.

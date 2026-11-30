@@ -277,3 +277,9 @@ svg.grafico { max-width: 720px; }
   .t-mk.mk-alvo, .t-item:nth-child(even) .t-mk.mk-alvo { left: 1.5px; }
 }
 @media print { .temporada::before { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+.chip.sinal-critico { background: #F6E0DC; color: #A33A2A; font-weight: 600; }
+.chip.sinal-alerta { background: #F7ECD3; color: #7A5A12; }
+.chip.sinal-info { background: #E3ECF5; color: #2F5574; }
+.chip.sinal-ok { background: #E2EFE8; color: #2C7351; }
+.num-alerta { color: #A33A2A; font-weight: 700; }
+svg.mini { display: block; }
