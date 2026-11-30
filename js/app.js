@@ -532,7 +532,7 @@ function camposFicha() {
     { k: 'cidade', label: 'Cidade' },
     { k: 'modalidade', label: 'Modalidade', tipo: 'select', opcoes: opcoes(MODALIDADES) },
     { k: 'sexo', label: 'Sexo', tipo: 'select', opcoes: [['F', 'Feminino'], ['M', 'Masculino']], ajuda: 'Usado para a categoria CBAT.' },
-    { k: 'plano', label: 'Plano', tipo: 'select', opcoes: opcoes(PLANOS) },
+    { k: 'plano', label: 'Tipo de acompanhamento', tipo: 'select', opcoes: opcoes(PLANOS), ajuda: 'Só identifica o formato. O que libera profissionais e serviços é o produto, na aba Serviços.' },
     { k: 'condicao', label: 'Condição', tipo: 'select', opcoes: opcoes(CONDICOES), vazio: false },
     { k: 'status', label: 'Status', tipo: 'select', opcoes: opcoes(STATUS), vazio: false },
     { k: 'inicio', label: 'Início', tipo: 'date' },
@@ -579,12 +579,20 @@ async function adminAtleta(id, aba) {
   await (mapa[aba] || mapa.ficha)();
 }
 
-function adminFicha(a, corpo) {
+async function adminFicha(a, corpo) {
+  const { data: dir } = await sb.rpc('direitos', { p_atleta: a.id });
+  const servicos = dir || [];
+  const caixaServ = h('div', { class: 'card' + (servicos.length ? '' : ' briefing-box') }, h('div', { class: 'linha entre' },
+    h('div', null, h('strong', null, 'Serviços vigentes'),
+      servicos.length ? h('div', { class: 'linha', style: 'margin-top:.3rem' }, Object.keys(DIREITOS).filter((d) => servicos.includes(d)).map(chipDireito))
+        : h('div', { class: 'mudo' }, 'Nenhum produto vigente. Sem produto, não dá para vincular profissionais.')),
+    h('a', { class: servicos.length ? 'mudo' : 'botao', href: `#/a/${a.id}/servicos` }, servicos.length ? 'Ver em Serviços →' : 'Adicionar produto')));
   const banner = a.status === 'em_analise'
     ? h('div', { class: 'card briefing-box' }, h('h2', null, 'Cadastro enviado pelo atleta'),
-        h('p', null, `Recebido em ${fmtDataHora(a.cadastro_enviado_em)}. Revise os dados abaixo, defina plano e condição, adicione os serviços na aba Serviços e aprove.`),
+        h('p', null, `Recebido em ${fmtDataHora(a.cadastro_enviado_em)}. Revise os dados abaixo, defina o tipo de acompanhamento e a condição, adicione o produto na aba Serviços e aprove.`),
         h('button', { onclick: async () => {
-          if (!a.plano) return toast('Defina o plano na ficha antes de aprovar.', true);
+          if (!a.plano) return toast('Defina o tipo de acompanhamento na ficha antes de aprovar.', true);
+          if (!servicos.length) return toast('Adicione o produto do atleta na aba Serviços antes de aprovar.', true);
           if (!a.treino_origem) toast('Lembrete: defina quem prescreve o treino na aba Equipe.');
           await q(sb.from('atletas').update({ status: 'ativo', aprovado_em: new Date().toISOString() }).eq('id', a.id));
           toast('Cadastro aprovado. O atleta já acessa o app.'); render();
@@ -593,7 +601,7 @@ function adminFicha(a, corpo) {
       ? h('div', { class: 'card briefing-box' }, h('strong', null, 'Convite enviado. '), a.usuario_id ? 'O atleta já entrou e está preenchendo o cadastro.' : 'O atleta ainda não entrou.', ' ',
           h('button', { class: 'sec mini', onclick: (ev) => mostrarConvite(a, ev.target.parentElement) }, 'Ver convite'))
       : null;
-  poe(limpa(corpo), banner, 
+  poe(limpa(corpo), banner, caixaServ,
     h('div', { class: 'card' },
       h('div', { class: 'linha entre' }, h('h2', null, 'Ficha'),
         h('span', { class: 'mudo' }, a.usuario_id ? (a.consentimento_lgpd_em ? `Aceite LGPD em ${fmtDataHora(a.consentimento_lgpd_em)}` : 'Entrou, mas ainda não deu o aceite LGPD') : 'Ainda não fez o primeiro acesso')),

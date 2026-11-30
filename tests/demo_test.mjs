@@ -58,7 +58,7 @@ await perfil(6); ver('pendente'); await perfil(7); ver('deslogado');
   console.log(d.getElementById('toast').textContent.includes('E-mail ou senha incorretos') ? '✓ senha errada traduzida' : '✗ erro senha: ' + d.getElementById('toast').textContent); }
 
 await perfil(0); console.log(txt().includes('Cadastros para aprovar')?'✓ admin vê cadastros para aprovar':'✗ aprovação no painel');
-await ir('#/a/a4/ficha'); ver('admin ficha em análise'); console.log(txt().includes('Cadastro enviado pelo atleta')?'✓ banner de aprovação':'✗ banner');
+await ir('#/a/a4/ficha'); ver('admin ficha em análise'); console.log(txt().includes('Cadastro enviado pelo atleta')?'✓ banner de aprovação':'✗ banner'); console.log(txt().includes('Serviços vigentes') && txt().includes('Tipo de acompanhamento') ? '✓ ficha mostra serviços vigentes e separa tipo de acompanhamento de produto' : '✗ serviços na ficha');
 await ir('#/a/a1/briefings'); ver('admin perfil equipe');
 await ir('#/atletas'); [...d.querySelectorAll('#app button')].find(b=>b.textContent==='+ Convidar atleta').click(); await z(50);
 const fi=[...d.querySelectorAll('#app form')].find(f=>f.elements.email && !f.elements.nascimento); fi.elements.email.value='teste@x.com'; fi.elements.telefone.value='21988887777'; fi.dispatchEvent(new w.Event('submit',{cancelable:true})); await z(300);
