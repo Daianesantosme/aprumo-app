@@ -185,7 +185,10 @@ ul.instrucoes li { margin-bottom: .35rem; }
   #topo nav a { white-space: nowrap; font-size: .85rem; padding: .3rem .65rem; }
   .card { padding: .85rem .9rem; margin-bottom: .75rem; }
   .grade { gap: .75rem; }
-  .grade.numeros { grid-template-columns: 1fr 1fr; }
+  .grade.numeros { grid-template-columns: 1fr 1fr; margin-bottom: .75rem; }
+  .roteiro > .linha { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: .15rem; }
+  .roteiro > .linha::-webkit-scrollbar { display: none; }
+  .roteiro .chip { white-space: nowrap; flex: none; }
   .grade.numeros .card { margin-bottom: 0; padding: .7rem .8rem; }
   .grade.numeros .num { font-size: 1.6rem; }
   .grade.numeros .mudo { font-size: .8rem; line-height: 1.25; }
