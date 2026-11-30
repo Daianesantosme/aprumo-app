@@ -1,7 +1,7 @@
 // Service worker: guarda só a "casca" do app para abrir rápido.
 // Dados dos atletas NUNCA ficam em cache (requisições ao Supabase passam direto).
-const VERSAO = 'aprumo-v0.13.2';
-const CASCA = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon.svg'];
+const VERSAO = 'aprumo-v0.13.3';
+const CASCA = ['./', 'index.html', 'css/app.css?v=0.13.3', 'js/app.js?v=0.13.3', 'js/config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(CASCA.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
