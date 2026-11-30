@@ -201,7 +201,22 @@ const fmtData = (d) => (d ? new Date(d.length === 10 ? d + 'T12:00:00' : d).toLo
 const fmtDataHora = (d) => (d ? new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 // Data local (fuso do aparelho), não UTC: depois das 21h no Brasil o UTC já é o dia seguinte.
 const hoje = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
-const chipArea = (a) => h('span', { class: 'chip ' + a }, AREAS[a] || a);
+// ---- Pilares do método (ícones do manual de marca v1.0): Corpo, Mente, Direção, Conexão
+const PILARES = {
+  corpo: { nome: 'Corpo', desc: 'treino, fisio, nutrição, sono', svg: '<rect x="14" y="4" width="12" height="26" rx="6" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="20" cy="35" r="3" fill="#A17936"/>' },
+  mente: { nome: 'Mente', desc: 'consciência, decisão', svg: '<circle cx="20" cy="20" r="15" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="20" cy="20" r="4" fill="#A17936"/>' },
+  direcao: { nome: 'Direção', desc: 'estratégia, temporada', svg: '<path d="M20 30 L20 6 M12 14 L20 6 L28 14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="36" r="3" fill="#A17936"/>' },
+  conexao: { nome: 'Conexão', desc: 'profissionais, comunidade', svg: '<path d="M20 8 L8 30 L32 30 Z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><circle cx="20" cy="8" r="4" fill="#A17936"/><circle cx="8" cy="30" r="3.5" fill="#2C7351"/><circle cx="32" cy="30" r="3.5" fill="#2C7351"/>' },
+};
+const AREA_PILAR = { treino: 'corpo', fisio: 'corpo', nutri: 'corpo', sono: 'corpo', recuperacao: 'corpo', mentoria: 'mente', perfil: 'mente', planejamento: 'direcao' };
+const ABA_PILAR = { plano: 'direcao', provas: 'direcao', briefings: 'direcao', treino: 'corpo', avaliacao: 'corpo', checkin: 'corpo', checkins: 'corpo', perfil: 'mente', historia: 'mente', relatorios: 'mente', mural: 'conexao', equipe: 'conexao', coletivos: 'conexao', evolucao: 'direcao' };
+function iconePilar(p, tam = 16) {
+  if (!PILARES[p]) return null;
+  const el = h('span', { class: 'ic-pilar', title: `Pilar ${PILARES[p].nome}`, 'aria-hidden': 'true' });
+  el.innerHTML = `<svg viewBox="0 0 40 40" width="${tam}" height="${tam}">${PILARES[p].svg}</svg>`;
+  return el;
+}
+const chipArea = (a) => h('span', { class: 'chip ' + a }, AREA_PILAR[a] && iconePilar(AREA_PILAR[a], 13), AREAS[a] || a);
 const vazio = (txt) => h('p', { class: 'vazio' }, txt);
 const opcoes = (obj) => Object.entries(obj);
 const seguroHttps = (u) => (typeof u === 'string' && u.startsWith('https://') ? u : null);
@@ -257,7 +272,7 @@ function formulario(campos, valores = {}, aoSalvar, rotulo = 'Salvar', extra) {
 }
 
 function abas(lista, atual, base) {
-  return h('div', { class: 'abas' }, lista.map(([k, l]) => h('a', { href: `${base}/${k}`, class: k === atual ? 'ativo' : '' }, l)));
+  return h('div', { class: 'abas' }, lista.map(([k, l]) => h('a', { href: `${base}/${k}`, class: k === atual ? 'ativo' : '' }, ABA_PILAR[k] && iconePilar(ABA_PILAR[k], 14), l)));
 }
 
 // ---------------------------------------------------------------------
@@ -593,7 +608,7 @@ async function adminAtleta(id, aba) {
     h('div', { class: 'linha entre' }, h('h1', { style: 'margin-top:.4rem' }, a.nome),
       h('div', { class: 'linha' }, textoCategoria(a) && h('span', { class: 'chip coletivo' }, textoCategoria(a)), a.plano && h('span', { class: 'chip' }, PLANOS[a.plano]), h('span', { class: 'chip' }, CONDICOES[a.condicao]), h('span', { class: 'chip' }, STATUS[a.status]))),
     await roteiroAtleta(a),
-    abas([['ficha', 'Ficha'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['plano', 'Planejamento'], ['treino', 'Planilha de treino'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['briefings', 'Direcionamento da equipe'], ['perfil', 'Perfil (Eneagrama)'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`),
+    abas([['ficha', 'Ficha'], ['evolucao', 'Evolução'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['plano', 'Planejamento'], ['treino', 'Planilha de treino'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['briefings', 'Direcionamento da equipe'], ['perfil', 'Perfil (Eneagrama)'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`),
     corpo);
   const mapa = {
     ficha: () => adminFicha(a, corpo),
@@ -601,6 +616,7 @@ async function adminAtleta(id, aba) {
     provas: () => secaoProvas(a, corpo, true),
     equipe: () => adminEquipeAtleta(a, corpo),
     mural: () => secaoMural(a, corpo),
+    evolucao: () => secaoEvolucao(a, corpo, 'equipe'),
     historia: () => secaoHistoria(a, corpo, true),
     briefings: () => adminBriefings(a, corpo),
     perfil: () => adminDiagnostico(a, corpo),
@@ -1053,6 +1069,118 @@ async function secaoHistoria(a, corpo, admin) {
     h('div', { class: 'card' }, h('h2', null, 'Marcos'), pontuais.length ? pontuais.map(cartao) : vazio(admin ? 'Nenhum marco ainda.' : 'Nenhum marco registrado.')),
     admin && h('div', { class: 'card' }, h('h2', null, 'Adicionar marco ou fase'),
       formMarco({}, async (v) => { await q(sb.from('historia_marcos').insert({ atleta_id: a.id, ...v })); toast('Adicionado à história.'); secaoHistoria(a, corpo, admin); })));
+}
+
+// ---- Evolução: gráficos de acompanhamento (check-ins, dor, treino) e a linha da temporada.
+// SVG próprio, sem biblioteca. Cores validadas para daltonismo (verde #1F8250, ouro #C08A12, vermelho #A81218)
+// com codificação extra: rótulo no fim da linha e traço diferente em cada série.
+const segunda = (d) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
+const ddmm = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+const svgEl = (tag, at = {}, ...filhos) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(at)) if (v != null) e.setAttribute(k, v); filhos.flat().forEach((f) => f != null && e.append(typeof f === 'string' ? document.createTextNode(f) : f)); return e; };
+// Largura real do gráfico (o texto fica legível no celular, sem encolher junto com o desenho).
+const larguraGrafico = () => Math.max(300, Math.min(640, (window.innerWidth || 640) - 64));
+const mostraRotulo = (i, n, W) => { const k = W < 420 ? 3 : W < 560 ? 2 : (n <= 8 ? 1 : 2); return (n - 1 - i) % k === 0; };
+function semanasRecentes(n) { const fim = segunda(hoje()); const out = []; for (let i = n - 1; i >= 0; i--) { const d = new Date(fim + 'T12:00:00'); d.setDate(d.getDate() - 7 * i); out.push(d.toISOString().slice(0, 10)); } return out; }
+// Gráfico de linhas (uma escala só). series: [{nome, cor, traco, valores:[n|null]}]
+function graficoLinhas(semanas, series, { min = 1, max = 5, passos = [1, 2, 3, 4, 5], titulo }) {
+  const W = larguraGrafico(), H = 220, ml = 28, mr = W < 420 ? 78 : 92, mt = 12, mb = 26, iw = W - ml - mr, ih = H - mt - mb;
+  const x = (i) => ml + (semanas.length === 1 ? iw / 2 : (i * iw) / (semanas.length - 1)), y = (v) => mt + ih - ((v - min) / (max - min)) * ih;
+  const g = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'grafico', role: 'img', 'aria-label': titulo });
+  passos.forEach((p) => g.append(svgEl('line', { x1: ml, x2: ml + iw, y1: y(p), y2: y(p), class: 'grade-l' }), svgEl('text', { x: ml - 8, y: y(p) + 4, class: 'eixo', 'text-anchor': 'end' }, String(p))));
+  semanas.forEach((s, i) => { if (mostraRotulo(i, semanas.length, W)) g.append(svgEl('text', { x: x(i), y: H - 6, class: 'eixo', 'text-anchor': 'middle' }, ddmm(s))); });
+  const rotulos = [];
+  series.forEach((se) => {
+    let d = '', ult = null;
+    se.valores.forEach((v, i) => { if (v == null) return; d += (d && se.valores[i - 1] != null ? ' L' : ' M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); ult = i; });
+    if (d) g.append(svgEl('path', { d, fill: 'none', stroke: se.cor, 'stroke-width': 2, 'stroke-dasharray': se.traco || null, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    se.valores.forEach((v, i) => { if (v == null) return; g.append(svgEl('circle', { cx: x(i), cy: y(v), r: 4, fill: se.cor, stroke: '#fff', 'stroke-width': 2 }, svgEl('title', {}, `${se.nome} · semana de ${ddmm(semanas[i])}: ${String(v).replace('.', ',')}`))); });
+    if (ult != null) rotulos.push({ y: y(se.valores[ult]), nome: se.nome, cor: se.cor });
+  });
+  rotulos.sort((a, b) => a.y - b.y).forEach((r, i, arr) => { if (i > 0 && r.y - arr[i - 1].y < 14) r.y = arr[i - 1].y + 14; g.append(svgEl('text', { x: ml + iw + 10, y: r.y + 4, class: 'rotulo-serie' }, svgEl('tspan', { fill: r.cor }, '● '), r.nome)); });
+  return g;
+}
+// Barras (uma série). limite: linha de referência tracejada.
+function graficoBarras(semanas, valores, { max, cor, sufixo = '', limite, rotuloLimite, titulo, nome }) {
+  const W = larguraGrafico(), H = 200, ml = 28, mr = 12, mt = 12, mb = 26, iw = W - ml - mr, ih = H - mt - mb;
+  const bw = Math.min(28, (iw / semanas.length) - 6), y = (v) => mt + ih - (v / max) * ih;
+  const g = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'grafico', role: 'img', 'aria-label': titulo });
+  [0, max / 2, max].forEach((p) => g.append(svgEl('line', { x1: ml, x2: ml + iw, y1: y(p), y2: y(p), class: 'grade-l' }), svgEl('text', { x: ml - 8, y: y(p) + 4, class: 'eixo', 'text-anchor': 'end' }, String(Math.round(p)))));
+  semanas.forEach((s, i) => {
+    const cx = ml + (i + 0.5) * (iw / semanas.length), v = valores[i];
+    if (mostraRotulo(i, semanas.length, W)) g.append(svgEl('text', { x: cx, y: H - 6, class: 'eixo', 'text-anchor': 'middle' }, ddmm(s)));
+    if (v == null) return;
+    const hgt = Math.max(2, ih - (y(v) - mt)), top = mt + ih - hgt;
+    g.append(svgEl('path', { d: `M${cx - bw / 2} ${mt + ih} V${top + 4} q0 -4 4 -4 H${cx + bw / 2 - 4} q4 0 4 4 V${mt + ih} Z`, fill: cor }, svgEl('title', {}, `${nome} · semana de ${ddmm(s)}: ${Math.round(v)}${sufixo}`)));
+  });
+  if (limite != null) g.append(svgEl('line', { x1: ml, x2: ml + iw, y1: y(limite), y2: y(limite), class: 'limite' }), svgEl('text', { x: ml + iw, y: y(limite) - 5, class: 'eixo', 'text-anchor': 'end' }, rotuloLimite || ''));
+  return g;
+}
+// Linha da temporada (manual de marca): traços = provas-marco, losango dourado = prova-alvo, hoje marcado.
+function linhaTemporada(provas) {
+  const futuras = provas.filter((p) => p.data).sort((a, b) => (a.data < b.data ? -1 : 1));
+  if (!futuras.length) return null;
+  const ini = new Date(Math.min(new Date(hoje()), new Date(futuras[0].data)).valueOf()), fim = new Date(futuras[futuras.length - 1].data + 'T12:00:00');
+  const span = Math.max(1, fim - ini), W = larguraGrafico(), H = 92, m = 24, x = (d) => m + ((new Date(d + 'T12:00:00') - ini) / span) * (W - 2 * m);
+  const g = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'grafico', role: 'img', 'aria-label': 'Linha da temporada' });
+  g.append(svgEl('rect', { x: m, y: 44, width: W - 2 * m, height: 3, fill: '#2C7351' }));
+  let n = 0;
+  futuras.forEach((p, i) => {
+    const cx = x(p.data), alvo = p.prioridade === 'A', acima = i % 2 === 0;
+    if (alvo) g.append(svgEl('path', { d: `M${cx} 33 L${cx + 12} 45.5 L${cx} 58 L${cx - 12} 45.5 Z`, fill: '#A17936' }, svgEl('title', {}, `${p.nome} · ${fmtData(p.data)} · prova-alvo`)));
+    else { n++; g.append(svgEl('rect', { x: cx - 2, y: 32, width: 4, height: 27, fill: '#0C361E' }, svgEl('title', {}, `${p.nome} · ${fmtData(p.data)}`))); }
+    const anc = cx > W - Math.min(140, W / 3) ? 'end' : cx < Math.min(140, W / 3) ? 'start' : 'middle', tx = anc === 'end' ? Math.min(cx + 12, W - 2) : anc === 'start' ? Math.max(cx - 12, 2) : cx;
+    g.append(svgEl('text', { x: tx, y: acima ? 20 : 76, class: 'eixo forte', 'text-anchor': anc }, alvo ? 'PROVA-ALVO' : `M${String(n).padStart(2, '0')}`),
+      svgEl('text', { x: tx, y: acima ? 8 : 89, class: 'eixo', 'text-anchor': anc }, `${p.nome.length > (W < 420 ? 16 : 22) ? p.nome.slice(0, W < 420 ? 15 : 21) + '…' : p.nome} · ${ddmm(p.data)}`));
+  });
+  const xh = x(hoje()); g.append(svgEl('circle', { cx: xh, cy: 45.5, r: 6, fill: '#fff', stroke: '#A81218', 'stroke-width': 2.5 }, svgEl('title', {}, 'Hoje')));
+  return g;
+}
+async function secaoEvolucao(a, corpo, quem) {
+  const N = 12, semanas = semanasRecentes(N), desde = semanas[0];
+  const [chks, sess, provas] = await Promise.all([
+    q(sb.from('checkins').select('data,sono,energia,motivacao,dor').eq('atleta_id', a.id).gte('data', desde)),
+    q(sb.from('sessoes_treino').select('data,feito').eq('atleta_id', a.id).gte('data', desde).lte('data', hoje())),
+    q(sb.from('provas').select('nome,data,prioridade,resultado').eq('atleta_id', a.id)),
+  ]);
+  const porSemana = (lista) => semanas.map((s) => lista.filter((r) => segunda(r.data) === s));
+  const media = (arr, k) => { const v = arr.map((r) => r[k]).filter((n) => n != null); return v.length ? Math.round((v.reduce((x, y) => x + y, 0) / v.length) * 10) / 10 : null; };
+  const cs = porSemana(chks), ss = porSemana(sess);
+  const dorMax = cs.map((w) => (w.some((r) => r.dor != null) ? Math.max(...w.map((r) => r.dor ?? 0)) : null));
+  const ader = ss.map((w) => (w.length ? (w.filter((r) => r.feito === true).length / w.length) * 100 : null));
+  const semanasComCheckin = cs.filter((w) => w.length).length;
+  const ultimas4 = (arr) => arr.slice(-4).filter((v) => v != null);
+  const med4 = (arr) => { const v = ultimas4(arr); return v.length ? Math.round(v.reduce((x, y) => x + y, 0) / v.length) : null; };
+  const proxima = provas.filter((p) => p.data >= hoje()).sort((x, y) => (x.data < y.data ? -1 : 1))[0];
+  const diasProva = proxima ? Math.round((new Date(proxima.data + 'T12:00:00') - new Date(hoje() + 'T12:00:00')) / 864e5) : null;
+  const tile = (pilar, titulo, valor, sub) => h('div', { class: 'card tile-pilar' }, h('div', { class: 'linha' }, iconePilar(pilar, 20), h('span', { class: 'mudo' }, titulo)), h('div', { class: 'num' }, valor ?? '—'), sub && h('div', { class: 'mudo', style: 'font-size:.8rem' }, sub));
+  const semDados = !chks.length && !sess.length;
+  const tabela = h('details', { class: 'tabela-dados' }, h('summary', null, 'Ver os números em tabela'),
+    h('table', { class: 'tabela' }, h('thead', null, h('tr', null, ['Semana', 'Sono', 'Energia', 'Motivação', 'Dor (máx.)', 'Treinos feitos'].map((t) => h('th', null, t)))),
+      h('tbody', null, semanas.map((s, i) => h('tr', null, h('td', null, ddmm(s)), h('td', null, media(cs[i], 'sono') ?? '—'), h('td', null, media(cs[i], 'energia') ?? '—'), h('td', null, media(cs[i], 'motivacao') ?? '—'), h('td', null, dorMax[i] ?? '—'), h('td', null, ss[i].length ? `${ss[i].filter((r) => r.feito === true).length}/${ss[i].length}` : '—'))))));
+  poe(limpa(corpo),
+    h('div', { class: 'card' }, h('h2', null, quem === 'atleta' ? 'Minha evolução' : 'Evolução do atleta'),
+      h('p', { class: 'mudo' }, 'Últimas 12 semanas. Os números vêm dos check-ins e da planilha de treino. Passe o dedo ou o mouse sobre um ponto para ver o valor.')),
+    h('div', { class: 'grade numeros' },
+      tile('direcao', 'Próxima prova', diasProva != null ? `${diasProva} dias` : null, proxima ? proxima.nome : 'Nenhuma no calendário'),
+      tile('corpo', 'Treinos feitos (4 sem.)', med4(ader) != null ? `${med4(ader)}%` : null, 'do que estava na planilha'),
+      tile('mente', 'Motivação (4 sem.)', media(cs.slice(-4).flat(), 'motivacao') != null ? String(media(cs.slice(-4).flat(), 'motivacao')).replace('.', ',') : null, 'média de 1 a 5'),
+      tile('conexao', 'Constância', `${semanasComCheckin}/${N}`, 'semanas com check-in')),
+    linhaTemporada(provas) && h('div', { class: 'card' }, h('h3', null, iconePilar('direcao', 18), ' Linha da temporada'), linhaTemporada(provas),
+      h('p', { class: 'mudo', style: 'font-size:.8rem' }, 'Traços: provas do ciclo (marcos). Losango dourado: prova-alvo. Círculo vermelho: hoje.')),
+    semDados ? h('div', { class: 'card' }, vazio(quem === 'atleta' ? 'Os gráficos aparecem a partir dos seus primeiros check-ins e treinos registrados.' : 'Ainda sem check-ins ou treinos registrados nas últimas 12 semanas.')) : [
+      h('div', { class: 'card' }, h('h3', null, iconePilar('mente', 18), ' Sono, energia e motivação'), h('p', { class: 'mudo', style: 'font-size:.85rem' }, 'Média semanal dos check-ins, de 1 a 5.'),
+        graficoLinhas(semanas, [
+          { nome: 'Sono', cor: '#1F8250', valores: cs.map((w) => media(w, 'sono')) },
+          { nome: 'Energia', cor: '#C08A12', traco: '6 4', valores: cs.map((w) => media(w, 'energia')) },
+          { nome: 'Motivação', cor: '#A81218', traco: '2 4', valores: cs.map((w) => media(w, 'motivacao')) },
+        ], { titulo: 'Sono, energia e motivação por semana' }),
+        h('div', { class: 'legenda' }, [['#1F8250', 'Sono', ''], ['#C08A12', 'Energia', '6 4'], ['#A81218', 'Motivação', '2 4']].map(([c, n, t]) => h('span', null, (() => { const sv = svgEl('svg', { width: 26, height: 10 }); sv.append(svgEl('line', { x1: 1, x2: 25, y1: 5, y2: 5, stroke: c, 'stroke-width': 2, 'stroke-dasharray': t || null })); return sv; })(), ' ', n)))),
+      h('div', { class: 'card' }, h('h3', null, iconePilar('corpo', 18), ' Dor'), h('p', { class: 'mudo', style: 'font-size:.85rem' }, 'Maior dor informada em cada semana, de 0 a 10. Acima de 5 pede atenção da equipe.'),
+        graficoBarras(semanas, dorMax, { max: 10, cor: '#8B5E3C', limite: 5, rotuloLimite: 'atenção', titulo: 'Dor máxima por semana', nome: 'Dor máxima' })),
+      h('div', { class: 'card' }, h('h3', null, iconePilar('corpo', 18), ' Treinos feitos'), h('p', { class: 'mudo', style: 'font-size:.85rem' }, 'Percentual das sessões da planilha marcadas como feitas em cada semana.'),
+        ader.some((v) => v != null) ? graficoBarras(semanas, ader, { max: 100, cor: '#2C7351', sufixo: '%', titulo: 'Treinos feitos por semana', nome: 'Treinos feitos' }) : vazio('Ainda sem planilha com sessões marcadas.')),
+      h('div', { class: 'card' }, tabela),
+    ]);
 }
 
 // ---- Lugar fixo para um PDF (Diagnóstico do atleta, Ficha Técnica da equipe). Substituir apaga o anterior.
@@ -1546,9 +1674,10 @@ async function profAtleta(id, aba) {
   if (!a) { poe(limpa($app), vazio('Atleta não encontrado ou sem vínculo com você.')); return; }
   const corpo = h('div');
   poe(limpa($app), h('a', { href: '#/', class: 'mudo' }, '← Meus atletas'), h('h1', { style: 'margin-top:.4rem' }, a.nome),
-    abas([['visao', 'Visão geral'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['treino', 'Planilha de treino'], ['relatorios', 'Relatórios'], ['plano', 'Planejamento'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`), corpo);
+    abas([['visao', 'Visão geral'], ['evolucao', 'Evolução'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['treino', 'Planilha de treino'], ['relatorios', 'Relatórios'], ['plano', 'Planejamento'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`), corpo);
   if (aba === 'avaliacao') return secaoAvaliacoes(a, corpo, minhasAreas().some((x) => ['nutri', 'fisio'].includes(x)));
   if (aba === 'mural') return secaoMural(a, corpo);
+  if (aba === 'evolucao') return secaoEvolucao(a, corpo, 'equipe');
   if (aba === 'historia') return secaoHistoria(a, corpo, false);
   if (aba === 'treino') return secaoTreino(a, corpo);
   if (aba === 'relatorios') {
@@ -1617,8 +1746,9 @@ async function rotasAtleta() {
   const atual = aba || 'inicio';
   const corpo = h('div');
   poe(limpa($app), h('h1', null, `Olá, ${a.nome.split(' ')[0]}`),
-    abas([['inicio', 'Início'], ['perfil', 'Meu perfil'], ['treino', 'Meu treino'], ['plano', 'Meu planejamento'], ['provas', 'Provas'], ['checkin', 'Check-in'], ['coletivos', 'Coletivos'], ['avaliacao', 'Avaliação física'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos']], atual, '#/eu'), corpo);
+    abas([['inicio', 'Início'], ['evolucao', 'Minha evolução'], ['perfil', 'Meu perfil'], ['treino', 'Meu treino'], ['plano', 'Meu planejamento'], ['provas', 'Provas'], ['checkin', 'Check-in'], ['coletivos', 'Coletivos'], ['avaliacao', 'Avaliação física'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos']], atual, '#/eu'), corpo);
   if (atual === 'avaliacao') return secaoAvaliacoes(a, corpo, false);
+  if (atual === 'evolucao') return secaoEvolucao(a, corpo, 'atleta');
   if (atual === 'treino') return secaoTreino(a, corpo);
   if (atual === 'perfil') return atletaMeuPerfil(a, corpo);
   if (atual === 'coletivos') return atletaColetivos(a, corpo);

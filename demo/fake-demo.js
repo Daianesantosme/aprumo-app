@@ -167,7 +167,7 @@ function visivel(tabela, r) {
 function builder(tabela) {
   const f = []; let op = 'select', payload = null, single = false, conflito = null, contar = false;
   const b = {
-    select(_c, o) { if (o?.count) contar = true; return b; }, order() { return b; }, limit() { return b; }, gte() { return b; },
+    select(_c, o) { if (o?.count) contar = true; return b; }, order() { return b; }, limit() { return b; }, gte() { return b; }, lte() { return b; },
     is(k, v) { f.push([k, v]); return b; }, eq(k, v) { f.push([k, v]); return b; },
     in(k, vs) { f.push([k, { in: vs }]); return b; },
     insert(p) { op = 'insert'; payload = p; return b; }, update(p) { op = 'update'; payload = p; return b; },

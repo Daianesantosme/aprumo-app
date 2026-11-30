@@ -103,3 +103,9 @@ await ir('#/avisos'); ver('admin avisos'); console.log(txt().includes('Novo reca
 await perfil(1); await ir('#/a/a1/historia'); ver('fisio história'); console.log(txt().includes('Sua área') && !txt().includes('Adicionar marco') ? '✓ fisio lê história, destaque da área, sem editar' : '✗ história fisio');
 await ir('#/a/a1/mural'); console.log(txt().includes('Recado de teste da admin') ? '✓ fisio vê o mural' : '✗ mural fisio'); console.log(!d.querySelector('#topo .sino') ? '✓ profissional sem sino (por enquanto)' : '✗ sino prof');
 await perfil(4); await ir('#/eu'); console.log(!txt().includes('Mural da equipe') && !txt().includes('História no esporte') ? '✓ atleta não vê mural nem história' : '✗ atleta vê equipe');
+// v0.15: pilares e evolução
+await perfil(0); await ir('#/a/a1/evolucao'); ver('admin evolução'); console.log(txt().includes('Evolução do atleta') && d.querySelectorAll('#app svg.grafico').length >= 2 ? '✓ evolução com gráficos (' + d.querySelectorAll('#app svg.grafico').length + ')' : '✗ evolução: ' + d.querySelectorAll('#app svg.grafico').length);
+console.log(txt().includes('PROVA-ALVO') || txt().includes('M01') ? '✓ linha da temporada' : '✗ linha da temporada');
+console.log(d.querySelectorAll('.abas .ic-pilar').length >= 4 ? '✓ ícones dos pilares nas abas' : '✗ ícones nas abas');
+await perfil(4); await ir('#/eu/evolucao'); ver('atleta evolução'); console.log(txt().includes('Minha evolução') ? '✓ atleta vê a própria evolução' : '✗ evolução atleta');
+await perfil(1); await ir('#/a/a1/evolucao'); ver('fisio evolução');

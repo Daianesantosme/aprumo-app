@@ -230,3 +230,24 @@ ul.instrucoes li { margin-bottom: .35rem; }
 .marco.minha-area { box-shadow: 0 0 0 2px #F3D9A6 inset; }
 .chip.impacto-positivo { background: #E2EFE8; color: #2C7351; } .chip.impacto-negativo { background: #F6E0DC; color: #A33A2A; } .chip.impacto-misto { background: #F7ECD3; color: #8A6516; }
 .importa { margin-top: .4rem; font-size: .9rem; background: #F6F2EC; padding: .45rem .6rem; border-radius: 6px; }
+
+/* v0.15 — pilares e gráficos de evolução */
+.ic-pilar { display: inline-flex; vertical-align: -2px; margin-right: .3rem; color: #0C361E; }
+.chip .ic-pilar { margin-right: .25rem; vertical-align: -2px; }
+.abas a .ic-pilar { margin-right: .3rem; opacity: .85; }
+.abas a.ativo .ic-pilar { opacity: 1; }
+h3 .ic-pilar { vertical-align: -3px; }
+.tile-pilar .linha { gap: .35rem; align-items: center; }
+.tile-pilar .num { margin-top: .25rem; }
+svg.grafico { width: 100%; height: auto; display: block; margin-top: .4rem; overflow: visible; }
+svg.grafico .grade-l { stroke: #ECE5DA; stroke-width: 1; }
+svg.grafico .limite { stroke: #A81218; stroke-width: 1.5; stroke-dasharray: 5 4; }
+svg.grafico .eixo { font-size: 11px; fill: #7a6e66; font-family: inherit; }
+svg.grafico .eixo.forte { font-weight: 700; fill: #3B1410; letter-spacing: .04em; }
+svg.grafico .rotulo-serie { font-size: 12px; fill: #2b211c; font-weight: 600; }
+svg.grafico circle, svg.grafico path[fill] { cursor: default; }
+.legenda { display: flex; gap: 1rem; flex-wrap: wrap; font-size: .85rem; margin-top: .3rem; }
+.legenda svg { vertical-align: middle; }
+.tabela-dados summary { cursor: pointer; font-weight: 600; }
+svg.grafico { max-width: 720px; }
+@media (min-width: 900px) { .grade.numeros { grid-template-columns: repeat(4, 1fr); } }
