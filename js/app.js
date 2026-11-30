@@ -1490,6 +1490,8 @@ const liberaTextoEquipe = (...t) => liberaTexto('a equipe', ...t);
 
 async function secaoPlanos(a, corpo, admin) {
   const planos = await q(sb.from('planos').select('*').eq('atleta_id', a.id).order('periodo_inicio', { ascending: false, nullsFirst: false }));
+  const marcos = planos.length ? await q(sb.from('planos_marcos').select('plano_id,chave,feito_em').in('plano_id', planos.map((p) => p.id))) : [];
+  const podeMarcar = admin || S.perfil.papel === 'atleta';
   limpa(corpo);
   if (planos.length) poe(corpo, botaoImprimir(a, 'Planejamento'));
   if (S.perfil?.papel !== 'atleta') { const rm = resumoMarcas(a.marcas, 'Marcas do atleta (base para o planejamento)', a.marcas_cadastro); if (rm) poe(corpo, rm); }
@@ -1516,7 +1518,7 @@ async function secaoPlanos(a, corpo, admin) {
         h('div', { class: 'linha' }, h('span', { class: 'mudo' }, `${fmtData(p.periodo_inicio)} a ${fmtData(p.periodo_fim)}`),
           admin && !p.visivel_atleta && h('span', { class: 'chip' }, 'rascunho'),
           admin && h('button', { class: 'leve mini', onclick: editar }, 'Editar'))),
-      h('div', { class: 'pre', style: 'margin-top:.75rem' }, p.conteudo || ''),
+      planoLegivel(p, marcos.filter((m) => m.plano_id === p.id), podeMarcar),
       h('div', { class: 'mudo', style: 'margin-top:.5rem;font-size:.8rem' }, `Atualizado em ${fmtDataHora(p.atualizado_em)}`));
     const editar = () => poe(limpa(card), formulario(camposPlano, p, async (v) => {
       if (v.visivel_atleta && !liberaTextoAtleta(v.titulo, v.conteudo)) return;
@@ -1527,6 +1529,128 @@ async function secaoPlanos(a, corpo, admin) {
     ver();
     poe(corpo, card);
   }
+}
+
+// ---------- Planejamento legível (v0.19) ----------
+// O texto do planejamento continua sendo um só (a admin edita como texto). Na leitura ele vira seções:
+// títulos "N. TÍTULO" (com ou sem réguas ━━━), listas com "•", subtítulos em caixa alta, linhas de prova
+// ("13/03 · Prova · Função · ..."), semana-tipo ("Seg · ...") e o calendário mês a mês ("DEZ/26 · item · item"),
+// cujos itens viram marcos que o atleta marca como feitos (tabela planos_marcos).
+const MESES_PLANO = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+const ehRegua = (l) => /^\s*[━─═=_\-]{6,}\s*$/.test(l);
+const reMesPlano = /^(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)\/(\d{2})\s*[·:-]\s*(.+)$/i;
+const reProvaPlano = /^(\d{2}\/\d{2})\s*·\s*(.+)$/;
+const reDiaPlano = /^(Seg|Ter|Qua|Qui|Sex|Sáb|Sab|Dom)\s*·\s*(.+)$/;
+const capitaliza = (t) => t.charAt(0) + t.slice(1).toLowerCase();
+const ehSubtitulo = (l) => {
+  const t = l.trim(); if (!t || t.startsWith('•') || t.length > 110 || /[.:]$/.test(t)) return false;
+  const cabeca = t.split(/\s[—–-]\s/)[0];
+  return cabeca.length >= 4 && /[A-ZÁÉÍÓÚÂÊÔÃÕÇ]/.test(cabeca) && cabeca === cabeca.toUpperCase();
+};
+function lePlano(texto) {
+  const linhas = (texto || '').replace(/\r/g, '').split('\n');
+  const secoes = []; let atual = { titulo: null, linhas: [] };
+  linhas.forEach((l, i) => {
+    if (ehRegua(l)) return;
+    const m = l.trim().match(/^(\d{1,2})\.\s+(.+)$/);
+    const cercada = (i > 0 && ehRegua(linhas[i - 1])) || (i + 1 < linhas.length && ehRegua(linhas[i + 1]));
+    if (m && (cercada || m[2] === m[2].toUpperCase())) { secoes.push(atual); atual = { num: m[1], titulo: m[2].trim(), linhas: [] }; return; }
+    atual.linhas.push(l);
+  });
+  secoes.push(atual);
+  return secoes.filter((x) => x.titulo || x.linhas.some((l) => l.trim()));
+}
+const chaveMarco = (mes, item) => `${mes}|${item.trim()}`;
+function mesAtualPlano() { const d = new Date(); return `${MESES_PLANO[d.getMonth()]}/${String(d.getFullYear()).slice(2)}`; }
+function itensCalendario(secoes) {
+  const itens = [];
+  for (const s of secoes) for (const l of s.linhas) {
+    const m = l.trim().match(reMesPlano); if (!m) continue;
+    const mes = `${m[1].toUpperCase()}/${m[2]}`;
+    m[3].split(/\s+·\s+/).map((x) => x.trim()).filter(Boolean).forEach((item) => itens.push({ mes, item, chave: chaveMarco(mes, item) }));
+  }
+  return itens;
+}
+function planoLegivel(p, marcos, podeMarcar) {
+  const secoes = lePlano(p.conteudo);
+  const temEstrutura = secoes.some((x) => x.titulo);
+  if (!temEstrutura) return h('div', { class: 'pre', style: 'margin-top:.75rem' }, p.conteudo || '');
+  const feitos = new Set(marcos.map((m) => m.chave));
+  const itens = itensCalendario(secoes);
+  const atual = mesAtualPlano();
+  const raiz = h('div', { class: 'plano-legivel' });
+  // Progresso
+  let progresso = null;
+  const atualizaProgresso = () => {
+    if (!progresso) return;
+    const n = itens.filter((x) => feitos.has(x.chave)).length, total = itens.length, pct = total ? Math.round((n / total) * 100) : 0;
+    const doMes = itens.filter((x) => x.mes === atual);
+    limpa(progresso);
+    poe(progresso,
+      h('div', { class: 'linha entre' }, h('strong', null, 'Seu caminho na temporada'), h('span', { class: 'mudo' }, `${n} de ${total} marcos · ${pct}%`)),
+      h('div', { class: 'plano-barra' }, h('i', { style: `width:${pct}%` })),
+      doMes.length && h('div', { class: 'mudo', style: 'margin-top:.4rem' },
+        `Este mês (${atual.toLowerCase()}): ${doMes.filter((x) => feitos.has(x.chave)).length} de ${doMes.length} feitos.`, ' ',
+        h('a', { href: '#', onclick: (e) => { e.preventDefault(); raiz.querySelector('.plano-mes.atual')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, 'Ver o mês')));
+    raiz.querySelectorAll('.plano-mes').forEach((bloco) => {
+      const its = itens.filter((x) => x.mes === bloco.dataset.mes); const k = its.filter((x) => feitos.has(x.chave)).length;
+      const cont = bloco.querySelector('.plano-mes-cont'); if (cont) cont.textContent = `${k}/${its.length}`;
+      bloco.classList.toggle('completo', its.length > 0 && k === its.length);
+    });
+  };
+  if (itens.length) { progresso = h('div', { class: 'plano-progresso' }); poe(raiz, progresso); }
+  const marca = async (chave, caixa) => {
+    caixa.disabled = true;
+    try {
+      if (caixa.checked) { await q(sb.from('planos_marcos').insert({ plano_id: p.id, chave })); feitos.add(chave); }
+      else { await q(sb.from('planos_marcos').delete().eq('plano_id', p.id).eq('chave', chave)); feitos.delete(chave); }
+      caixa.closest('label')?.classList.toggle('feito', caixa.checked);
+      atualizaProgresso();
+    } catch (e) { caixa.checked = !caixa.checked; } finally { caixa.disabled = !podeMarcar; }
+  };
+  for (const s of secoes) {
+    const sec = h('section', { class: 'plano-secao' });
+    if (s.titulo) poe(sec, h('h3', { class: 'plano-titulo' }, s.num && h('span', { class: 'plano-num' }, s.num.padStart(2, '0')), capitaliza(s.titulo)));
+    let lista = null;
+    const fechaLista = () => { lista = null; };
+    for (const bruta of s.linhas) {
+      const l = bruta.trim();
+      if (!l) { fechaLista(); continue; }
+      if (l.startsWith('•')) { if (!lista) { lista = h('ul', { class: 'plano-lista' }); poe(sec, lista); } poe(lista, h('li', null, l.replace(/^•\s*/, ''))); continue; }
+      fechaLista();
+      const mm = l.match(reMesPlano);
+      if (mm) {
+        const mes = `${mm[1].toUpperCase()}/${mm[2]}`;
+        const its = mm[3].split(/\s+·\s+/).map((x) => x.trim()).filter(Boolean);
+        const [mi, ai] = [MESES_PLANO.indexOf(mm[1].toUpperCase()), Number(mm[2])];
+        const agora = new Date(), passado = ai + 2000 < agora.getFullYear() || (ai + 2000 === agora.getFullYear() && mi < agora.getMonth());
+        poe(sec, h('div', { class: `plano-mes${mes === atual ? ' atual' : ''}${passado ? ' passado' : ''}`, 'data-mes': mes },
+          h('div', { class: 'plano-mes-cab' }, h('strong', null, `${capitaliza(mm[1])}/${mm[2]}`), mes === atual && h('span', { class: 'chip' }, 'agora'), h('span', { class: 'plano-mes-cont mudo' })),
+          its.map((item) => {
+            const chave = chaveMarco(mes, item), ok = feitos.has(chave);
+            const caixa = h('input', { type: 'checkbox', checked: ok, disabled: !podeMarcar, onchange: (e) => marca(chave, e.target) });
+            const prova = /^[A-ZÁÉÍÓÚÂÊÔÃÕÇ ]{4,}\s\d{2}\/\d{2}/.test(item);
+            return h('label', { class: `plano-item${ok ? ' feito' : ''}${prova ? ' prova' : ''}` }, caixa, h('span', null, item));
+          })));
+        continue;
+      }
+      const mp = l.match(reProvaPlano);
+      if (mp && mp[2].split('·').length >= 2) {
+        const [nome, funcao, ...resto] = mp[2].split(/\s*·\s*/);
+        const forte = /ALVO|PREPARAT/i.test(funcao || '');
+        poe(sec, h('div', { class: `plano-prova${forte ? ' forte' : ''}` }, h('span', { class: 'plano-data' }, mp[1]),
+          h('div', null, h('strong', null, nome), funcao && h('span', { class: 'chip plano-funcao' }, capitaliza(funcao)), resto.length && h('div', { class: 'mudo' }, resto.join(' · ')))));
+        continue;
+      }
+      const md = l.match(reDiaPlano);
+      if (md) { poe(sec, h('div', { class: 'plano-dia' }, h('strong', null, md[1]), h('span', null, md[2]))); continue; }
+      if (ehSubtitulo(l)) { const [cab, ...resto] = l.split(/\s[—–]\s/); poe(sec, h('h4', { class: 'plano-sub' }, capitaliza(cab), resto.length && h('span', { class: 'mudo' }, ' — ' + resto.join(' — ')))); continue; }
+      poe(sec, h('p', null, l));
+    }
+    poe(raiz, sec);
+  }
+  atualizaProgresso();
+  return raiz;
 }
 
 const fmtDistancia = (d) => [d.nome, d.km != null && `${String(d.km).replace('.', ',')} km`, d.dplus != null && `${d.dplus} m D+`].filter(Boolean).join(' · ');

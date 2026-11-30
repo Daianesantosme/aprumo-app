@@ -144,6 +144,7 @@ function visivel(tabela, r) {
   const vinc = (a) => DB.vinculos.some((v) => v.ativo && v.atleta_id === a && v.profissional_id === p.id);
   if (tabela === 'produtos' || tabela === 'provas_catalogo' || tabela === 'provas_distancias' || tabela === 'questionario_itens') return true;
   if (tabela === 'questionario_chave' || tabela === 'eneagrama_tipos') return false;
+  if (tabela === 'planos_marcos') { const pl = DB.planos.find((x) => x.id === r.plano_id); return !!pl && (p.papel !== 'parceiro') && (DB.atletas.find((a) => a.usuario_id === p.id)?.id === pl.atleta_id || DB.vinculos.some((v) => v.ativo && v.atleta_id === pl.atleta_id && v.profissional_id === p.id)); }
   if (p.papel === 'parceiro') return tabela === 'atualizacoes_parceiro' ? r.parceiro_id === p.id : tabela === 'perfis' ? r.id === p.id : false;
   if (p.papel === 'atleta') {
     if (['briefings', 'diagnosticos', 'convites', 'questionario_chave', 'vinculos', 'parceiros_atleta', 'atualizacoes_parceiro', 'perfil_equipe', 'historia_atleta', 'historia_marcos', 'recados', 'avisos'].includes(tabela)) return false;
