@@ -1817,7 +1817,7 @@ async function roteiroAtleta(a) {
   const [serv, equipe, perfil, brief, plano, provas, rel, quest, { data: dir }] = await Promise.all([
     conta('atleta_produtos'), conta('vinculos', (x) => x.eq('ativo', true)), conta('diagnosticos'), conta('briefings'),
     conta('planos'), conta('provas'), conta('relatorios', (x) => x.in('area', AREAS_DAIANE)),
-    sb.from('questionario_respostas').select('questionario').eq('atleta_id', a.id).not('concluido_em', 'is', null).then(({ data }) => (data || []).length >= 2),
+    sb.from('questionario_respostas').select('questionario,concluido_em').eq('atleta_id', a.id).then(({ data }) => (data || []).filter((r) => r.concluido_em).length >= 2),
     sb.rpc('direitos', { p_atleta: a.id }),
   ]);
   const tem = (x) => (dir || []).includes(x);
