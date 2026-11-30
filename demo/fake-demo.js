@@ -78,6 +78,9 @@ const DB = {
     { id: 'b2', atleta_id: 'a1', area: 'treino', conteudo: 'Rende mais em treinos desafiadores em grupo. Evite planilha genérica: ela precisa ver a lógica do bloco. Sinal de alerta: quando para de comentar os treinos.', atualizado_em: '2026-11-29T10:00:00Z' },
     { id: 'b3', atleta_id: 'a1', area: 'nutri', conteudo: 'Estratégia simples e escrita. Ela abandona protocolos com muitas regras.', atualizado_em: '2026-11-29T10:00:00Z' },
   ],
+  questionario_itens: [{ questionario: 'investigando', ordem: 1, rotulo: 'Pergunta 1', letra: 'A', texto: 'Opção fictícia A' }, { questionario: 'investigando', ordem: 1, rotulo: 'Pergunta 1', letra: 'B', texto: 'Opção fictícia B' }, { questionario: 'investigando', ordem: 1, rotulo: 'Pergunta 1', letra: 'C', texto: 'Opção fictícia C' }, { questionario: 'investigando', ordem: 2, rotulo: 'Pergunta 2', letra: 'A', texto: 'Opção fictícia A' }, { questionario: 'investigando', ordem: 2, rotulo: 'Pergunta 2', letra: 'B', texto: 'Opção fictícia B' }, { questionario: 'investigando', ordem: 2, rotulo: 'Pergunta 2', letra: 'C', texto: 'Opção fictícia C' }, { questionario: 'riso', ordem: 0, rotulo: 'Instruções', letra: '-', texto: 'Instrução fictícia 1\nInstrução fictícia 2' }, { questionario: 'riso', ordem: 1, rotulo: 'Grupo I', letra: 'A', texto: 'Parágrafo fictício A' }, { questionario: 'riso', ordem: 1, rotulo: 'Grupo I', letra: 'B', texto: 'Parágrafo fictício B' }, { questionario: 'riso', ordem: 1, rotulo: 'Grupo I', letra: 'C', texto: 'Parágrafo fictício C' }, { questionario: 'riso', ordem: 2, rotulo: 'Grupo II', letra: 'X', texto: 'Parágrafo fictício X' }, { questionario: 'riso', ordem: 2, rotulo: 'Grupo II', letra: 'Y', texto: 'Parágrafo fictício Y' }, { questionario: 'riso', ordem: 2, rotulo: 'Grupo II', letra: 'Z', texto: 'Parágrafo fictício Z' }],
+  questionario_chave: [{ questionario: 'riso', chave: 'AX', perfil: 7 }, { questionario: 'investigando', chave: 'A', perfil: 9 }],
+  questionario_respostas: [{ atleta_id: 'a1', questionario: 'riso', respostas: { 1: ['A'], 2: ['X'] }, concluido_em: '2026-11-20T10:00:00Z' }],
   perfil_atleta: [{ atleta_id: 'a1', motivacao: 'Viver a experiência por inteiro, em movimento e em companhia.', recurso: 'Presença e profundidade: um ciclo de cada vez.', perguntas_pre: 'Esse ritmo é o meu plano ou é a energia da largada?\nEssa prova serve à prova-alvo?', perguntas_pos: 'Eu terminei o que comecei neste ciclo antes de abrir o próximo?' }],
   perfil_equipe: [{ atleta_id: 'a1', instrucao_circulos: 'Rende mais em grupo; cuidar para o ritmo do grupo não substituir o plano.', foco_predominante: 'Grupo e conexão', estagio_consciencia: 'Moderado-saudável', pacote_recomendado: 'Essencial',
     contexto: 'Treina para completar forte o Paraty 53k. Já quebrou no último terço de uma prova de 2026 por sair rápido demais com o grupo da frente.',
@@ -127,10 +130,11 @@ function visivel(tabela, r) {
   if (p.papel === 'admin') return true;
   const meu = DB.atletas.find((a) => a.usuario_id === p.id)?.id;
   const vinc = (a) => DB.vinculos.some((v) => v.ativo && v.atleta_id === a && v.profissional_id === p.id);
-  if (tabela === 'produtos' || tabela === 'provas_catalogo') return true;
+  if (tabela === 'produtos' || tabela === 'provas_catalogo' || tabela === 'questionario_itens') return true;
+  if (tabela === 'questionario_chave') return false;
   if (p.papel === 'parceiro') return tabela === 'atualizacoes_parceiro' ? r.parceiro_id === p.id : tabela === 'perfis' ? r.id === p.id : false;
   if (p.papel === 'atleta') {
-    if (['briefings', 'diagnosticos', 'convites', 'vinculos', 'parceiros_atleta', 'atualizacoes_parceiro', 'perfil_equipe'].includes(tabela)) return false;
+    if (['briefings', 'diagnosticos', 'convites', 'questionario_chave', 'vinculos', 'parceiros_atleta', 'atualizacoes_parceiro', 'perfil_equipe'].includes(tabela)) return false;
     if (tabela === 'eventos') return r.publicado;
     if (tabela === 'atletas') return r.id === meu;
     if (tabela === 'perfis') return r.id === p.id;
@@ -139,7 +143,7 @@ function visivel(tabela, r) {
     return true;
   }
   if (p.papel === 'profissional') {
-    if (['diagnosticos', 'convites', 'parceiros_atleta', 'atualizacoes_parceiro', 'atleta_produtos'].includes(tabela)) return false;
+    if (['diagnosticos', 'convites', 'parceiros_atleta', 'atualizacoes_parceiro', 'atleta_produtos', 'questionario_respostas', 'perfil_atleta'].includes(tabela)) return false;
     if (tabela === 'eventos') return r.condutor_id === p.id;
     if (tabela === 'inscricoes') return DB.eventos.some((e) => e.id === r.evento_id && e.condutor_id === p.id);
     if (tabela === 'perfis') return r.id === p.id;

@@ -26,7 +26,7 @@ await perfil(2); ver('treinador inicio'); await ir('#/a/a1/visao'); ver('treinad
 await perfil(3); ver('parceiro inicio');
 const fp = d.querySelector('#app form'); fp.elements.texto.value='Teste de envio'; fp.dispatchEvent(new w.Event('submit',{cancelable:true})); await z(300); ver('parceiro após envio');
 console.log(txt().includes('Teste de envio') ? '✓ parceiro enviou atualização' : '✗ envio do parceiro');
-await perfil(4); ver('atleta inicio'); console.log(txt().includes('Disponível para você') ? '✓ vitrine aparece' : '✗ vitrine'); console.log(txt().includes('Agendar entrevista') && !txt().includes('Quero saber') ? '✓ agendamento no início e sem botão de WhatsApp' : '✗ agendamento/vitrine');
+await perfil(4); ver('atleta inicio'); console.log(txt().includes('Disponível para você') ? '✓ vitrine aparece' : '✗ vitrine'); console.log(txt().includes('Sua entrevista de perfil') && txt().includes('Responder questionários') && !txt().includes('Quero saber') ? '✓ entrevista no início (travada pelos questionários) e sem WhatsApp' : '✗ agendamento/vitrine');
 for (const a of ['plano','relatorios','documentos','checkin','coletivos']) { await ir('#/eu/'+a); ver('atleta '+a); }
 const bc=[...d.querySelectorAll('#app button')].find(b=>b.textContent==='Confirmar presença'); bc.click(); await z(300); console.log(txt().includes('Você vai') ? '✓ atleta confirmou coletivo' : '✗ confirmação coletivo');
 await ir('#/eu/avaliacao'); ver('atleta avaliação');
@@ -38,6 +38,15 @@ await ir('#/eu/treino'); ver('atleta treino'); { const cb=[...d.querySelectorAll
 await perfil(5); ver('atleta novo: LGPD'); const ch=d.getElementById('aceite'); ch.checked=true; [...d.querySelectorAll('#app button')].find(b=>b.textContent==='Continuar').click(); await z(300); ver('atleta novo: cadastro');
 await z(200); console.log(d.querySelector('#app select option') && txt().includes('Escolher uma prova da lista')?'✓ lista de provas no cadastro':'✗ lista de provas no cadastro'); const fc2=d.querySelector('#app form'); const set=(k,v)=>{fc2.elements[k].value=v}; set('nome','Lucas Ribeiro'); set('telefone','21999990000'); set('nascimento','1990-05-05'); set('sexo','M'); set('modalidade','asfalto'); set('inicio_corrida','2020-03'); set('provas_alvo','Corrida X'); set('relato_livre','Quero voltar a correr sem dor');
 fc2.dispatchEvent(new w.Event('submit',{cancelable:true})); await z(300); ver('atleta novo: enviado'); console.log(txt().includes('Cadastro recebido')?'✓ atleta enviou cadastro':'✗ envio cadastro');
+{ const t = txt(); console.log(t.includes('Questionários de perfil') && t.includes('Responder os questionários') && !d.querySelector('#app a[href*="bookings"]') ? '✓ em análise: agendamento travado até os questionários' : '✗ trava do agendamento'); }
+await ir('#/eu/questionarios'); { const t = txt(); console.log(t.includes('Investigando a Personalidade') && t.includes('Riso-Hudson') && d.querySelectorAll('fieldset.questao').length >= 4 ? '✓ tela dos questionários' : '✗ tela questionários');
+  const conc = [...d.querySelectorAll('#app button')].find((b) => b.textContent.includes('Concluir')); conc.click(); await z(100);
+  console.log(d.getElementById('toast').textContent.includes('Falta responder') ? '✓ não conclui com pergunta em branco' : '✗ validação questionário: ' + d.getElementById('toast').textContent);
+  d.querySelectorAll('fieldset.questao').forEach((fs) => { const r = fs.querySelector('input[type=radio]'); if (r) { r.checked = true; r.dispatchEvent(new w.Event('change')); } }); await z(150);
+  [...d.querySelectorAll('#app button')].find((b) => b.textContent.includes('Concluir')).click(); await z(200);
+  const cbs = [...d.querySelectorAll('fieldset.questao input[type=checkbox]')]; if (cbs[0]) { cbs[0].checked = true; cbs[0].dispatchEvent(new w.Event('change')); } if (cbs[3]) { cbs[3].checked = true; cbs[3].dispatchEvent(new w.Event('change')); } await z(150);
+  [...d.querySelectorAll('#app button')].find((b) => b.textContent.includes('Concluir'))?.click(); await z(250);
+  console.log(d.querySelector('#app a[href*="bookings"]') ? '✓ depois dos dois, aparece o agendamento' : '✗ agendamento não liberou: ' + txt().slice(0, 200)); }
 await perfil(6); ver('pendente'); await perfil(7); ver('deslogado');
 // login por código e senha
 { const t = txt(); console.log(t.includes('Código por e-mail') && t.includes('Senha') ? '✓ login com abas código/senha' : '✗ abas de login'); }
@@ -64,7 +73,7 @@ await perfil(0); ver('admin painel (com atualização)'); console.log(txt().incl
   w.confirm = () => true; }
 
 // relatórios do perfil
-await perfil(0); await ir('#/a/a1/perfil'); { const t = txt(); console.log(t.includes('Diagnóstico Estratégico de Performance (PDF)') && t.includes('Para o atleta') && t.includes('Forças e recursos naturais') ? '✓ admin: perfil exato + PDF do Diagnóstico + parte do atleta' : '✗ aba perfil admin'); }
+await perfil(0); await ir('#/a/a1/perfil'); { const t = txt(); console.log(t.includes('Questionários respondidos pelo atleta') && t.includes('AX = 7') ? '✓ admin vê questionários com pontuação' : '✗ cartão questionários admin'); console.log(t.includes('Diagnóstico Estratégico de Performance (PDF)') && t.includes('Para o atleta') && t.includes('Forças e recursos naturais') ? '✓ admin: perfil exato + PDF do Diagnóstico + parte do atleta' : '✗ aba perfil admin'); }
 await ir('#/a/a1/briefings'); { const t = txt(); console.log(t.includes('Ficha Técnica (PDF)') && t.includes('Instrução para os Círculos') && t.includes('serviço ainda não contratado') ? '✓ admin: Ficha Técnica + Círculos + caixas sempre visíveis' : '✗ aba direcionamento: ' + ['Ficha Técnica (PDF)','Instrução para os Círculos','serviço ainda não contratado'].map(x=>t.includes(x))); }
 await ir('#/conta'); { const t = txt(); console.log(t.includes('Minha conta') && t.includes('Criar senha') ? '✓ Minha conta com criar senha' : '✗ minha conta'); const f = d.querySelector('#app form'); f.elements.senha.value='abc'; f.elements.confirma.value='abc'; f.dispatchEvent(new w.Event('submit',{cancelable:true})); await z(100); console.log(d.getElementById('toast').textContent.includes('8 caracteres') ? '✓ senha curta recusada' : '✗ validação senha'); }
 console.log(!!d.querySelector('#topo a[href="#/conta"]') ? '✓ nome no topo leva a Minha conta' : '✗ link conta no topo');

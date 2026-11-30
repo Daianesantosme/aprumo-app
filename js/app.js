@@ -449,13 +449,15 @@ async function adminPainel() {
   ]);
   const ativos = atletas.filter((a) => a.status === 'ativo');
   const paraAprovar = atletas.filter((a) => a.status === 'em_analise');
+  const qResp = paraAprovar.length ? await q(sb.from('questionario_respostas').select('atleta_id,questionario,concluido_em').in('atleta_id', paraAprovar.map((x) => x.id))) : [];
+  const qStatus = (id) => { const f = qResp.filter((r) => r.atleta_id === id && r.concluido_em).length; return f === 2 ? h('span', { class: 'chip', style: 'background:#e3f1e9;color:var(--verde)' }, 'questionários ✓') : h('span', { class: 'chip alerta' }, `questionários ${f}/2`); };
   const atualizados = await q(sb.from('atletas').select('id,nome,perfil_atualizado_em').gte('perfil_atualizado_em', new Date(Date.now() - 7 * 864e5).toISOString()).order('perfil_atualizado_em', { ascending: false }));
   poe(limpa($app), 
     h('h1', null, 'Painel'),
     atualizados.length > 0 && h('div', { class: 'card' }, h('h2', null, 'Perfis atualizados pelos atletas (7 dias)'),
       atualizados.map((a) => h('div', { class: 'linha entre', style: 'padding:.3rem 0' }, h('span', null, h('strong', null, a.nome), h('span', { class: 'mudo' }, ' · ' + fmtDataHora(a.perfil_atualizado_em))), h('a', { href: `#/a/${a.id}/ficha` }, 'Ver ficha')))),
     paraAprovar.length > 0 && h('div', { class: 'card briefing-box' }, h('h2', null, 'Cadastros para aprovar'),
-      paraAprovar.map((a) => h('div', { class: 'linha entre', style: 'padding:.4rem 0' }, h('strong', null, a.nome), h('a', { class: 'botao', href: `#/a/${a.id}/ficha` }, 'Revisar e aprovar')))),
+      paraAprovar.map((a) => h('div', { class: 'linha entre', style: 'padding:.4rem 0' }, h('span', { class: 'linha' }, h('strong', null, a.nome), qStatus(a.id)), h('a', { class: 'botao', href: `#/a/${a.id}/ficha` }, 'Revisar e aprovar')))),
     h('div', { class: 'grade' },
       h('div', { class: 'card' }, h('div', { class: 'num' }, ativos.length), h('div', { class: 'mudo' }, 'atletas ativos')),
       h('div', { class: 'card' }, h('div', { class: 'num' }, naoLidos.length), h('div', { class: 'mudo' }, 'relatórios para ler')),
@@ -690,6 +692,133 @@ async function adminEquipeAtleta(a, corpo) {
       h('td', { class: 'mudo' }, `${fmtData(v.inicio)} a ${fmtData(v.fim)}`), h('td', { class: 'mudo' }, v.motivo_troca || '')))))));
 }
 
+
+// =====================================================================
+// QUESTIONÁRIOS DE PERFIL (antes da entrevista). Texto e chave ficam só no banco.
+// =====================================================================
+async function questionariosConcluidos(a) {
+  const r = await q(sb.from('questionario_respostas').select('questionario,concluido_em').eq('atleta_id', a.id));
+  return ['riso', 'investigando'].every((k) => r.some((x) => x.questionario === k && x.concluido_em));
+}
+
+async function telaQuestionarios(a) {
+  const [itens, resp] = await Promise.all([
+    q(sb.from('questionario_itens').select('*').order('questionario').order('ordem').order('letra')),
+    q(sb.from('questionario_respostas').select('*').eq('atleta_id', a.id)),
+  ]);
+  const R = { riso: resp.find((x) => x.questionario === 'riso') || { respostas: {} }, investigando: resp.find((x) => x.questionario === 'investigando') || { respostas: {} } };
+  const salvar = async (qq) => { await q(sb.from('questionario_respostas').upsert({ atleta_id: a.id, questionario: qq, respostas: R[qq].respostas }, { onConflict: 'atleta_id,questionario' })); };
+  const concluir = async (qq) => {
+    const { error } = await sb.from('questionario_respostas').upsert({ atleta_id: a.id, questionario: qq, respostas: R[qq].respostas, concluido_em: new Date().toISOString() }, { onConflict: 'atleta_id,questionario' });
+    if (error) return toast(traduzErro(error.message), true);
+    R[qq].concluido_em = new Date().toISOString(); toast('Questionário concluído.'); desenha();
+  };
+  const corpo = h('div');
+  const desenha = () => {
+    limpa(corpo);
+    const ambos = R.riso.concluido_em && R.investigando.concluido_em;
+    if (ambos) poe(corpo, h('div', { class: 'card briefing-box', style: 'text-align:center' }, h('h2', { style: 'margin-top:0' }, 'Pronto, questionários concluídos'),
+      h('p', null, 'Agora escolha um horário para a sua entrevista de perfil com a Daiane.'),
+      h('a', { class: 'botao', href: LINK_AGENDA, target: '_blank', rel: 'noopener' }, 'Agendar minha entrevista de perfil')));
+
+    // Investigando a Personalidade
+    const inv = itens.filter((i) => i.questionario === 'investigando');
+    const perguntas = [...new Set(inv.map((i) => i.ordem))];
+    const cardInv = h('div', { class: 'card' }, h('h2', null, '1. Investigando a Personalidade'));
+    if (R.investigando.concluido_em) poe(cardInv, h('p', { class: 'mudo' }, '✓ Concluído. Obrigado!'));
+    else {
+      poe(cardInv, h('p', { class: 'mudo' }, 'Em cada pergunta, marque a opção com que você mais se identifica. Não existe resposta certa: vá pela primeira impressão.'));
+      for (const n of perguntas) {
+        const ops = inv.filter((i) => i.ordem === n);
+        const nome = 'inv' + n;
+        poe(cardInv, h('fieldset', { class: 'questao' }, h('legend', null, `${n}. ${ops[0].rotulo}`),
+          ops.map((o) => { const r = h('input', { type: 'radio', name: nome, value: o.letra, checked: (R.investigando.respostas[n] || [])[0] === o.letra });
+            r.addEventListener('change', () => { R.investigando.respostas[n] = [o.letra]; salvar('investigando'); });
+            return h('label', { class: 'opcao' }, r, h('span', null, o.texto)); })));
+      }
+      poe(cardInv, h('div', { class: 'acoes' }, h('button', { onclick: () => {
+        const falta = perguntas.filter((n) => !(R.investigando.respostas[n] || []).length);
+        if (falta.length) return toast(`Falta responder: pergunta ${falta.join(', ')}.`, true);
+        concluir('investigando');
+      } }, 'Concluir este questionário')));
+    }
+
+    // Riso-Hudson
+    const ri = itens.filter((i) => i.questionario === 'riso');
+    const instr = ri.find((i) => i.ordem === 0);
+    const cardRiso = h('div', { class: 'card' }, h('h2', null, '2. Questionário Riso-Hudson'));
+    if (R.riso.concluido_em) poe(cardRiso, h('p', { class: 'mudo' }, '✓ Concluído. Obrigado!'));
+    else {
+      if (instr) poe(cardRiso, h('ul', { class: 'instrucoes' }, instr.texto.split('\n').filter(Boolean).map((t) => h('li', null, t))));
+      for (const g of [1, 2]) {
+        const ops = ri.filter((i) => i.ordem === g);
+        if (!ops.length) continue;
+        poe(cardRiso, h('fieldset', { class: 'questao' }, h('legend', null, ops[0].rotulo),
+          ops.map((o) => { const c = h('input', { type: 'checkbox', checked: (R.riso.respostas[g] || []).includes(o.letra) });
+            c.addEventListener('change', () => {
+              let sel = new Set(R.riso.respostas[g] || []);
+              if (c.checked) sel.add(o.letra); else sel.delete(o.letra);
+              const outro = (R.riso.respostas[g === 1 ? 2 : 1] || []).length;
+              if (sel.size > 2 || (sel.size === 2 && outro === 2)) { c.checked = false; sel.delete(o.letra); toast('Escolha um parágrafo por grupo. Só pode marcar dois em um dos grupos.', true); }
+              R.riso.respostas[g] = [...sel]; salvar('riso');
+            });
+            return h('label', { class: 'opcao paragrafo' }, c, h('span', null, h('strong', null, o.letra + '. '), o.texto)); })));
+      }
+      poe(cardRiso, h('div', { class: 'acoes' }, h('button', { onclick: () => {
+        const g1 = (R.riso.respostas[1] || []).length, g2 = (R.riso.respostas[2] || []).length;
+        if (!g1 || !g2) return toast('Escolha um parágrafo no Grupo I e um no Grupo II.', true);
+        concluir('riso');
+      } }, 'Concluir este questionário')));
+    }
+    poe(corpo, cardInv, cardRiso);
+  };
+  poe(limpa($app), h('div', { style: 'max-width:820px;margin:0 auto' },
+    h('a', { href: '#/eu', class: 'mudo' }, '← Voltar'),
+    h('h1', { style: 'margin-top:.4rem' }, 'Questionários de perfil'),
+    h('p', { class: 'mudo' }, 'As respostas vão só para a Daiane e ficam salvas a cada clique: dá para parar e continuar depois. Depois de concluir, não é possível alterar.'), corpo));
+  if (!itens.length) return poe(corpo, vazio('Os questionários ainda não foram carregados. Avise a Daiane.'));
+  desenha();
+}
+
+// Admin: respostas e pontuação (a chave fica numa tabela que só a admin lê).
+async function cartaoQuestionarios(a, preencher) {
+  const [resp, chave] = await Promise.all([
+    q(sb.from('questionario_respostas').select('*').eq('atleta_id', a.id)),
+    q(sb.from('questionario_chave').select('*')),
+  ]);
+  const card = h('div', { class: 'card' }, h('h2', null, 'Questionários respondidos pelo atleta'));
+  const ri = resp.find((x) => x.questionario === 'riso'), inv = resp.find((x) => x.questionario === 'investigando');
+  const status = (r) => (r?.concluido_em ? `concluído em ${fmtDataHora(r.concluido_em)}` : r ? 'em andamento' : 'não iniciado');
+  const k = (qq, c) => chave.find((x) => x.questionario === qq && x.chave === c)?.perfil;
+  // Riso: combinações possíveis (até dois parágrafos num grupo)
+  let txtRiso = '';
+  if (ri) {
+    const g1 = ri.respostas[1] || [], g2 = ri.respostas[2] || [];
+    const combos = g1.flatMap((x) => g2.map((y) => x + y));
+    txtRiso = `Grupo I: ${g1.join(' e ') || '—'} · Grupo II: ${g2.join(' e ') || '—'}` + (combos.length ? ` → ${combos.map((c) => `${c} = ${k('riso', c) ?? '?'}`).join(' ou ')}` : '');
+  }
+  let txtInv = '';
+  if (inv) {
+    const cont = {};
+    Object.values(inv.respostas).flat().forEach((L) => { cont[L] = (cont[L] || 0) + 1; });
+    const porLetra = Object.entries(cont).sort((x, y) => y[1] - x[1]);
+    txtInv = porLetra.map(([L, n]) => `${L} ${n}` + (k('investigando', L) ? ` (perfil ${k('investigando', L)})` : '')).join(' · ');
+    const linhas = Object.keys(inv.respostas).sort((x, y) => x - y).map((n) => `${n}: ${(inv.respostas[n] || []).join(',')}`).join('  ');
+    txtInv += `\nRespostas: ${linhas}`;
+  }
+  poe(card,
+    h('p', null, h('strong', null, 'Investigando a Personalidade: '), status(inv)), txtInv && h('p', { class: 'pre mudo' }, txtInv),
+    h('p', null, h('strong', null, 'Riso-Hudson: '), status(ri)), txtRiso && h('p', { class: 'pre mudo' }, txtRiso),
+    !chave.length && h('p', { class: 'mudo' }, 'Chave de pontuação não carregada: aparecem só as letras.'),
+    h('div', { class: 'acoes' },
+      (txtInv || txtRiso) && preencher && h('button', { class: 'sec mini', onclick: () => preencher(txtInv.split('\n')[0], txtRiso) }, 'Copiar para os campos abaixo'),
+      [ri, inv].some((r) => r?.concluido_em) && h('button', { class: 'leve mini', onclick: async () => {
+        if (!confirm('Reabrir os questionários para o atleta refazer? As respostas atuais ficam até ele mudar.')) return;
+        await q(sb.from('questionario_respostas').update({ concluido_em: null }).eq('atleta_id', a.id)); toast('Questionários reabertos.'); render();
+      } }, 'Reabrir para refazer')));
+  return card;
+}
+
 // ---- Lugar fixo para um PDF (Diagnóstico do atleta, Ficha Técnica da equipe). Substituir apaga o anterior.
 const SLOTS_PDF = {
   diagnostico: { titulo: 'Diagnóstico Estratégico de Performance', visivel_atleta: true, visivel_equipe: false, quem: 'Só o atleta vê (e você).' },
@@ -785,7 +914,11 @@ async function adminDiagnostico(a, corpo) {
       await q(sb.from('perfil_atleta').upsert({ atleta_id: a.id, ...v }, { onConflict: 'atleta_id' })); toast('Parte do atleta salva.');
     }, 'Salvar parte do atleta'));
   const slotDiag = await slotPdf(a, 'diagnostico');
-  poe(limpa(corpo), h('div', { class: 'card' }, h('h2', null, 'Identificação de perfil (Eneagrama)'),
+  const cardQ = await cartaoQuestionarios(a, (inv, riso) => {
+    const f = corpo.querySelector('form textarea[name=investigando]')?.form; if (!f) return;
+    if (inv) f.elements.investigando.value = inv; if (riso) f.elements.riso_hudson.value = riso; toast('Copiado. Revise e salve o perfil.');
+  });
+  poe(limpa(corpo), cardQ, h('div', { class: 'card' }, h('h2', null, 'Identificação de perfil (Eneagrama)'),
     h('p', { class: 'mudo' }, 'Visível só para você. Profissionais, parceiros e atleta não acessam esta aba em nenhuma hipótese. Abaixo deste quadro: o PDF do Diagnóstico e a parte que o atleta vê no app, sempre sem termos do Eneagrama.'),
     formulario([
       { k: 'investigando', label: 'Investigando a Personalidade — resultado', tipo: 'textarea', linhas: 2, ph: 'Ex.: A 3 · C 7 · E 6 …' },
@@ -1209,11 +1342,20 @@ async function rotasAtleta() {
   }
   if (!a.consentimento_lgpd_em) return atletaConsentimento(a);
   if (a.status === 'pre_cadastro') return atletaCadastro(a);
+  if (rota()[1] === 'questionarios' && !a.entrevista_em) return telaQuestionarios(a);
   if (a.status === 'em_analise') {
+    const qok = await questionariosConcluidos(a);
     poe(limpa($app), h('div', { class: 'card login' }, h('h2', null, 'Cadastro recebido'),
-      h('p', null, `Obrigado, ${a.nome.split(' ')[0]}. O próximo passo é a sua entrevista de perfil com a Daiane: é nela que o seu planejamento começa.`),
-      h('div', { class: 'acoes', style: 'justify-content:center' }, h('a', { class: 'botao', href: LINK_AGENDA, target: '_blank', rel: 'noopener' }, 'Agendar minha entrevista de perfil')),
-      h('p', { class: 'mudo' }, 'Depois da entrevista, a Daiane libera o seu acesso completo. Dúvidas: WhatsApp (21) 96591-9904.'),
+      h('p', null, `Obrigado, ${a.nome.split(' ')[0]}. Agora faltam dois passos antes da sua entrevista de perfil com a Daiane, que é onde o seu planejamento começa.`),
+      h('ol', { class: 'passos' },
+        h('li', { class: 'feito' }, 'Cadastro'),
+        h('li', { class: qok ? 'feito' : 'atual' }, 'Questionários de perfil'),
+        h('li', { class: qok ? 'atual' : '' }, 'Agendar a entrevista')),
+      h('div', { class: 'acoes', style: 'justify-content:center' }, qok
+        ? h('a', { class: 'botao', href: LINK_AGENDA, target: '_blank', rel: 'noopener' }, 'Agendar minha entrevista de perfil')
+        : h('a', { class: 'botao', href: '#/eu/questionarios' }, 'Responder os questionários')),
+      h('p', { class: 'mudo' }, qok ? 'Depois da entrevista, a Daiane libera o seu acesso completo.' : 'São dois questionários curtos. O agendamento aparece assim que você concluir os dois.'),
+      h('p', { class: 'mudo' }, 'Dúvidas: WhatsApp (21) 96591-9904.'),
       h('div', { class: 'acoes', style: 'justify-content:center' }, h('button', { class: 'sec', onclick: () => { S.perfil = null; S.atleta = null; render(); } }, 'Atualizar'))));
     return;
   }
@@ -1238,10 +1380,11 @@ async function rotasAtleta() {
   ]);
   const dias = ultimo[0] ? Math.floor((Date.now() - new Date(ultimo[0].data + 'T12:00:00')) / 864e5) : null;
   const diag = await cartaoPdf(a, 'diagnostico', 'O seu perfil de performance e as orientações para este ciclo.');
+  const qok = a.entrevista_em ? true : await questionariosConcluidos(a);
   poe(limpa(corpo), diag,
     !a.entrevista_em && h('div', { class: 'card briefing-box', style: 'display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap' },
-      h('div', null, h('strong', null, 'Sua entrevista de perfil'), h('div', { class: 'mudo' }, 'É nela que o seu planejamento começa. Escolha um horário com a Daiane.')),
-      h('a', { class: 'botao', href: LINK_AGENDA, target: '_blank', rel: 'noopener' }, 'Agendar entrevista')),
+      h('div', null, h('strong', null, 'Sua entrevista de perfil'), h('div', { class: 'mudo' }, qok ? 'É nela que o seu planejamento começa. Escolha um horário com a Daiane.' : 'Antes de agendar, responda os dois questionários de perfil.')),
+      qok ? h('a', { class: 'botao', href: LINK_AGENDA, target: '_blank', rel: 'noopener' }, 'Agendar entrevista') : h('a', { class: 'botao', href: '#/eu/questionarios' }, 'Responder questionários')),
     (dias == null || dias >= 7) && h('div', { class: 'card briefing-box', style: 'display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap' },
       h('span', null, dias == null ? 'Faça o seu primeiro check-in. Leva 1 minuto.' : `Seu último check-in foi há ${dias} dias.`),
       h('a', { class: 'botao', href: '#/eu/checkin' }, 'Fazer check-in')),

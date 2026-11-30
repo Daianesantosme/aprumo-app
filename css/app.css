@@ -151,3 +151,17 @@ button:disabled { opacity: .5; cursor: wait; }
 /* v0.9 — relatórios do perfil */
 .ficha-rapida { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .9rem 1.2rem; }
 .slot-pdf input[type=file] { max-width: 18rem; }
+
+/* v0.10 — questionários */
+.passos { text-align: left; max-width: 18rem; margin: 1rem auto; padding-left: 1.4rem; }
+.passos li { margin: .3rem 0; color: var(--cinza); }
+.passos li.feito { color: var(--verde); } .passos li.feito::after { content: ' ✓'; }
+.passos li.atual { color: var(--tinta); font-weight: 600; }
+fieldset.questao { border: 1px solid var(--linha); border-radius: 8px; padding: .8rem 1rem; margin: 0 0 1rem; }
+fieldset.questao legend { font-weight: 600; padding: 0 .3rem; }
+label.opcao { display: flex; gap: .6rem; align-items: flex-start; padding: .45rem .3rem; border-radius: 6px; cursor: pointer; font-weight: normal; }
+label.opcao:hover { background: var(--fundo); }
+label.opcao input { margin-top: .25rem; flex: none; width: auto; }
+label.opcao.paragrafo span { line-height: 1.5; }
+ul.instrucoes { font-size: .9rem; color: var(--cinza); padding-left: 1.2rem; }
+ul.instrucoes li { margin-bottom: .35rem; }
