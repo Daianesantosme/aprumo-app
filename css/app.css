@@ -172,3 +172,39 @@ ul.instrucoes li { margin-bottom: .35rem; }
 .aviso-instalar { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; justify-content: center; padding: .55rem 1rem; background: #f3e7d9; color: #3b2a22; font-size: .88rem; text-align: center; }
 .aviso-instalar button { flex: none; }
 @media print { .aviso-instalar { display: none; } }
+
+/* v0.13 — celular: topo compacto, números em 2 colunas, tabelas viram cartões */
+@media (max-width: 640px) {
+  input, select, textarea { font-size: 16px; }              /* evita o zoom automático do iPhone */
+  #topo .barra { display: grid; grid-template-columns: auto 1fr; gap: .35rem .75rem; padding: .55rem .75rem .45rem; }
+  #topo .marca { font-size: 1.1rem; }
+  #topo .quem { justify-self: end; gap: .4rem; min-width: 0; }
+  #topo .quem .conta-link { max-width: 9.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #topo nav { grid-column: 1 / -1; grid-row: 2; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -.75rem; padding: 0 .75rem .1rem; }
+  #topo nav::-webkit-scrollbar { display: none; }
+  #topo nav a { white-space: nowrap; font-size: .85rem; padding: .3rem .65rem; }
+  .card { padding: .85rem .9rem; margin-bottom: .75rem; }
+  .grade { gap: .75rem; }
+  .grade.numeros { grid-template-columns: 1fr 1fr; }
+  .grade.numeros .card { margin-bottom: 0; padding: .7rem .8rem; }
+  .grade.numeros .num { font-size: 1.6rem; }
+  .grade.numeros .mudo { font-size: .8rem; line-height: 1.25; }
+  .abas { scrollbar-width: none; margin: .75rem -.75rem; padding: 0 .75rem; }
+  .abas::-webkit-scrollbar { display: none; }
+  .abas a { padding: .5rem .7rem; font-size: .92rem; }
+  h2 { font-size: 1.1rem; }
+  .acoes { flex-wrap: wrap; }
+  /* tabelas com cabeçalho: cada linha vira um cartão com rótulos */
+  .tabela.com-rotulos thead { display: none; }
+  .tabela.com-rotulos, .tabela.com-rotulos tbody, .tabela.com-rotulos tr, .tabela.com-rotulos td { display: block; width: 100%; }
+  .tabela.com-rotulos tr { border-bottom: 1px solid var(--linha); padding: .55rem 0; }
+  .tabela.com-rotulos td { border: 0; padding: .15rem 0; display: flex; gap: .6rem; justify-content: space-between; text-align: right; }
+  .tabela.com-rotulos td::before { content: attr(data-rotulo); color: var(--cinza); font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; text-align: left; flex: none; padding-top: .15rem; }
+  .tabela.com-rotulos td:first-child { font-size: 1rem; text-align: left; }
+  .tabela.com-rotulos td:first-child::before { display: none; }
+  .tabela.com-rotulos td:empty, .tabela.com-rotulos td[data-rotulo=""]::before { display: none; }
+  /* tabelas sem cabeçalho (listas curtas): células empilhadas */
+  .tabela:not(.com-rotulos) td { display: block; border: 0; padding: .1rem .25rem; }
+  .tabela:not(.com-rotulos) tr { display: block; border-bottom: 1px solid var(--linha); padding: .45rem 0; }
+  .rolar { overflow-x: visible; }
+}

@@ -328,6 +328,17 @@ function desenhaTopo() {
   if (S.session) { const b = avisoInstalar(); if (b) $topo.append(b); }
 }
 
+// ---- Tabelas no celular: cada célula recebe o nome da coluna (o CSS empilha as linhas como cartões).
+function rotulaTabelas(raiz = document) {
+  raiz.querySelectorAll('table.tabela').forEach((t) => {
+    const ths = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+    if (!ths.length) return;
+    t.classList.add('com-rotulos');
+    t.querySelectorAll('tbody tr').forEach((tr) => [...tr.children].forEach((td, i) => { if (ths[i] && !td.dataset.rotulo) td.dataset.rotulo = ths[i]; }));
+  });
+}
+new MutationObserver(() => rotulaTabelas()).observe(document.getElementById('app') || document.body, { childList: true, subtree: true });
+
 // ---- Instalar na tela inicial do celular (PWA)
 let eventoInstalar = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); eventoInstalar = e; if (S.session) desenhaTopo(); });
@@ -479,7 +490,7 @@ async function adminPainel() {
       atualizados.map((a) => h('div', { class: 'linha entre', style: 'padding:.3rem 0' }, h('span', null, h('strong', null, a.nome), h('span', { class: 'mudo' }, ' · ' + fmtDataHora(a.perfil_atualizado_em))), h('a', { href: `#/a/${a.id}/ficha` }, 'Ver ficha')))),
     paraAprovar.length > 0 && h('div', { class: 'card briefing-box' }, h('h2', null, 'Cadastros para aprovar'),
       paraAprovar.map((a) => h('div', { class: 'linha entre', style: 'padding:.4rem 0' }, h('span', { class: 'linha' }, h('strong', null, a.nome), qStatus(a.id)), h('a', { class: 'botao', href: `#/a/${a.id}/ficha` }, 'Revisar e aprovar')))),
-    h('div', { class: 'grade' },
+    h('div', { class: 'grade numeros' },
       h('div', { class: 'card' }, h('div', { class: 'num' }, ativos.length), h('div', { class: 'mudo' }, 'atletas ativos')),
       h('div', { class: 'card' }, h('div', { class: 'num' }, naoLidos.length), h('div', { class: 'mudo' }, 'relatórios para ler')),
       h('div', { class: 'card' }, h('div', { class: 'num' }, checkins.filter((c) => (c.dor ?? 0) >= 5).length), h('div', { class: 'mudo' }, 'check-ins com dor ≥ 5 (14 dias)')),
