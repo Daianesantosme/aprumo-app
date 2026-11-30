@@ -1589,7 +1589,7 @@ function planoLegivel(p, marcos, podeMarcar) {
     poe(progresso,
       h('div', { class: 'linha entre' }, h('strong', null, 'Seu caminho na temporada'), h('span', { class: 'mudo' }, `${n} de ${total} marcos · ${pct}%`)),
       h('div', { class: 'plano-barra' }, h('i', { style: `width:${pct}%` })),
-      doMes.length && h('div', { class: 'mudo', style: 'margin-top:.4rem' },
+      doMes.length > 0 && h('div', { class: 'mudo', style: 'margin-top:.4rem' },
         `Este mês (${atual.toLowerCase()}): ${doMes.filter((x) => feitos.has(x.chave)).length} de ${doMes.length} feitos.`, ' ',
         h('a', { href: '#', onclick: (e) => { e.preventDefault(); raiz.querySelector('.plano-mes.atual')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, 'Ver o mês')));
     raiz.querySelectorAll('.plano-mes').forEach((bloco) => {
@@ -1639,12 +1639,12 @@ function planoLegivel(p, marcos, podeMarcar) {
         const [nome, funcao, ...resto] = mp[2].split(/\s*·\s*/);
         const forte = /ALVO|PREPARAT/i.test(funcao || '');
         poe(sec, h('div', { class: `plano-prova${forte ? ' forte' : ''}` }, h('span', { class: 'plano-data' }, mp[1]),
-          h('div', null, h('strong', null, nome), funcao && h('span', { class: 'chip plano-funcao' }, capitaliza(funcao)), resto.length && h('div', { class: 'mudo' }, resto.join(' · ')))));
+          h('div', null, h('strong', null, nome), funcao && h('span', { class: 'chip plano-funcao' }, capitaliza(funcao)), resto.length > 0 && h('div', { class: 'mudo' }, resto.join(' · ')))));
         continue;
       }
       const md = l.match(reDiaPlano);
       if (md) { poe(sec, h('div', { class: 'plano-dia' }, h('strong', null, md[1]), h('span', null, md[2]))); continue; }
-      if (ehSubtitulo(l)) { const [cab, ...resto] = l.split(/\s[—–]\s/); poe(sec, h('h4', { class: 'plano-sub' }, capitaliza(cab), resto.length && h('span', { class: 'mudo' }, ' — ' + resto.join(' — ')))); continue; }
+      if (ehSubtitulo(l)) { const [cab, ...resto] = l.split(/\s[—–]\s/); poe(sec, h('h4', { class: 'plano-sub' }, capitaliza(cab), resto.length > 0 && h('span', { class: 'mudo' }, ' — ' + resto.join(' — ')))); continue; }
       poe(sec, h('p', null, l));
     }
     poe(raiz, sec);
