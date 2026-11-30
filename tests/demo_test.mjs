@@ -77,6 +77,13 @@ await perfil(0); await ir('#/a/a1/perfil'); { const t = txt(); console.log(t.inc
 await ir('#/a/a1/briefings'); { const t = txt(); console.log(t.includes('Ficha Técnica (PDF)') && t.includes('Instrução para os Círculos') && t.includes('serviço ainda não contratado') ? '✓ admin: Ficha Técnica + Círculos + caixas sempre visíveis' : '✗ aba direcionamento: ' + ['Ficha Técnica (PDF)','Instrução para os Círculos','serviço ainda não contratado'].map(x=>t.includes(x))); }
 await ir('#/conta'); { const t = txt(); console.log(t.includes('Minha conta') && t.includes('Criar senha') ? '✓ Minha conta com criar senha' : '✗ minha conta'); const f = d.querySelector('#app form'); f.elements.senha.value='abc'; f.elements.confirma.value='abc'; f.dispatchEvent(new w.Event('submit',{cancelable:true})); await z(100); console.log(d.getElementById('toast').textContent.includes('8 caracteres') ? '✓ senha curta recusada' : '✗ validação senha'); }
 console.log(!!d.querySelector('#topo a[href="#/conta"]') ? '✓ nome no topo leva a Minha conta' : '✗ link conta no topo');
+// 027: marcas
+await perfil(0); await ir('#/a/a1/ficha'); console.log(txt().includes('Marcas do atleta')?'✓ marcas na ficha da admin':'✗ marcas na ficha');
+{ const ed=d.querySelector('.editor-marcas'); const ins=ed.querySelectorAll('input'); ins[0].value='3:58'; [...d.querySelectorAll('#app button')].find(b=>b.textContent==='Salvar marcas').click(); await z(300); }
+await ir('#/a/a1/plano'); console.log(txt().includes('3:58')&&txt().includes('4:22/km')&&txt().includes('mais de 18 meses')?'✓ resumo das marcas no planejamento (pace, teste salvo, aviso de antiguidade)':'✗ resumo marcas '+txt().slice(0,300));
+{ await ir('#/a/a1/ficha'); const ed=d.querySelector('.editor-marcas'); ed.querySelectorAll('input')[0].value='abc'; [...d.querySelectorAll('#app button')].find(b=>b.textContent==='Salvar marcas').click(); await z(200); console.log(d.body.textContent.includes('Confira o formato do tempo')?'✓ tempo inválido barrado':'✗ validação de tempo'); }
+await perfil(4); await ir('#/eu/perfil'); console.log(d.querySelector('.editor-marcas')?'✓ atleta edita as marcas no perfil':'✗ editor no perfil do atleta'); ver('atleta perfil com marcas');
+await perfil(1); await ir('#/a/a1/visao'); console.log(txt().includes('Marcas declaradas pelo atleta')?'✓ fisio vê as marcas':'✗ marcas no profissional');
 console.log(erros.length? '\nERROS:\n'+erros.join('\n') : '\nSem erros.');
 // distâncias do catálogo preenchem km e altimetria
 await perfil(0); await ir('#/a/a1/provas'); { const f = [...d.querySelectorAll('#app form')].find((x) => x.elements.distancia_km && x.elements.nome && !x.elements.nome.value);

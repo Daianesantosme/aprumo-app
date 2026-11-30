@@ -19,3 +19,8 @@ select relogio, intervals_id from atletas;
 \set ON_ERROR_STOP 0
 \echo 'ID inválido (deve falhar):'
 update atletas set intervals_id='abc' where id=meu_atleta();
+\set ON_ERROR_STOP 1
+\echo '027: atleta informa as próprias marcas:'
+set role authenticated; set request.jwt.claim.sub = :at1;
+update atletas set marcas='{"testes":{"3k":{"tempo":"12:40","data":"2026-10"}},"rua":{"10k":{"tempo":"47:10","data":"2026-05","tipo":"oficial"}}}' where id=meu_atleta();
+select marcas->'testes'->'3k'->>'tempo' teste3k, marcas->'rua'->'10k'->>'tempo' dez from atletas;

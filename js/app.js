@@ -684,7 +684,8 @@ async function adminFicha(a, corpo) {
         await apagarArquivosAtleta(a.id);
         await q(sb.from('atletas').delete().eq('id', a.id));
         toast('Atleta apagado.'); location.hash = '#/atletas';
-      } }, 'Apagar atleta'))));
+      } }, 'Apagar atleta'))),
+    cartaoMarcasAdmin(a));
 }
 
 // LGPD: ao apagar o atleta, apaga também os arquivos dele no storage (documentos, originais de planilha).
@@ -1491,6 +1492,7 @@ async function secaoPlanos(a, corpo, admin) {
   const planos = await q(sb.from('planos').select('*').eq('atleta_id', a.id).order('periodo_inicio', { ascending: false, nullsFirst: false }));
   limpa(corpo);
   if (planos.length) poe(corpo, botaoImprimir(a, 'Planejamento'));
+  if (S.perfil?.papel !== 'atleta') { const rm = resumoMarcas(a.marcas, 'Marcas do atleta (base para o planejamento)'); if (rm) poe(corpo, rm); }
   const camposPlano = [
     { k: 'titulo', label: 'Título', req: true, ph: 'Temporada 2027' },
     { k: 'periodo_inicio', label: 'Início', tipo: 'date' },
@@ -1812,6 +1814,7 @@ async function profAtleta(id, aba) {
       info('Contexto e histórico', pe.contexto), info('Perfil comportamental', pe.perfil_comportamental),
       pe.pontos_atencao && h('div', { class: 'alerta-box pre' }, h('strong', null, 'Pontos de atenção\n'), pe.pontos_atencao),
       info('Próximos passos', pe.proximos_passos)),
+    resumoMarcas(a.marcas),
     h('div', { class: 'grade' },
       h('div', { class: 'card' }, h('h3', null, 'Atleta'),
         info('Modalidade', MODALIDADES[a.modalidade]), info('Categoria CBAT', textoCategoria(a)), info('Tempo de corrida', tempoCorrida(a.inicio_corrida)), info('Plano', PLANOS[a.plano]),
@@ -2273,13 +2276,17 @@ function atletaCadastro(a) {
   ];
   const ini = { ...a, inicio_corrida: a.inicio_corrida ? a.inicio_corrida.slice(0, 7) : '' };
   if (a.nome?.includes('@') || a.nome === a.email?.split('@')[0]) ini.nome = '';
+  const em = editorMarcas(a.marcas);
   const f = formulario(campos, ini, async (v) => {
+    const rm = em.ler(); if (rm.erro) return toast(rm.erro, true);
+    v.marcas = rm.valor;
     v.categoria = categoriaCBAT(v.nascimento, v.sexo)?.cat || null;
     if (v.inicio_corrida) v.inicio_corrida = v.inicio_corrida.slice(0, 7) + '-01';
     await q(sb.from('atletas').update({ ...v, status: 'em_analise' }).eq('id', a.id));
     Object.assign(a, v, { status: 'em_analise' });
     toast('Cadastro enviado.'); render();
   }, 'Enviar cadastro');
+  f.querySelector('.acoes').before(em.el);
   anexaSeletorProvas(f);
   poe(limpa($app), h('div', { class: 'card', style: 'max-width:760px;margin:1rem auto' },
     h('h1', null, 'Seu cadastro na Aprumo'),
@@ -2609,6 +2616,114 @@ function anexaSeletorProvas(f) {
   });
 }
 
+// ---- Marcas do atleta: testes (1 km, 3 km), melhores tempos de rua, trail, índices e fisiológico.
+// Tudo opcional. Fica em atletas.marcas (jsonb). O atleta preenche no cadastro e no perfil; a admin também edita.
+const MARCAS_TESTES = [['1k', 'Teste de 1 km', 1], ['3k', 'Teste de 3 km', 3]];
+const MARCAS_RUA = [['5k', '5 km', 5], ['10k', '10 km', 10], ['21k', 'Meia maratona (21 km)', 21.0975], ['42k', 'Maratona (42 km)', 42.195]];
+const MARCAS_TIPO = { oficial: 'Prova oficial', treino: 'Treino com GPS' };
+const segTempo = (t) => {
+  if (!t) return null;
+  const p = String(t).trim().replace(/[hH]/g, ':').replace(/['’]/g, ':').replace(/["”]/g, '').split(':').filter((x) => x !== '').map(Number);
+  if (p.length < 2 || p.length > 3 || p.some((x) => !Number.isFinite(x) || x < 0) || p.slice(1).some((x) => x >= 60)) return null;
+  return p.reduce((s, x) => s * 60 + x, 0);
+};
+const fmtPace = (seg, km) => { if (!seg || !km) return ''; const s = Math.round(seg / km); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}/km`; };
+const fmtMes = (m) => { if (!m) return ''; const [y, mm] = m.split('-'); return `${mm}/${y}`; };
+const mesesDesde = (m) => { if (!m) return null; const [y, mm] = m.split('-').map(Number); const d = new Date(); return (d.getFullYear() - y) * 12 + (d.getMonth() + 1 - mm); };
+
+function editorMarcas(m) {
+  m = m || {};
+  const ent = (attrs) => h('input', attrs);
+  const mes = (v) => ent({ type: 'month', value: v || '' });
+  const testes = MARCAS_TESTES.map(([k, l]) => { const x = m.testes?.[k] || {}; return { k, l, tempo: ent({ value: x.tempo || '', placeholder: 'mm:ss' }), data: mes(x.data) }; });
+  const rua = MARCAS_RUA.map(([k, l]) => {
+    const x = m.rua?.[k] || {};
+    const tipo = h('select', null, h('option', { value: '' }, '—'), opcoes(MARCAS_TIPO).map(([v, t]) => h('option', { value: v }, t)));
+    tipo.value = x.tipo || '';
+    return { k, l, tempo: ent({ value: x.tempo || '', placeholder: ['5k', '10k'].includes(k) ? 'mm:ss' : 'h:mm:ss' }), data: mes(x.data), prova: ent({ value: x.prova || '', placeholder: 'Prova ou local' }), tipo };
+  });
+  const trail = [0, 1, 2].map((i) => {
+    const x = m.trail?.[i] || {};
+    return { prova: ent({ value: x.prova || '', placeholder: i === 0 ? 'Ex.: KTR Serra da Canastra' : '' }), km: ent({ type: 'number', step: 'any', min: 0, value: x.km ?? '', placeholder: 'km' }),
+      dplus: ent({ type: 'number', min: 0, value: x.dplus ?? '', placeholder: 'm' }), tempo: ent({ value: x.tempo || '', placeholder: 'h:mm:ss' }),
+      colocacao: ent({ value: x.colocacao || '', placeholder: 'Ex.: 14ª geral' }), data: mes(x.data) };
+  });
+  const utmb = ent({ value: m.indices?.utmb || '', placeholder: 'Ex.: 520 (20K)' });
+  const itra = ent({ value: m.indices?.itra || '', placeholder: 'Ex.: 480' });
+  const fcMax = ent({ type: 'number', min: 100, max: 230, value: m.fisio?.fc_max ?? '', placeholder: 'bpm' });
+  const fcLim = ent({ type: 'number', min: 80, max: 220, value: m.fisio?.fc_limiar ?? '', placeholder: 'bpm' });
+  const paceLim = ent({ value: m.fisio?.pace_limiar || '', placeholder: 'mm:ss/km' });
+  const th = (...t) => h('thead', null, h('tr', null, t.map((x) => h('th', null, x))));
+  const tab = (cab, linhas) => h('div', { class: 'rolar' }, h('table', { class: 'tabela marcas' }, cab, h('tbody', null, linhas)));
+  const sub = (t, aj) => [h('h3', { style: 'margin:1.1rem 0 .2rem' }, t), aj && h('div', { class: 'ajuda', style: 'margin-bottom:.4rem' }, aj)];
+  const el = h('div', { class: 'cheio editor-marcas', style: 'margin-top:.5rem' },
+    h('h2', { style: 'margin-bottom:.2rem' }, 'Suas marcas'),
+    h('p', { class: 'mudo', style: 'margin-top:0' }, 'Tudo opcional. Preencha o que você tiver, de preferência dos últimos 12 a 18 meses. Tempo no formato 4:05, 22:30 ou 1:45:10. Isso adianta o seu planejamento.'),
+    sub('Testes', 'Já fez teste de 1 km ou de 3 km? Informe o último.'),
+    tab(th('Teste', 'Tempo', 'Quando'), testes.map((r) => h('tr', null, h('td', null, h('strong', null, r.l)), h('td', null, r.tempo), h('td', null, r.data)))),
+    sub('Melhores tempos de rua', 'Prova oficial ou treino com GPS: indique qual.'),
+    tab(th('Distância', 'Tempo', 'Quando', 'Prova ou local', 'Oficial ou treino'), rua.map((r) => h('tr', null, h('td', null, h('strong', null, r.l)), h('td', null, r.tempo), h('td', null, r.data), h('td', null, r.prova), h('td', null, r.tipo)))),
+    sub('Melhores provas de trail', 'Até três, as que melhor mostram o seu nível hoje.'),
+    tab(th('Prova', 'Km', 'D+ (m)', 'Tempo', 'Colocação', 'Quando'), trail.map((r) => h('tr', null, h('td', { style: 'min-width:180px' }, r.prova), h('td', null, r.km), h('td', null, r.dplus), h('td', null, r.tempo), h('td', null, r.colocacao), h('td', null, r.data)))),
+    sub('Índices e frequência cardíaca', 'Se souber. UTMB Index e ITRA aparecem no seu perfil em utmb.world e itra.run.'),
+    h('div', { class: 'campos' },
+      h('div', null, h('label', null, 'UTMB Index'), utmb), h('div', null, h('label', null, 'ITRA (performance index)'), itra),
+      h('div', null, h('label', null, 'FC máxima'), fcMax), h('div', null, h('label', null, 'FC de limiar'), fcLim),
+      h('div', null, h('label', null, 'Pace de limiar'), paceLim)));
+  const ler = () => {
+    const t = (x) => x.value.trim();
+    const num = (x) => (x.value === '' ? null : Number(x.value));
+    const erros = [];
+    const checa = (val, onde) => { if (val && segTempo(val) == null) erros.push(onde); return val || null; };
+    const limpa = (o) => { for (const k of Object.keys(o)) if (o[k] == null || o[k] === '' || (typeof o[k] === 'object' && !Array.isArray(o[k]) && !Object.keys(o[k]).length)) delete o[k]; return o; };
+    const v = {
+      testes: limpa(Object.fromEntries(testes.map((r) => [r.k, limpa({ tempo: checa(t(r.tempo), r.l), data: t(r.data) || null })]))),
+      rua: limpa(Object.fromEntries(rua.map((r) => [r.k, limpa({ tempo: checa(t(r.tempo), r.l), data: t(r.data) || null, prova: t(r.prova) || null, tipo: r.tipo.value || null })]))),
+      trail: trail.map((r) => limpa({ prova: t(r.prova) || null, km: num(r.km), dplus: num(r.dplus), tempo: checa(t(r.tempo), 'trail: ' + (t(r.prova) || 'sem nome')), colocacao: t(r.colocacao) || null, data: t(r.data) || null })).filter((x) => Object.keys(x).length),
+      indices: limpa({ utmb: t(utmb) || null, itra: t(itra) || null }),
+      fisio: limpa({ fc_max: num(fcMax), fc_limiar: num(fcLim), pace_limiar: t(paceLim) || null }),
+    };
+    if (!v.trail.length) delete v.trail;
+    limpa(v);
+    if (erros.length) return { erro: `Confira o formato do tempo em: ${erros.join(', ')}. Use 4:05, 22:30 ou 1:45:10.` };
+    if (Object.keys(v).length) v.atualizado_em = new Date().toISOString();
+    return { valor: Object.keys(v).length ? v : null };
+  };
+  return { el, ler };
+}
+
+// Resumo de leitura (ficha da admin, visão do profissional, planejamento)
+function resumoMarcas(m, titulo = 'Marcas declaradas pelo atleta') {
+  if (!m || !Object.keys(m).some((k) => k !== 'atualizado_em')) return null;
+  const velho = (d) => (mesesDesde(d) > 18 ? h('span', { class: 'chip', style: 'margin-left:.3rem' }, 'mais de 18 meses') : null);
+  const linhas = [];
+  for (const [k, l, km] of MARCAS_TESTES) { const x = m.testes?.[k]; if (x?.tempo) linhas.push([l, x.tempo, fmtPace(segTempo(x.tempo), km), [fmtMes(x.data), 'teste'].filter(Boolean).join(' · '), x.data]); }
+  for (const [k, l, km] of MARCAS_RUA) { const x = m.rua?.[k]; if (x?.tempo) linhas.push([l, x.tempo, fmtPace(segTempo(x.tempo), km), [fmtMes(x.data), x.prova, MARCAS_TIPO[x.tipo]].filter(Boolean).join(' · '), x.data]); }
+  const trail = (m.trail || []).filter((x) => x.prova || x.tempo);
+  const extras = [m.indices?.utmb && `UTMB Index: ${m.indices.utmb}`, m.indices?.itra && `ITRA: ${m.indices.itra}`, m.fisio?.fc_max && `FC máx: ${m.fisio.fc_max} bpm`, m.fisio?.fc_limiar && `FC de limiar: ${m.fisio.fc_limiar} bpm`, m.fisio?.pace_limiar && `Pace de limiar: ${m.fisio.pace_limiar}`].filter(Boolean);
+  return h('div', { class: 'card' }, h('h2', null, titulo),
+    linhas.length ? h('div', { class: 'rolar' }, h('table', { class: 'tabela' }, h('thead', null, h('tr', null, ['Marca', 'Tempo', 'Pace', 'Contexto'].map((x) => h('th', null, x)))),
+      h('tbody', null, linhas.map(([l, t, p, c, d]) => h('tr', null, h('td', null, h('strong', null, l)), h('td', null, t), h('td', null, p), h('td', null, c, velho(d))))))) : null,
+    trail.length ? [h('h3', { style: 'margin:1rem 0 .3rem' }, 'Trail'), h('div', { class: 'rolar' }, h('table', { class: 'tabela' }, h('thead', null, h('tr', null, ['Prova', 'Km', 'D+', 'Tempo', 'Colocação', 'Quando'].map((x) => h('th', null, x)))),
+      h('tbody', null, trail.map((x) => h('tr', null, h('td', null, h('strong', null, x.prova || '—')), h('td', null, x.km ?? ''), h('td', null, x.dplus != null ? `${x.dplus} m` : ''), h('td', null, x.tempo || ''), h('td', null, x.colocacao || ''), h('td', null, fmtMes(x.data), velho(x.data)))))))] : null,
+    extras.length ? h('div', { class: 'linha', style: 'margin-top:.8rem' }, extras.map((e) => h('span', { class: 'chip' }, e))) : null,
+    m.atualizado_em && h('div', { class: 'mudo', style: 'font-size:.8rem;margin-top:.6rem' }, `Autodeclarado. Atualizado em ${fmtDataHora(m.atualizado_em)}.`));
+}
+
+// Cartão com editor (admin) — salva direto em atletas.marcas
+function cartaoMarcasAdmin(a) {
+  const ed = editorMarcas(a.marcas);
+  const bt = h('button', { type: 'button' }, 'Salvar marcas');
+  bt.addEventListener('click', async () => {
+    const r = ed.ler(); if (r.erro) return toast(r.erro, true);
+    bt.disabled = true;
+    try { await q(sb.from('atletas').update({ marcas: r.valor }).eq('id', a.id)); a.marcas = r.valor; toast('Marcas salvas.'); } finally { bt.disabled = false; }
+  });
+  ed.el.querySelector('h2').textContent = 'Marcas do atleta';
+  ed.el.querySelector('p').textContent = 'Preenchidas pelo atleta no cadastro ou no perfil. Você também pode completar ou corrigir aqui.';
+  return h('div', { class: 'card' }, ed.el, h('div', { class: 'acoes' }, bt));
+}
+
 // ---- Atleta: editar o próprio perfil
 async function atletaMeuPerfil(a, corpo) {
   const campos = [
@@ -2629,13 +2744,17 @@ async function atletaMeuPerfil(a, corpo) {
     { k: 'intervals_id', label: 'Seu ID no intervals.icu', ph: 'i123456', ajuda: 'Começa com "i" seguido de números. Não usa? Deixe em branco. O passo a passo está em Meu treino.' },
   ];
   const ini = { ...a, inicio_corrida: a.inicio_corrida ? a.inicio_corrida.slice(0, 7) : '' };
+  const em = editorMarcas(a.marcas);
   const fp = formulario(campos, ini, async (v) => {
+      const rm = em.ler(); if (rm.erro) return toast(rm.erro, true);
+      v.marcas = rm.valor;
       v.categoria = categoriaCBAT(v.nascimento, v.sexo)?.cat || null;
       if (v.inicio_corrida) v.inicio_corrida = v.inicio_corrida.slice(0, 7) + '-01';
       if (v.intervals_id !== undefined) { const id = normalizaIntervals(v.intervals_id); if (id === false) return toast('ID do intervals.icu inválido. Ex.: i123456', true); v.intervals_id = id; }
       await q(sb.from('atletas').update(v).eq('id', a.id));
       Object.assign(a, v); toast('Perfil atualizado.');
     }, 'Salvar alterações');
+  fp.querySelector('.acoes').before(em.el);
   anexaSeletorProvas(fp);
   const pa = await q(sb.from('perfil_atleta').select('*').eq('atleta_id', a.id).maybeSingle());
   const itens = [['motivacao', 'Motivação central'], ['tendencia_pressao', 'Tendência automática sob pressão'], ['recurso', 'Recurso mais elevado'], ['padrao_atencao', 'Padrão de atenção'], ['reacao_sobrecarga', 'Como tende a reagir sob sobrecarga'], ['sinal_abertura', 'Sinal de que está se abrindo']].filter(([k]) => pa?.[k]);
