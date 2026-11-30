@@ -186,6 +186,13 @@ function traduzErro(m = '') {
   if (/row-level security/i.test(m)) return 'Sem permissão para esta ação.';
   if (/duplicate key/i.test(m)) return 'Já existe um registro com esses dados.';
   if (/rate limit/i.test(m)) return 'Muitas tentativas. Aguarde alguns minutos e tente de novo.';
+  if (/invalid login credentials/i.test(m)) return 'E-mail ou senha incorretos. Ainda não criou uma senha? Entre com o código por e-mail.';
+  if (/token has expired|otp.*(expired|invalid)|invalid.*(otp|token)/i.test(m)) return 'Código inválido ou vencido. Peça um novo.';
+  if (/password should be at least/i.test(m)) return 'A senha precisa ter pelo menos 8 caracteres.';
+  if (/should be different from the old/i.test(m)) return 'A nova senha precisa ser diferente da atual.';
+  if (/weak|pwned|leaked/i.test(m)) return 'Essa senha é fraca ou já apareceu em vazamentos. Escolha outra.';
+  if (/reauthenticat/i.test(m)) return 'Por segurança, saia e entre de novo com o código por e-mail antes de mudar a senha.';
+  if (/email not confirmed/i.test(m)) return 'Seu e-mail ainda não foi confirmado. Entre com o código por e-mail.';
   if (/not authorized|not_authorized/i.test(m)) return 'O envio do link de acesso ainda não está liberado para este e-mail. Avise a Daiane pelo WhatsApp (21) 96591-9904.';
   return m;
 }
@@ -290,6 +297,7 @@ async function render() {
     await carregarPerfil();
     desenhaTopo();
     const p = S.perfil;
+    if (rota()[0] === 'conta') return telaConta();
     if (!p || p.papel === 'pendente' || !p.ativo) return telaPendente();
     if (p.papel === 'admin') return rotasAdmin();
     if (p.papel === 'profissional') return rotasProfissional();
@@ -314,27 +322,95 @@ function desenhaTopo() {
     h('a', { class: 'marca', href: '#/' }, h('span', null, '[ '), 'aprumo', h('span', null, ' ]')),
     h('nav', null, links.map(([k, l]) => h('a', { href: '#/' + k, class: r === k || (k === '' && (r === '' || r === 'a')) ? 'ativo' : '' }, l))),
     S.session && h('div', { class: 'quem' },
-      h('span', null, p?.nome || S.session.user.email),
+      h('a', { href: '#/conta', class: 'conta-link', title: 'Minha conta: senha de acesso' }, p?.nome || S.session.user.email),
       h('button', { class: 'mini', onclick: async () => { await sb.auth.signOut(); location.hash = '#/'; } }, 'Sair'))));
 }
 
 // ---------------------------------------------------------------------
 // Login e telas de acesso
 // ---------------------------------------------------------------------
-function telaLogin() {
+function telaLogin(modo = 'codigo') {
   const barras = h('div', { class: 'barras' }, [46, 70, 32, 58].map((w) => h('i', { style: `width:${w}px` })));
-  const msg = h('p', { class: 'mudo' });
-  const f = formulario([{ k: 'email', label: 'Seu e-mail', tipo: 'email', req: true, cheio: true, ph: 'nome@email.com' }], {}, async ({ email }) => {
-    const { error } = await sb.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true },
-    });
-    if (error) return toast(traduzErro(error.message), true);
-    poe(limpa(msg), 'Enviamos um link de acesso para ', h('strong', null, email), '. Abra no mesmo aparelho. Se não chegar em alguns minutos, olhe o spam.');
-  }, 'Receber link de acesso');
+  const corpo = h('div');
+  const abas = h('div', { class: 'login-abas' },
+    h('button', { type: 'button', class: modo === 'codigo' ? 'ativo' : '', onclick: () => telaLogin('codigo') }, 'Código por e-mail'),
+    h('button', { type: 'button', class: modo === 'senha' ? 'ativo' : '', onclick: () => telaLogin('senha') }, 'Senha'));
   poe(limpa($app), h('div', { class: 'login card' }, barras,
     h('div', { class: 'marca-grande' }, h('span', null, '[ '), 'aprumo', h('span', null, ' ]')),
-    h('p', { class: 'mudo' }, 'Entre uma conquista e outra, existe um plano.'), f, msg));
+    h('p', { class: 'mudo' }, 'Entre uma conquista e outra, existe um plano.'), abas, corpo));
+  if (modo === 'senha') return loginSenha(corpo);
+  return loginCodigo(corpo);
+}
+
+// Passo 1: e-mail → envia o código (o e-mail também traz o botão). Passo 2: digita o código aqui mesmo.
+function loginCodigo(corpo, emailIni = '') {
+  const f = formulario([{ k: 'email', label: 'Seu e-mail', tipo: 'email', req: true, cheio: true, ph: 'nome@email.com' }], { email: emailIni }, async ({ email }) => {
+    email = email.trim().toLowerCase();
+    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
+    if (error) return toast(traduzErro(error.message), true);
+    passoCodigo(corpo, email);
+  }, 'Receber código');
+  poe(limpa(corpo), f, h('p', { class: 'mudo', style: 'font-size:.85rem' }, 'Enviamos um código para o seu e-mail. Sem senha para lembrar.'));
+}
+
+function passoCodigo(corpo, email) {
+  const cod = h('input', { inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 10, placeholder: '000000', class: 'campo-codigo', required: true });
+  const bt = h('button', { type: 'submit' }, 'Entrar');
+  const f = h('form', null,
+    h('p', null, 'Enviamos um código para ', h('strong', null, email), '. Digite aqui:'),
+    cod, h('div', { class: 'acoes', style: 'justify-content:center' }, bt));
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const token = cod.value.replace(/\D/g, '');
+    if (token.length < 6) return toast('Digite o código completo.', true);
+    bt.disabled = true;
+    try {
+      let { error } = await sb.auth.verifyOtp({ email, token, type: 'email' });
+      if (error) ({ error } = await sb.auth.verifyOtp({ email, token, type: 'signup' }));
+      if (error) return toast(traduzErro(error.message), true);
+      location.hash = '#/';
+    } finally { bt.disabled = false; }
+  });
+  poe(limpa(corpo), f,
+    h('p', { class: 'mudo', style: 'font-size:.85rem' }, 'Também dá para tocar no botão do e-mail. Não chegou? Olhe o spam ou ',
+      h('a', { href: '#', onclick: (e) => { e.preventDefault(); loginCodigo(corpo, email); } }, 'peça outro código'), '.'));
+  cod.focus();
+}
+
+function loginSenha(corpo) {
+  const f = formulario([
+    { k: 'email', label: 'Seu e-mail', tipo: 'email', req: true, cheio: true, ph: 'nome@email.com' },
+    { k: 'senha', label: 'Senha', tipo: 'password', req: true, cheio: true },
+  ], {}, async ({ email, senha }) => {
+    const { error } = await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: senha });
+    if (error) return toast(traduzErro(error.message), true);
+    location.hash = '#/';
+  }, 'Entrar');
+  poe(limpa(corpo), f, h('p', { class: 'mudo', style: 'font-size:.85rem' }, 'Esqueceu a senha ou ainda não criou uma? ',
+    h('a', { href: '#', onclick: (e) => { e.preventDefault(); telaLogin('codigo'); } }, 'Entre com o código por e-mail'), ' e crie uma nova em Minha conta.'));
+}
+
+// ---- Minha conta (todos os perfis): criar ou trocar a senha
+function telaConta() {
+  const email = S.session.user.email;
+  const temSenha = !!S.session.user.user_metadata?.tem_senha;
+  const f = formulario([
+    { k: 'senha', label: temSenha ? 'Nova senha' : 'Criar senha', tipo: 'password', req: true, ajuda: 'Pelo menos 8 caracteres. Misture letras e números.' },
+    { k: 'confirma', label: 'Repita a senha', tipo: 'password', req: true },
+  ], {}, async ({ senha, confirma }) => {
+    if (senha.length < 8) return toast('A senha precisa ter pelo menos 8 caracteres.', true);
+    if (senha !== confirma) return toast('As duas senhas não são iguais.', true);
+    const { error } = await sb.auth.updateUser({ password: senha, data: { tem_senha: true } });
+    if (error) return toast(traduzErro(error.message), true);
+    toast('Senha salva. Na próxima vez, entre pela aba Senha.');
+    location.hash = '#/';
+  }, temSenha ? 'Trocar senha' : 'Criar senha');
+  poe(limpa($app), h('div', { class: 'card', style: 'max-width:520px;margin:1rem auto' },
+    h('h1', null, 'Minha conta'),
+    h('p', null, 'E-mail de acesso: ', h('strong', null, email)),
+    h('p', { class: 'mudo' }, temSenha ? 'Você já tem senha. Pode trocar abaixo.' : 'Hoje você entra com o código enviado por e-mail. Se preferir, crie uma senha: o código continua funcionando.'),
+    f));
+  f.querySelectorAll('input[type=password]').forEach((i) => i.setAttribute('autocomplete', 'new-password'));
 }
 
 function telaPendente() {
@@ -629,6 +705,7 @@ async function adminBriefings(a, corpo) {
       { k: 'pontos_atencao', label: 'Pontos de atenção para o acompanhamento', tipo: 'textarea', linhas: 5 },
       { k: 'proximos_passos', label: 'Próximos passos no acompanhamento', tipo: 'textarea', linhas: 4 },
     ], pe || {}, async (v) => {
+      if (!liberaTextoEquipe(...Object.values(v).filter((x) => typeof x === 'string'))) return;
       await q(sb.from('perfil_equipe').upsert({ atleta_id: a.id, ...v }, { onConflict: 'atleta_id' })); toast('Perfil para a equipe salvo.');
     }, 'Salvar perfil para a equipe')),
     h('h2', { style: 'margin-top:1.4rem' }, 'Instruções específicas por profissional'),
@@ -639,6 +716,7 @@ async function adminBriefings(a, corpo) {
     poe(corpo, h('div', { class: 'card' }, h('div', { class: 'linha entre' }, chipArea(area), b && h('span', { class: 'mudo' }, `Atualizado em ${fmtDataHora(b.atualizado_em)}`)),
       formulario([{ k: 'conteudo', label: 'Briefing', tipo: 'textarea', linhas: 6, ph: 'Ex.: Treinos de alta exigência rendem mais em grupo. Explique o porquê de cada ajuste; ordem sem motivo gera resistência.' }],
         b || {}, async (v) => {
+          if (!liberaTextoEquipe(v.conteudo)) return;
           await q(sb.from('briefings').upsert({ atleta_id: a.id, area, conteudo: v.conteudo || '' }, { onConflict: 'atleta_id,area' }));
           toast('Briefing salvo.');
         }, 'Salvar briefing')));
@@ -732,6 +810,17 @@ async function adminEquipe() {
 // =====================================================================
 // SEÇÕES COMPARTILHADAS
 // =====================================================================
+// ---- Eneagrama: o atleta nunca vê tipo, asa ou subtipo. Só a descrição comportamental.
+// Antes de salvar um texto que o atleta vai ler, procura menções técnicas e pede confirmação.
+const RX_ENEAGRAMA = /\beneagrama\b|\beneatipo|\btipo\s*[1-9]\b|\b[1-9]\s*w\s*[1-9]\b|\basa\s*[1-9]\b|\bsubtipo\b|\bsexual\s*[1-9]|\bsocial\s*[1-9]|\bconservação\s*[1-9]|\bautopreserva|\b(SX|SO|SP|AU)\s*[1-9]\b|\b[1-9]\s*(SX|SO|SP)\b|\bcontratipo/i;
+function liberaTexto(quem, ...textos) {
+  const achado = textos.filter(Boolean).join('\n').match(RX_ENEAGRAMA);
+  if (!achado) return true;
+  return confirm(`Este texto vai aparecer para ${quem} e cita "${achado[0]}".\n\nO perfil exato do Eneagrama (tipo, asa, subtipo) fica só com você. Para atleta e profissionais, só a descrição do comportamento.\n\nOK = salvar assim mesmo. Cancelar = voltar e ajustar.`);
+}
+const liberaTextoAtleta = (...t) => liberaTexto('o atleta', ...t);
+const liberaTextoEquipe = (...t) => liberaTexto('a equipe', ...t);
+
 async function secaoPlanos(a, corpo, admin) {
   const planos = await q(sb.from('planos').select('*').eq('atleta_id', a.id).order('periodo_inicio', { ascending: false, nullsFirst: false }));
   limpa(corpo);
@@ -741,11 +830,12 @@ async function secaoPlanos(a, corpo, admin) {
     { k: 'periodo_inicio', label: 'Início', tipo: 'date' },
     { k: 'periodo_fim', label: 'Fim', tipo: 'date' },
     { k: 'conteudo', label: 'Planejamento', tipo: 'textarea', linhas: 14, ph: 'Objetivo, provas-alvo, fases do ciclo, prioridades por pilar (Corpo, Mente, Direção, Conexão), marcos de revisão.' },
-    { k: 'visivel_atleta', label: 'Visível para o atleta', tipo: 'check', padrao: true },
+    { k: 'visivel_atleta', label: 'Visível para o atleta', tipo: 'check', padrao: true, ajuda: 'O atleta lê este texto: descreva o comportamento, sem tipo, asa ou subtipo do Eneagrama.' },
   ];
   if (admin) {
     const novo = h('div', { class: 'card', style: 'display:none' }, h('h2', null, 'Novo planejamento'),
       formulario(camposPlano, { visivel_atleta: true, titulo: PLANOS[a.plano] || '' }, async (v) => {
+        if (v.visivel_atleta && !liberaTextoAtleta(v.titulo, v.conteudo)) return;
         await q(sb.from('planos').insert({ atleta_id: a.id, ...v })); toast('Planejamento criado.'); secaoPlanos(a, corpo, admin);
       }, 'Criar'));
     poe(corpo, h('div', { class: 'acoes', style: 'margin:0 0 1rem' }, h('button', { onclick: () => (novo.style.display = 'block') }, '+ Novo planejamento')), novo);
@@ -761,6 +851,7 @@ async function secaoPlanos(a, corpo, admin) {
       h('div', { class: 'pre', style: 'margin-top:.75rem' }, p.conteudo || ''),
       h('div', { class: 'mudo', style: 'margin-top:.5rem;font-size:.8rem' }, `Atualizado em ${fmtDataHora(p.atualizado_em)}`));
     const editar = () => poe(limpa(card), formulario(camposPlano, p, async (v) => {
+      if (v.visivel_atleta && !liberaTextoAtleta(v.titulo, v.conteudo)) return;
       await q(sb.from('planos').update(v).eq('id', p.id)); Object.assign(p, v); toast('Salvo.'); ver();
     }, 'Salvar', h('span', null,
       h('button', { type: 'button', class: 'leve', onclick: ver }, 'Cancelar'), ' ',
@@ -845,12 +936,13 @@ async function secaoRelatorios(a, corpo, { podeEscrever, areas, admin = S.perfil
         { k: 'resumo', label: 'Resumo do atendimento', tipo: 'textarea', linhas: 3, req: true },
         ...CAMPOS_RELATORIO[area].map(([k, l]) => ({ k: 'c_' + k, label: l, tipo: 'textarea', linhas: 2 })),
         { k: 'alertas', label: 'Alerta para a equipe (opcional)', tipo: 'textarea', linhas: 2, ph: 'Algo que treinador, fisio ou nutri precisam saber já.' },
-        { k: 'compartilhar_equipe', label: 'A equipe do atleta pode ver', tipo: 'check', padrao: true },
-        { k: 'visivel_atleta', label: 'O atleta pode ver', tipo: 'check', padrao: false },
+        { k: 'compartilhar_equipe', label: 'A equipe do atleta pode ver', tipo: 'check', padrao: true, ajuda: 'Equipe e atleta veem só a descrição do comportamento, nunca o tipo exato do Eneagrama.' },
+        { k: 'visivel_atleta', label: 'O atleta pode ver', tipo: 'check', padrao: false, ajuda: 'Se marcar, não cite tipo, asa ou subtipo do Eneagrama.' },
       ];
       poe(caixa, formulario(campos, { data_atendimento: hoje(), compartilhar_equipe: true, visivel_atleta: false }, async (v) => {
         const extra = {};
         for (const [k] of CAMPOS_RELATORIO[area]) if (v['c_' + k]) extra[k] = v['c_' + k];
+        if ((v.visivel_atleta || v.compartilhar_equipe) && !liberaTexto(v.visivel_atleta ? 'o atleta' : 'a equipe', v.resumo, v.alertas, ...Object.values(extra))) return;
         await q(sb.from('relatorios').insert({
           atleta_id: a.id, area, data_atendimento: v.data_atendimento, resumo: v.resumo, campos: extra,
           alertas: v.alertas, compartilhar_equipe: v.compartilhar_equipe, visivel_atleta: v.visivel_atleta,
@@ -886,6 +978,7 @@ async function secaoDocumentos(a, corpo, { podeEnviar, admin = S.perfil.papel ==
     const f = formulario(campos, { tipo: ehAtleta ? 'exame' : 'outro', area: minhasAreas()[0] || '', visivel_atleta: true, visivel_equipe: true }, async (v) => {
       const file = arquivo.files[0];
       if (!file && !v.link) return toast('Escolha um arquivo ou cole um link.', true);
+      if (!ehAtleta && (v.visivel_atleta || v.visivel_equipe) && !liberaTexto(v.visivel_atleta ? 'o atleta' : 'a equipe', v.titulo, file?.name)) return;
       if (v.link && !seguroHttps(v.link)) return toast('O link precisa começar com https://', true);
       if (file && file.size > 20 * 1024 * 1024) return toast('Arquivo maior que 20 MB.', true);
       let caminho = null;
@@ -1207,6 +1300,7 @@ async function secaoParceirosAtleta(a, corpo) {
       h('div', { class: 'linha entre' }, h('div', { class: 'linha' }, v.perfis?.area && chipArea(v.perfis.area), h('strong', null, v.perfis?.nome || '—'), v.perfis?.organizacao && h('span', { class: 'mudo' }, v.perfis.organizacao), !v.ativo && h('span', { class: 'chip' }, 'desativado')),
         h('button', { class: 'leve mini', onclick: async () => { await q(sb.from('parceiros_atleta').update({ ativo: !v.ativo }).eq('id', v.id)); adminEquipeAtleta(a, corpo); } }, v.ativo ? 'Desativar acesso' : 'Reativar')),
       formulario([{ k: 'resumo', label: 'Resumo que o parceiro vê', tipo: 'textarea', linhas: 4, ph: 'Objetivo, fase atual, provas-alvo, o que você precisa que ele observe.' }], v, async (val) => {
+        if (!liberaTexto('o parceiro externo', val.resumo)) return;
         await q(sb.from('parceiros_atleta').update({ resumo: val.resumo || '' }).eq('id', v.id)); toast('Resumo salvo.');
       }, 'Salvar resumo')));
   }

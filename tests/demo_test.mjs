@@ -39,6 +39,15 @@ await perfil(5); ver('atleta novo: LGPD'); const ch=d.getElementById('aceite'); 
 await z(200); console.log(d.querySelector('#app select option') && txt().includes('Escolher uma prova da lista')?'✓ lista de provas no cadastro':'✗ lista de provas no cadastro'); const fc2=d.querySelector('#app form'); const set=(k,v)=>{fc2.elements[k].value=v}; set('nome','Lucas Ribeiro'); set('telefone','21999990000'); set('nascimento','1990-05-05'); set('sexo','M'); set('modalidade','asfalto'); set('inicio_corrida','2020-03'); set('provas_alvo','Corrida X'); set('relato_livre','Quero voltar a correr sem dor');
 fc2.dispatchEvent(new w.Event('submit',{cancelable:true})); await z(300); ver('atleta novo: enviado'); console.log(txt().includes('Cadastro recebido')?'✓ atleta enviou cadastro':'✗ envio cadastro');
 await perfil(6); ver('pendente'); await perfil(7); ver('deslogado');
+// login por código e senha
+{ const t = txt(); console.log(t.includes('Código por e-mail') && t.includes('Senha') ? '✓ login com abas código/senha' : '✗ abas de login'); }
+{ const f = d.querySelector('#app form'); f.elements.email.value = 'x@y.com'; f.dispatchEvent(new w.Event('submit', { cancelable: true })); await z(200);
+  const c = d.querySelector('.campo-codigo'); console.log(c ? '✓ passo do código aparece' : '✗ passo do código');
+  if (c) { c.value = '000000'; c.form.dispatchEvent(new w.Event('submit', { cancelable: true })); await z(200); console.log(d.getElementById('toast').textContent.includes('Código inválido') ? '✓ código errado traduzido' : '✗ erro do código: ' + d.getElementById('toast').textContent); } }
+{ [...d.querySelectorAll('.login-abas button')].find((b) => b.textContent === 'Senha').click(); await z(100);
+  const f = d.querySelector('#app form'); f.elements.email.value = 'x@y.com'; f.elements.senha.value = 'errada'; f.dispatchEvent(new w.Event('submit', { cancelable: true })); await z(200);
+  console.log(d.getElementById('toast').textContent.includes('E-mail ou senha incorretos') ? '✓ senha errada traduzida' : '✗ erro senha: ' + d.getElementById('toast').textContent); }
+
 await perfil(0); console.log(txt().includes('Cadastros para aprovar')?'✓ admin vê cadastros para aprovar':'✗ aprovação no painel');
 await ir('#/a/a4/ficha'); ver('admin ficha em análise'); console.log(txt().includes('Cadastro enviado pelo atleta')?'✓ banner de aprovação':'✗ banner');
 await ir('#/a/a1/briefings'); ver('admin perfil equipe');
@@ -46,4 +55,13 @@ await ir('#/atletas'); [...d.querySelectorAll('#app button')].find(b=>b.textCont
 const fi=[...d.querySelectorAll('#app form')].find(f=>f.elements.email && !f.elements.nascimento); fi.elements.email.value='teste@x.com'; fi.elements.telefone.value='21988887777'; fi.dispatchEvent(new w.Event('submit',{cancelable:true})); await z(300);
 console.log(txt().includes('Convite pronto')?'✓ convite gerado':'✗ convite');
 await perfil(0); ver('admin painel (com atualização)'); console.log(txt().includes('Teste de envio') ? '✓ admin vê atualização do parceiro' : '✗ admin não vê atualização');
+
+// trava do Eneagrama: texto para a equipe citando o tipo pede confirmação
+{ let perguntou = ''; w.confirm = (m) => { perguntou = m; return false; };
+  await ir('#/a/a1/briefings'); const f = [...d.querySelectorAll('#app form')].find((x) => x.elements.perfil_comportamental);
+  if (f) { f.elements.perfil_comportamental.value = 'Tipo 6 com asa 5, sexual'; f.dispatchEvent(new w.Event('submit', { cancelable: true })); await z(150); }
+  console.log(perguntou.includes('Tipo 6') ? '✓ trava do Eneagrama pergunta antes de salvar para a equipe' : '✗ trava do Eneagrama (form: ' + !!f + ')');
+  w.confirm = () => true; }
+await ir('#/conta'); { const t = txt(); console.log(t.includes('Minha conta') && t.includes('Criar senha') ? '✓ Minha conta com criar senha' : '✗ minha conta'); const f = d.querySelector('#app form'); f.elements.senha.value='abc'; f.elements.confirma.value='abc'; f.dispatchEvent(new w.Event('submit',{cancelable:true})); await z(100); console.log(d.getElementById('toast').textContent.includes('8 caracteres') ? '✓ senha curta recusada' : '✗ validação senha'); }
+console.log(!!d.querySelector('#topo a[href="#/conta"]') ? '✓ nome no topo leva a Minha conta' : '✗ link conta no topo');
 console.log(erros.length? '\nERROS:\n'+erros.join('\n') : '\nSem erros.');

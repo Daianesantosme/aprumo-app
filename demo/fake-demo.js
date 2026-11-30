@@ -190,7 +190,11 @@ const client = {
   auth: {
     getSession: async () => ({ data: { session: uid ? { user: { id: uid, email: eu()?.email } } : null } }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
-    signInWithOtp: async () => ({ error: null }), signOut: async () => { uid = null; return { error: null }; },
+    signInWithOtp: async () => ({ error: null }),
+    verifyOtp: async ({ token }) => ({ error: token === '123456' ? null : { message: 'Token has expired or is invalid' } }),
+    signInWithPassword: async ({ password }) => ({ error: password === 'certa123' ? null : { message: 'Invalid login credentials' } }),
+    updateUser: async () => ({ error: null }),
+    signOut: async () => { uid = null; return { error: null }; },
   },
   from: builder,
   rpc: async (nome, args = {}) => {

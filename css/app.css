@@ -140,3 +140,10 @@ button:disabled { opacity: .5; cursor: wait; }
 /* v0.7 — áreas acumuladas */
 .areas-sel { display: flex; flex-wrap: wrap; gap: .25rem .9rem; }
 .mini-check { font-size: .85rem; margin: 0; white-space: nowrap; }
+
+/* v0.8 — login por código e senha */
+.login-abas { display: flex; gap: .25rem; justify-content: center; margin: 1rem 0 .5rem; }
+.login-abas button { background: transparent; color: var(--cinza); border: 1px solid var(--linha); padding: .4rem .9rem; border-radius: 999px; font-weight: 500; }
+.login-abas button.ativo { background: var(--terra); color: #fff; border-color: var(--terra); }
+.campo-codigo { font-size: 1.6rem; letter-spacing: .4em; text-align: center; max-width: 14rem; margin: .5rem auto; display: block; }
+.conta-link { color: #fff; text-decoration: none; border-bottom: 1px dotted rgba(255,255,255,.6); }
