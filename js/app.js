@@ -536,7 +536,7 @@ async function adminAtletas() {
     lista.some((a) => a.status === 'em_analise') && h('div', { class: 'card briefing-box' }, h('strong', null, 'Cadastros aguardando sua aprovação: '),
       lista.filter((a) => a.status === 'em_analise').map((a, i) => h('span', null, i ? ', ' : '', h('a', { href: `#/a/${a.id}/ficha` }, a.nome)))),
     h('div', { class: 'card rolar' }, lista.length ? h('table', { class: 'tabela' },
-      h('thead', null, h('tr', null, ['Nome', 'Plano', 'Condição', 'Modalidade', 'Status', 'Acesso'].map((t) => h('th', null, t)))),
+      h('thead', null, h('tr', null, ['Nome', 'Acompanhamento', 'Condição', 'Modalidade', 'Status', 'Acesso'].map((t) => h('th', null, t)))),
       h('tbody', null, lista.map((a) => h('tr', { class: 'click', onclick: () => (location.hash = `#/a/${a.id}/ficha`) },
         h('td', null, h('strong', null, a.nome)), h('td', null, PLANOS[a.plano] || '—'), h('td', null, CONDICOES[a.condicao] || '—'),
         h('td', null, MODALIDADES[a.modalidade] || '—'), h('td', null, STATUS[a.status]),
@@ -1814,21 +1814,25 @@ async function cartaoServicos(a) {
 // ---- Roteiro do atleta (o trabalho da Daiane, em ordem)
 async function roteiroAtleta(a) {
   const conta = async (t, extra = (x) => x) => { const { data } = await extra(sb.from(t).select('*').eq('atleta_id', a.id)).limit(1); return (data || []).length > 0; };
-  const [serv, equipe, perfil, brief, plano, provas, rel] = await Promise.all([
+  const [serv, equipe, perfil, brief, plano, provas, rel, quest, { data: dir }] = await Promise.all([
     conta('atleta_produtos'), conta('vinculos', (x) => x.eq('ativo', true)), conta('diagnosticos'), conta('briefings'),
     conta('planos'), conta('provas'), conta('relatorios', (x) => x.in('area', AREAS_DAIANE)),
+    sb.from('questionario_respostas').select('questionario').eq('atleta_id', a.id).not('concluido_em', 'is', null).then(({ data }) => (data || []).length >= 2),
+    sb.rpc('direitos', { p_atleta: a.id }),
   ]);
+  const tem = (x) => (dir || []).includes(x);
   const passos = [
     ['ficha', 'Cadastro e ficha', !!(a.nascimento && (a.objetivo || a.provas_alvo || a.historico))],
+    ['perfil', 'Questionários', quest],
     ['perfil', 'Entrevista de perfil', !!a.entrevista_em],
     ['servicos', 'Serviços contratados', serv],
     ['perfil', 'Perfil (Eneagrama)', perfil],
     ['briefings', 'Perfil e direcionamento da equipe', brief],
-    ['equipe', 'Equipe vinculada', equipe],
+    AREAS_EQUIPE.some(tem) && ['equipe', 'Equipe vinculada', equipe],
     ['plano', 'Planejamento', plano],
     ['provas', 'Provas e estratégia', provas],
-    ['relatorios', 'Pilar Mental e acompanhamento', rel],
-  ];
+    tem('mentoria') && ['relatorios', 'Pilar Mental e acompanhamento', rel],
+  ].filter(Boolean);
   return h('div', { class: 'card nao-imprime', style: 'margin-top:.75rem' }, h('div', { class: 'mudo', style: 'font-size:.8rem;font-weight:600;margin-bottom:.4rem' }, 'ROTEIRO DO ATLETA'),
     h('div', { class: 'linha' }, passos.map(([aba, rot, ok], i) => h('a', { href: `#/a/${a.id}/${aba}`, class: 'chip', style: `text-decoration:none;${ok ? 'background:#E2EFE8;color:var(--verde)' : ''}` }, `${ok ? '✓' : i + 1 + '.'} ${rot}`))),
     !a.entrevista_em && h('div', { class: 'linha', style: 'margin-top:.6rem' }, h('span', { class: 'mudo', style: 'font-size:.85rem' }, 'Entrevista feita? Marque para tirar o convite de agendamento da tela do atleta.'),
