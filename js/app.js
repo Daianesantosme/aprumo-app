@@ -129,7 +129,7 @@ function tempoCorrida(d) {
 }
 const textoCategoria = (a) => { const c = categoriaCBAT(a.nascimento, a.sexo); return c ? `${c.cat} (${c.idade} anos em ${c.ano})` : null; };
 
-const TIPOS_DOC = { planilha: 'Planilha de treino', dieta: 'Dieta', laudo: 'Laudo', exame: 'Exame', relatorio: 'Relatório', plano_prova: 'Plano de prova', outro: 'Outro' };
+const TIPOS_DOC = { planilha: 'Planilha de treino', dieta: 'Dieta', laudo: 'Laudo', exame: 'Exame', relatorio: 'Relatório', plano_prova: 'Plano de prova', diagnostico: 'Diagnóstico Estratégico de Performance', ficha_tecnica: 'Ficha Técnica', outro: 'Outro' };
 
 const TEXTO_LGPD = `Autorizo a Aprumo Endurance a tratar os meus dados pessoais, inclusive dados de saúde, com a finalidade de planejar e acompanhar a minha preparação esportiva.
 
@@ -690,11 +690,54 @@ async function adminEquipeAtleta(a, corpo) {
       h('td', { class: 'mudo' }, `${fmtData(v.inicio)} a ${fmtData(v.fim)}`), h('td', { class: 'mudo' }, v.motivo_troca || '')))))));
 }
 
+// ---- Lugar fixo para um PDF (Diagnóstico do atleta, Ficha Técnica da equipe). Substituir apaga o anterior.
+const SLOTS_PDF = {
+  diagnostico: { titulo: 'Diagnóstico Estratégico de Performance', visivel_atleta: true, visivel_equipe: false, quem: 'Só o atleta vê (e você).' },
+  ficha_tecnica: { titulo: 'Ficha Técnica', visivel_atleta: false, visivel_equipe: true, quem: 'Só os profissionais vinculados veem (e você). O atleta não vê.' },
+};
+async function slotPdf(a, tipo) {
+  const cfg = SLOTS_PDF[tipo];
+  const caixa = h('div', { class: 'card slot-pdf' });
+  const desenha = async () => {
+    const docs = await q(sb.from('documentos').select('*').eq('atleta_id', a.id).eq('tipo', tipo).order('criado_em', { ascending: false }));
+    const atual = docs[0];
+    const arq = h('input', { type: 'file', accept: 'application/pdf,.pdf' });
+    const bt = h('button', { class: 'sec mini', onclick: async () => {
+      const file = arq.files[0];
+      if (!file) return toast('Escolha o PDF.', true);
+      if (!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)) return toast('Envie em PDF.', true);
+      bt.disabled = true;
+      try {
+        const caminho = await enviarArquivo(`${a.id}/relatorios`, file); if (!caminho) return;
+        const { error } = await sb.from('documentos').insert({ atleta_id: a.id, tipo, titulo: `${cfg.titulo} — ${a.nome}`, caminho, visivel_atleta: cfg.visivel_atleta, visivel_equipe: cfg.visivel_equipe });
+        if (error) { await sb.storage.from('documentos').remove([caminho]); return toast(traduzErro(error.message), true); }
+        for (const d of docs) { await sb.from('documentos').delete().eq('id', d.id); if (d.caminho) await sb.storage.from('documentos').remove([d.caminho]); }
+        toast(`${cfg.titulo} enviado.`); desenha();
+      } finally { bt.disabled = false; }
+    } }, atual ? 'Substituir PDF' : 'Enviar PDF');
+    poe(limpa(caixa), h('div', { class: 'linha entre' },
+      h('div', null, h('strong', null, `${cfg.titulo} (PDF)`), h('div', { class: 'mudo', style: 'font-size:.85rem' }, cfg.quem),
+        atual ? h('div', { class: 'mudo', style: 'font-size:.85rem' }, `Enviado em ${fmtDataHora(atual.criado_em)}`) : h('div', { class: 'mudo', style: 'font-size:.85rem' }, 'Nenhum PDF enviado ainda.')),
+      atual && h('button', { class: 'leve mini', onclick: () => abrirArquivo(atual) }, 'Abrir')),
+      h('div', { class: 'linha', style: 'margin-top:.5rem' }, arq, bt));
+  };
+  await desenha();
+  return caixa;
+}
+// Cartão de leitura do PDF para quem pode ver (atleta ou profissional).
+async function cartaoPdf(a, tipo, texto) {
+  const docs = await q(sb.from('documentos').select('*').eq('atleta_id', a.id).eq('tipo', tipo).order('criado_em', { ascending: false }).limit(1));
+  if (!docs[0]) return null;
+  return h('div', { class: 'card briefing-box', style: 'display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap' },
+    h('div', null, h('strong', null, SLOTS_PDF[tipo].titulo), h('div', { class: 'mudo' }, texto)),
+    h('button', { class: 'botao', onclick: () => abrirArquivo(docs[0]) }, 'Abrir PDF'));
+}
+
 async function adminBriefings(a, corpo) {
   const [lista, dir] = await Promise.all([q(sb.from('briefings').select('*').eq('atleta_id', a.id)), q(sb.rpc('direitos', { p_atleta: a.id }))]);
-  const areasB = AREAS_EQUIPE.filter((x) => (dir || []).includes(x));
+  const areasB = AREAS_EQUIPE;
   const pe = await q(sb.from('perfil_equipe').select('*').eq('atleta_id', a.id).maybeSingle());
-  poe(limpa(corpo), h('div', { class: 'card' }, h('h2', null, 'Perfil para a equipe'),
+  poe(limpa(corpo), await slotPdf(a, 'ficha_tecnica'), h('div', { class: 'card' }, h('h2', null, 'Perfil para a equipe'),
     h('p', { class: 'mudo' }, 'A leitura comportamental compartilhada com todos os profissionais vinculados (a Ficha Técnica). O atleta e os parceiros externos não veem. Sem termos do Eneagrama.'),
     formulario([
       { k: 'foco_predominante', label: 'Foco predominante' },
@@ -704,16 +747,17 @@ async function adminBriefings(a, corpo) {
       { k: 'perfil_comportamental', label: 'Perfil comportamental', tipo: 'textarea', linhas: 8 },
       { k: 'pontos_atencao', label: 'Pontos de atenção para o acompanhamento', tipo: 'textarea', linhas: 5 },
       { k: 'proximos_passos', label: 'Próximos passos no acompanhamento', tipo: 'textarea', linhas: 4 },
+      { k: 'instrucao_circulos', label: 'Instrução para os Círculos de Performance', tipo: 'textarea', linhas: 3, ajuda: 'Quem conduz o coletivo vê isto ao lado do nome do atleta na lista de inscritos.' },
     ], pe || {}, async (v) => {
       if (!liberaTextoEquipe(...Object.values(v).filter((x) => typeof x === 'string'))) return;
       await q(sb.from('perfil_equipe').upsert({ atleta_id: a.id, ...v }, { onConflict: 'atleta_id' })); toast('Perfil para a equipe salvo.');
     }, 'Salvar perfil para a equipe')),
     h('h2', { style: 'margin-top:1.4rem' }, 'Instruções específicas por profissional'),
     h('p', { class: 'mudo' }, 'Direcionamento que cada profissional vê antes de atender. Escreva a conduta (o que fazer e como lidar com o atleta), sem tipo, número ou termos do Eneagrama. O atleta não vê esta aba. Parceiros externos recebem o resumo na aba Equipe.'));
-  if (!areasB.length) poe(corpo, vazio('Este atleta não tem serviços com profissional contratados. Veja a aba Serviços.'));
   for (const area of areasB) {
     const b = lista.find((x) => x.area === area);
-    poe(corpo, h('div', { class: 'card' }, h('div', { class: 'linha entre' }, chipArea(area), b && h('span', { class: 'mudo' }, `Atualizado em ${fmtDataHora(b.atualizado_em)}`)),
+    const contratado = (dir || []).includes(area);
+    poe(corpo, h('div', { class: 'card' }, h('div', { class: 'linha entre' }, h('div', { class: 'linha' }, chipArea(area), !contratado && h('span', { class: 'chip' }, 'serviço ainda não contratado')), b && h('span', { class: 'mudo' }, `Atualizado em ${fmtDataHora(b.atualizado_em)}`)),
       formulario([{ k: 'conteudo', label: 'Briefing', tipo: 'textarea', linhas: 6, ph: 'Ex.: Treinos de alta exigência rendem mais em grupo. Explique o porquê de cada ajuste; ordem sem motivo gera resistência.' }],
         b || {}, async (v) => {
           if (!liberaTextoEquipe(v.conteudo)) return;
@@ -724,9 +768,25 @@ async function adminBriefings(a, corpo) {
 }
 
 async function adminDiagnostico(a, corpo) {
-  const d = await q(sb.from('diagnosticos').select('*').eq('atleta_id', a.id).maybeSingle());
+  const [d, pa] = await Promise.all([q(sb.from('diagnosticos').select('*').eq('atleta_id', a.id).maybeSingle()), q(sb.from('perfil_atleta').select('*').eq('atleta_id', a.id).maybeSingle())]);
+  const paraAtleta = h('div', { class: 'card' }, h('h2', null, 'Para o atleta (aparece no app dele)'),
+    h('p', { class: 'mudo' }, 'A Ficha rápida aparece em Meu perfil; as perguntas aparecem em Provas. Só descrição do comportamento, nunca o tipo.'),
+    formulario([
+      { k: 'motivacao', label: 'Motivação central', tipo: 'textarea', linhas: 2 },
+      { k: 'tendencia_pressao', label: 'Tendência automática sob pressão', tipo: 'textarea', linhas: 2 },
+      { k: 'recurso', label: 'Recurso mais elevado', tipo: 'textarea', linhas: 2 },
+      { k: 'padrao_atencao', label: 'Padrão de atenção', tipo: 'textarea', linhas: 2 },
+      { k: 'reacao_sobrecarga', label: 'Como tende a reagir sob sobrecarga', tipo: 'textarea', linhas: 2 },
+      { k: 'sinal_abertura', label: 'Sinal de que está se abrindo', tipo: 'textarea', linhas: 2 },
+      { k: 'perguntas_pre', label: 'Perguntas de autorreflexão antes da prova (uma por linha)', tipo: 'textarea', linhas: 4 },
+      { k: 'perguntas_pos', label: 'Perguntas de autorreflexão depois da prova (uma por linha)', tipo: 'textarea', linhas: 4 },
+    ], pa || {}, async (v) => {
+      if (!liberaTextoAtleta(...Object.values(v).filter((x) => typeof x === 'string'))) return;
+      await q(sb.from('perfil_atleta').upsert({ atleta_id: a.id, ...v }, { onConflict: 'atleta_id' })); toast('Parte do atleta salva.');
+    }, 'Salvar parte do atleta'));
+  const slotDiag = await slotPdf(a, 'diagnostico');
   poe(limpa(corpo), h('div', { class: 'card' }, h('h2', null, 'Identificação de perfil (Eneagrama)'),
-    h('p', { class: 'mudo' }, 'Visível só para você. Profissionais, parceiros e atleta não acessam esta aba em nenhuma hipótese. O relatório do atleta vai em Documentos, sem termos do Eneagrama; os eixos abaixo alimentam os briefings de cada profissional.'),
+    h('p', { class: 'mudo' }, 'Visível só para você. Profissionais, parceiros e atleta não acessam esta aba em nenhuma hipótese. Abaixo deste quadro: o PDF do Diagnóstico e a parte que o atleta vê no app, sempre sem termos do Eneagrama.'),
     formulario([
       { k: 'investigando', label: 'Investigando a Personalidade — resultado', tipo: 'textarea', linhas: 2, ph: 'Ex.: A 3 · C 7 · E 6 …' },
       { k: 'riso_hudson', label: 'Riso-Hudson (Grupos I e II)', tipo: 'textarea', linhas: 2 },
@@ -744,12 +804,16 @@ async function adminDiagnostico(a, corpo) {
       { k: 'eixo_vinculo', label: 'Ego, comparação e vínculo com o treinador', tipo: 'textarea', linhas: 3 },
       { k: 'eixo_risco', label: 'Risco de lesão e esgotamento', tipo: 'textarea', linhas: 3 },
       { k: 'eixo_adesao', label: 'Adesão a nutrição e prevenção', tipo: 'textarea', linhas: 3 },
+      { k: 'forcas', label: 'Forças e recursos naturais', tipo: 'textarea', linhas: 4 },
+      { k: 'comunicacao', label: 'Estilo de comunicação com treinador e equipe', tipo: 'textarea', linhas: 3 },
+      { k: 'decisao', label: 'Padrão de tomada de decisão', tipo: 'textarea', linhas: 3 },
       { k: 'sabotadores', label: 'Sabotadores e padrões de risco', tipo: 'textarea', linhas: 3 },
       { k: 'notas_internas', label: 'Notas internas', tipo: 'textarea', linhas: 6 },
     ], d || {}, async (v) => {
       await q(sb.from('diagnosticos').upsert({ atleta_id: a.id, ...v }, { onConflict: 'atleta_id' }));
       toast('Perfil salvo.');
     }, 'Salvar perfil')));
+  poe(corpo, slotDiag, paraAtleta);
 }
 
 async function adminEquipe() {
@@ -873,6 +937,15 @@ async function secaoProvas(a, corpo, admin) {
   ];
   limpa(corpo);
   if (provas.length) poe(corpo, botaoImprimir(a, "Provas e estratégia"));
+  if (S.perfil.papel === 'atleta') {
+    const pa = await q(sb.from('perfil_atleta').select('perguntas_pre,perguntas_pos').eq('atleta_id', a.id).maybeSingle());
+    const lista = (t) => (t || '').split('\n').map((x) => x.trim()).filter(Boolean);
+    const pre = lista(pa?.perguntas_pre), pos = lista(pa?.perguntas_pos);
+    if (pre.length || pos.length) poe(corpo, h('div', { class: 'card briefing-box' }, h('h2', { style: 'margin-top:0' }, 'Perguntas para cada prova'),
+      h('div', { class: 'grade' },
+        pre.length && h('div', null, h('strong', null, 'Antes da prova'), h('ul', null, pre.map((x) => h('li', null, x)))),
+        pos.length && h('div', null, h('strong', null, 'Depois da prova'), h('ul', null, pos.map((x) => h('li', null, x)))))));
+  }
   const area = h('div');
   if (admin) {
     const fp = formulario(campos, {}, async (v, f) => { await q(sb.from('provas').insert({ atleta_id: a.id, ...v })); toast('Prova adicionada.'); secaoProvas(a, corpo, admin); }, 'Adicionar');
@@ -1104,8 +1177,9 @@ async function profAtleta(id, aba) {
     q(sb.from('briefings').select('*').eq('atleta_id', a.id).in('area', minhasAreas())),
     q(sb.from('perfil_equipe').select('*').eq('atleta_id', a.id).maybeSingle()),
   ]);
+  const fichaPdf = await cartaoPdf(a, 'ficha_tecnica', 'A leitura completa da atleta para a equipe, em PDF.');
   const info = (rot, val) => val && h('div', { style: 'margin-bottom:.6rem' }, h('div', { class: 'mudo', style: 'font-size:.8rem;font-weight:600' }, rot), h('div', { class: 'pre' }, val));
-  poe(limpa(corpo), 
+  poe(limpa(corpo), fichaPdf,
     h('div', { class: 'card' }, h('h2', null, 'Direcionamento para o seu atendimento'),
       bs.filter((b) => b.conteudo).length ? bs.filter((b) => b.conteudo).map((b) => h('div', { style: 'margin-bottom:.6rem' },
         minhasAreas().length > 1 && chipArea(b.area),
@@ -1163,7 +1237,8 @@ async function rotasAtleta() {
     q(sb.from('planos').select('titulo,periodo_inicio,periodo_fim').eq('atleta_id', a.id).order('periodo_inicio', { ascending: false, nullsFirst: false }).limit(1)),
   ]);
   const dias = ultimo[0] ? Math.floor((Date.now() - new Date(ultimo[0].data + 'T12:00:00')) / 864e5) : null;
-  poe(limpa(corpo), 
+  const diag = await cartaoPdf(a, 'diagnostico', 'O seu perfil de performance e as orientações para este ciclo.');
+  poe(limpa(corpo), diag,
     !a.entrevista_em && h('div', { class: 'card briefing-box', style: 'display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap' },
       h('div', null, h('strong', null, 'Sua entrevista de perfil'), h('div', { class: 'mudo' }, 'É nela que o seu planejamento começa. Escolha um horário com a Daiane.')),
       h('a', { class: 'botao', href: LINK_AGENDA, target: '_blank', rel: 'noopener' }, 'Agendar entrevista')),
@@ -1442,7 +1517,7 @@ async function telaEvento(id) {
   poe(limpa($app), h('a', { href: '#/coletivos', class: 'mudo' }, '← Coletivos'), h('h1', { style: 'margin-top:.4rem' }, e.titulo), card,
     h('div', { class: 'card rolar' }, h('h2', null, 'Inscritos e presença'),
       lista.length ? h('table', { class: 'tabela' }, h('thead', null, h('tr', null, ['Atleta', 'Inscrição', 'Presença'].map((t) => h('th', null, t)))),
-        h('tbody', null, lista.map((i) => h('tr', null, h('td', null, i.nome), h('td', null, i.status === 'confirmado' ? 'Confirmado' : h('span', { class: 'mudo' }, 'Cancelou')),
+        h('tbody', null, lista.map((i) => h('tr', null, h('td', null, i.nome, i.instrucao && h('div', { class: 'mudo pre', style: 'font-size:.8rem;max-width:28rem' }, i.instrucao)), h('td', null, i.status === 'confirmado' ? 'Confirmado' : h('span', { class: 'mudo' }, 'Cancelou')),
           h('td', null, i.status === 'confirmado' && h('div', { class: 'linha' },
             [[true, 'Veio'], [false, 'Faltou']].map(([val, rot]) => h('button', { class: i.presente === val ? 'mini' : 'leve mini', onclick: async () => {
               await q(sb.from('inscricoes').update({ presente: val }).eq('evento_id', e.id).eq('atleta_id', i.atleta_id)); telaEvento(id);
@@ -1854,7 +1929,7 @@ function anexaSeletorProvas(f) {
 }
 
 // ---- Atleta: editar o próprio perfil
-function atletaMeuPerfil(a, corpo) {
+async function atletaMeuPerfil(a, corpo) {
   const campos = [
     { k: 'nome', label: 'Nome completo', req: true },
     { k: 'telefone', label: 'WhatsApp' },
@@ -1881,7 +1956,11 @@ function atletaMeuPerfil(a, corpo) {
       Object.assign(a, v); toast('Perfil atualizado.');
     }, 'Salvar alterações');
   anexaSeletorProvas(fp);
-  poe(limpa(corpo), h('div', { class: 'card' }, h('h2', null, 'Meu perfil'),
+  const pa = await q(sb.from('perfil_atleta').select('*').eq('atleta_id', a.id).maybeSingle());
+  const itens = [['motivacao', 'Motivação central'], ['tendencia_pressao', 'Tendência automática sob pressão'], ['recurso', 'Recurso mais elevado'], ['padrao_atencao', 'Padrão de atenção'], ['reacao_sobrecarga', 'Como tende a reagir sob sobrecarga'], ['sinal_abertura', 'Sinal de que está se abrindo']].filter(([k]) => pa?.[k]);
+  const ficha = itens.length ? h('div', { class: 'card' }, h('h2', null, 'Ficha rápida do seu perfil'),
+    h('div', { class: 'ficha-rapida' }, itens.map(([k, l]) => h('div', null, h('div', { class: 'mudo', style: 'font-size:.75rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em' }, l), h('div', { class: 'pre' }, pa[k]))))) : null;
+  poe(limpa(corpo), ficha, h('div', { class: 'card' }, h('h2', null, 'Meu perfil'),
     h('p', { class: 'mudo' }, 'Mudou alguma coisa? Atualize aqui. A Daiane é avisada da alteração. Plano e serviços são ajustados com ela.'), fp));
 }
 
