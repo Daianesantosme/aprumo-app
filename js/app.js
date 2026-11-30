@@ -780,38 +780,97 @@ async function telaQuestionarios(a) {
   desenha();
 }
 
-// Admin: respostas e pontuação (a chave fica numa tabela que só a admin lê).
+// Admin: respostas, pontuação e interpretação (chave e material de leitura ficam em tabelas que só a admin lê).
+function pontuaQuestionarios(ri, inv, chave) {
+  const k = (qq, c) => chave.find((x) => x.questionario === qq && x.chave === c)?.perfil;
+  const out = { riso: [], inv: [], totalInv: 0 };
+  if (ri) {
+    const g1 = ri.respostas[1] || [], g2 = ri.respostas[2] || [];
+    out.risoG = [g1, g2];
+    out.riso = g1.flatMap((x) => g2.map((y) => ({ codigo: x + y, perfil: k('riso', x + y) })));
+  }
+  if (inv) {
+    const cont = {};
+    Object.values(inv.respostas).flat().forEach((L) => { cont[L] = (cont[L] || 0) + 1; });
+    out.totalInv = Object.keys(inv.respostas).filter((n) => (inv.respostas[n] || []).length).length;
+    out.inv = Object.entries(cont).map(([L, n]) => ({ letra: L, n, perfil: k('investigando', L) })).sort((x, y) => y.n - x.n || x.letra.localeCompare(y.letra));
+  }
+  return out;
+}
+// Leitura automática: convergência entre os testes, hipóteses de partida e o que diferenciar na entrevista.
+function interpretaQuestionarios(p, tipos) {
+  const T = (n) => tipos.find((t) => t.perfil === n);
+  const nomeT = (n) => (T(n)?.nome ? `${n} · ${T(n).nome}` : `${n}`);
+  const risoP = [...new Set(p.riso.map((r) => r.perfil).filter(Boolean))];
+  const max = p.inv[0]?.n || 0;
+  const invTop = p.inv.filter((x) => x.n === max && x.perfil).map((x) => x.perfil);
+  const seg = p.inv.find((x) => x.n < max)?.n;
+  const invSeg = seg ? p.inv.filter((x) => x.n === seg && x.perfil).map((x) => x.perfil) : [];
+  if (!risoP.length && !invTop.length) return null;
+  // Convergência
+  let conv;
+  const comum = risoP.filter((n) => invTop.includes(n));
+  if (risoP.length && invTop.length) {
+    if (comum.length) conv = `Convergência: os dois testes apontam ${comum.map(nomeT).join(' e ')}.`;
+    else if (risoP.some((n) => invSeg.includes(n))) conv = `Convergência parcial: o Riso aponta ${risoP.map(nomeT).join(' ou ')}, que aparece em segundo no Investigando (primeiro: ${invTop.map(nomeT).join(', ')}).`;
+    else conv = `Testes divergentes: Riso aponta ${risoP.map(nomeT).join(' ou ')}; Investigando aponta ${invTop.map(nomeT).join(', ')}. A entrevista decide.`;
+  } else conv = risoP.length ? 'Só o Riso-Hudson foi respondido até agora.' : 'Só o Investigando a Personalidade foi respondido até agora.';
+  if (invTop.length > 1) conv += ` Empate no Investigando entre ${invTop.join(', ')}.`;
+  // Hipóteses: cada tipo com os motivos por que entrou
+  const hip = new Map();
+  const add = (n, motivo, peso) => { if (!n) return; const h0 = hip.get(n) || { n, motivos: [], peso: 0 }; h0.motivos.push(motivo); h0.peso += peso; hip.set(n, h0); };
+  risoP.forEach((n) => add(n, 'Riso-Hudson', 3));
+  invTop.forEach((n) => add(n, `Investigando 1º (${max}/${p.totalInv})`, 3));
+  invSeg.forEach((n) => add(n, `Investigando 2º (${seg}/${p.totalInv})`, 2));
+  [...new Set([...risoP, ...invTop])].forEach((base) => (T(base)?.investigar || []).forEach((n) => add(n, `investigar a partir do ${base}`, 1)));
+  const lista = [...hip.values()].sort((x, y) => y.peso - x.peso || x.n - y.n);
+  const principais = [...new Set([...comum, ...risoP, ...invTop])];
+  const caixa = h('div', { class: 'interpretacao' },
+    h('h3', null, 'Leitura dos questionários'),
+    h('p', null, h('strong', null, conv)),
+    h('p', { class: 'mudo', style: 'font-size:.85rem' }, 'Hipóteses de partida, em ordem de força (os motivos ao lado):'),
+    h('ol', { class: 'hipoteses' }, ...lista.map((x) => h('li', null, h('strong', null, nomeT(x.n)), h('span', { class: 'mudo' }, ` — ${x.motivos.join(' · ')}`)))));
+  principais.forEach((n) => {
+    const t = T(n); if (!t) return;
+    const inv = (t.investigar || []);
+    const pontuou = inv.filter((m) => p.inv.some((x) => x.perfil === m));
+    poe(caixa, h('div', { class: 'tipo-leitura' },
+      h('strong', null, nomeT(n)), t.caracteristicas && h('span', { class: 'mudo' }, ` — ${t.caracteristicas}`),
+      t.resumo && h('p', null, t.resumo),
+      inv.length > 0 && h('p', { class: 'mudo' }, `Na entrevista, diferenciar de: ${inv.map((m) => nomeT(m) + (pontuou.includes(m) ? ' (também pontuou no Investigando)' : '')).join(' · ')}.`)));
+  });
+  if (!tipos.length) poe(caixa, h('p', { class: 'mudo' }, 'Material de interpretação não carregado: aparecem só os números.'));
+  return caixa;
+}
 async function cartaoQuestionarios(a, preencher) {
-  const [resp, chave] = await Promise.all([
+  const [resp, chave, tipos] = await Promise.all([
     q(sb.from('questionario_respostas').select('*').eq('atleta_id', a.id)),
     q(sb.from('questionario_chave').select('*')),
+    q(sb.from('eneagrama_tipos').select('*')),
   ]);
   const card = h('div', { class: 'card' }, h('h2', null, 'Questionários respondidos pelo atleta'));
   const ri = resp.find((x) => x.questionario === 'riso'), inv = resp.find((x) => x.questionario === 'investigando');
   const status = (r) => (r?.concluido_em ? `concluído em ${fmtDataHora(r.concluido_em)}` : r ? 'em andamento' : 'não iniciado');
-  const k = (qq, c) => chave.find((x) => x.questionario === qq && x.chave === c)?.perfil;
-  // Riso: combinações possíveis (até dois parágrafos num grupo)
+  const p = pontuaQuestionarios(ri, inv, chave);
+  const T = (n) => tipos.find((t) => t.perfil === n);
   let txtRiso = '';
   if (ri) {
-    const g1 = ri.respostas[1] || [], g2 = ri.respostas[2] || [];
-    const combos = g1.flatMap((x) => g2.map((y) => x + y));
-    txtRiso = `Grupo I: ${g1.join(' e ') || '—'} · Grupo II: ${g2.join(' e ') || '—'}` + (combos.length ? ` → ${combos.map((c) => `${c} = ${k('riso', c) ?? '?'}`).join(' ou ')}` : '');
+    const [g1, g2] = p.risoG;
+    txtRiso = `Grupo I: ${g1.join(' e ') || '—'} · Grupo II: ${g2.join(' e ') || '—'}` + (p.riso.length ? ` → ${p.riso.map((r) => `${r.codigo} = ${r.perfil ?? '?'}${T(r.perfil)?.nome ? ' ' + T(r.perfil).nome : ''}`).join(' ou ')}` : '');
   }
-  let txtInv = '';
+  let txtInv = '', detInv = '';
   if (inv) {
-    const cont = {};
-    Object.values(inv.respostas).flat().forEach((L) => { cont[L] = (cont[L] || 0) + 1; });
-    const porLetra = Object.entries(cont).sort((x, y) => y[1] - x[1]);
-    txtInv = porLetra.map(([L, n]) => `${L} ${n}` + (k('investigando', L) ? ` (perfil ${k('investigando', L)})` : '')).join(' · ');
-    const linhas = Object.keys(inv.respostas).sort((x, y) => x - y).map((n) => `${n}: ${(inv.respostas[n] || []).join(',')}`).join('  ');
-    txtInv += `\nRespostas: ${linhas}`;
+    txtInv = p.inv.map((x) => (x.perfil ? `${x.perfil} (${x.letra} ${x.n}/${p.totalInv})` : `${x.letra} ${x.n}`)).join(' · ');
+    detInv = 'Respostas: ' + Object.keys(inv.respostas).sort((x, y) => x - y).map((n) => `${n}: ${(inv.respostas[n] || []).join(',')}`).join('  ');
   }
+  const leitura = (ri || inv) ? interpretaQuestionarios(p, tipos) : null;
   poe(card,
-    h('p', null, h('strong', null, 'Investigando a Personalidade: '), status(inv)), txtInv && h('p', { class: 'pre mudo' }, txtInv),
+    h('p', null, h('strong', null, 'Investigando a Personalidade: '), status(inv)), txtInv && h('p', { class: 'pre mudo' }, `Tipos por número de escolhas: ${txtInv}\n${detInv}`),
     h('p', null, h('strong', null, 'Riso-Hudson: '), status(ri)), txtRiso && h('p', { class: 'pre mudo' }, txtRiso),
     !chave.length && h('p', { class: 'mudo' }, 'Chave de pontuação não carregada: aparecem só as letras.'),
+    leitura,
     h('div', { class: 'acoes' },
-      (txtInv || txtRiso) && preencher && h('button', { class: 'sec mini', onclick: () => preencher(txtInv.split('\n')[0], txtRiso) }, 'Copiar para os campos abaixo'),
+      (txtInv || txtRiso) && preencher && h('button', { class: 'sec mini', onclick: () => preencher(txtInv, txtRiso) }, 'Copiar para os campos abaixo'),
       [ri, inv].some((r) => r?.concluido_em) && h('button', { class: 'leve mini', onclick: async () => {
         if (!confirm('Reabrir os questionários para o atleta refazer? As respostas atuais ficam até ele mudar.')) return;
         await q(sb.from('questionario_respostas').update({ concluido_em: null }).eq('atleta_id', a.id)); toast('Questionários reabertos.'); render();

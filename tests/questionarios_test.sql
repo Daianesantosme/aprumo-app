@@ -22,3 +22,11 @@ select 'respostas (0)' t, count(*)::text from questionario_respostas union all s
 \echo '--- ADMIN'
 reset role; set role authenticated; set request.jwt.claim.sub = :adm;
 select r.respostas, c.perfil from questionario_respostas r join questionario_chave c on c.questionario='riso' and c.chave = (r.respostas->'1'->>0)||(r.respostas->'2'->>0);
+\echo '--- interpretação: admin lê 9, atleta e profissional leem 0'
+reset role; \i /tmp/aprumo/interpretacao.sql
+set role authenticated; set request.jwt.claim.sub = :adm;
+select 'admin tipos (9)' t, count(*)::text from eneagrama_tipos;
+reset role; set role authenticated; set request.jwt.claim.sub = :at1;
+select 'atleta tipos (0)' t, count(*)::text from eneagrama_tipos;
+reset role; set role authenticated; set request.jwt.claim.sub = :fis;
+select 'prof tipos (0)' t, count(*)::text from eneagrama_tipos;

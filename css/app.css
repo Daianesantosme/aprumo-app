@@ -165,3 +165,9 @@ label.opcao input { margin-top: .25rem; flex: none; width: auto; }
 label.opcao.paragrafo span { line-height: 1.5; }
 ul.instrucoes { font-size: .9rem; color: var(--cinza); padding-left: 1.2rem; }
 ul.instrucoes li { margin-bottom: .35rem; }
+.interpretacao { border-top: 1px solid var(--borda, #ddd); margin-top: .8rem; padding-top: .8rem; }
+.interpretacao h3 { margin: 0 0 .4rem; font-size: 1rem; }
+.interpretacao ol.hipoteses { margin: .2rem 0 .8rem 1.2rem; padding: 0; }
+.interpretacao ol.hipoteses li { margin: .15rem 0; }
+.tipo-leitura { background: rgba(0,0,0,.03); border-radius: 8px; padding: .6rem .8rem; margin: .5rem 0; }
+.tipo-leitura p { margin: .3rem 0 0; }
