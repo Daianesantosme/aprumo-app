@@ -169,5 +169,3 @@ ul.instrucoes li { margin-bottom: .35rem; }
 .interpretacao h3 { margin: 0 0 .4rem; font-size: 1rem; }
 .interpretacao ol.hipoteses { margin: .2rem 0 .8rem 1.2rem; padding: 0; }
 .interpretacao ol.hipoteses li { margin: .15rem 0; }
-.tipo-leitura { background: rgba(0,0,0,.03); border-radius: 8px; padding: .6rem .8rem; margin: .5rem 0; }
-.tipo-leitura p { margin: .3rem 0 0; }

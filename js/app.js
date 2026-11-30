@@ -797,10 +797,10 @@ function pontuaQuestionarios(ri, inv, chave) {
   }
   return out;
 }
-// Leitura automática: convergência entre os testes, hipóteses de partida e o que diferenciar na entrevista.
+// Caminho para a entrevista: convergência entre os testes e os tipos a investigar a partir de cada resultado.
 function interpretaQuestionarios(p, tipos) {
   const T = (n) => tipos.find((t) => t.perfil === n);
-  const nomeT = (n) => (T(n)?.nome ? `${n} · ${T(n).nome}` : `${n}`);
+  const nomeT = (n) => `${n}`;
   const risoP = [...new Set(p.riso.map((r) => r.perfil).filter(Boolean))];
   const max = p.inv[0]?.n || 0;
   const invTop = p.inv.filter((x) => x.n === max && x.perfil).map((x) => x.perfil);
@@ -816,29 +816,16 @@ function interpretaQuestionarios(p, tipos) {
     else conv = `Testes divergentes: Riso aponta ${risoP.map(nomeT).join(' ou ')}; Investigando aponta ${invTop.map(nomeT).join(', ')}. A entrevista decide.`;
   } else conv = risoP.length ? 'Só o Riso-Hudson foi respondido até agora.' : 'Só o Investigando a Personalidade foi respondido até agora.';
   if (invTop.length > 1) conv += ` Empate no Investigando entre ${invTop.join(', ')}.`;
-  // Hipóteses: cada tipo com os motivos por que entrou
-  const hip = new Map();
-  const add = (n, motivo, peso) => { if (!n) return; const h0 = hip.get(n) || { n, motivos: [], peso: 0 }; h0.motivos.push(motivo); h0.peso += peso; hip.set(n, h0); };
-  risoP.forEach((n) => add(n, 'Riso-Hudson', 3));
-  invTop.forEach((n) => add(n, `Investigando 1º (${max}/${p.totalInv})`, 3));
-  invSeg.forEach((n) => add(n, `Investigando 2º (${seg}/${p.totalInv})`, 2));
-  [...new Set([...risoP, ...invTop])].forEach((base) => (T(base)?.investigar || []).forEach((n) => add(n, `investigar a partir do ${base}`, 1)));
-  const lista = [...hip.values()].sort((x, y) => y.peso - x.peso || x.n - y.n);
+  // Caminho para a entrevista: de cada tipo apontado, os tipos a diferenciar.
   const principais = [...new Set([...comum, ...risoP, ...invTop])];
   const caixa = h('div', { class: 'interpretacao' },
-    h('h3', null, 'Leitura dos questionários'),
+    h('h3', null, 'Caminho para a entrevista'),
     h('p', null, h('strong', null, conv)),
-    h('p', { class: 'mudo', style: 'font-size:.85rem' }, 'Hipóteses de partida, em ordem de força (os motivos ao lado):'),
-    h('ol', { class: 'hipoteses' }, ...lista.map((x) => h('li', null, h('strong', null, nomeT(x.n)), h('span', { class: 'mudo' }, ` — ${x.motivos.join(' · ')}`)))));
-  principais.forEach((n) => {
-    const t = T(n); if (!t) return;
-    const inv = (t.investigar || []);
-    const pontuou = inv.filter((m) => p.inv.some((x) => x.perfil === m));
-    poe(caixa, h('div', { class: 'tipo-leitura' },
-      h('strong', null, nomeT(n)), t.caracteristicas && h('span', { class: 'mudo' }, ` — ${t.caracteristicas}`),
-      t.resumo && h('p', null, t.resumo),
-      inv.length > 0 && h('p', { class: 'mudo' }, `Na entrevista, diferenciar de: ${inv.map((m) => nomeT(m) + (pontuou.includes(m) ? ' (também pontuou no Investigando)' : '')).join(' · ')}.`)));
-  });
+    h('ul', { class: 'hipoteses' }, ...principais.map((n) => {
+      const inv = T(n)?.investigar || [];
+      const pontuou = inv.filter((m) => p.inv.some((x) => x.perfil === m));
+      return h('li', null, h('strong', null, `Partindo do ${n}: `), inv.length ? `investigar também ${inv.map((m) => m + (pontuou.includes(m) ? ' (pontuou no Investigando)' : '')).join(' · ')}` : 'sem tipos cadastrados para investigar');
+    })));
   if (!tipos.length) poe(caixa, h('p', { class: 'mudo' }, 'Material de interpretação não carregado: aparecem só os números.'));
   return caixa;
 }
@@ -852,11 +839,10 @@ async function cartaoQuestionarios(a, preencher) {
   const ri = resp.find((x) => x.questionario === 'riso'), inv = resp.find((x) => x.questionario === 'investigando');
   const status = (r) => (r?.concluido_em ? `concluído em ${fmtDataHora(r.concluido_em)}` : r ? 'em andamento' : 'não iniciado');
   const p = pontuaQuestionarios(ri, inv, chave);
-  const T = (n) => tipos.find((t) => t.perfil === n);
   let txtRiso = '';
   if (ri) {
     const [g1, g2] = p.risoG;
-    txtRiso = `Grupo I: ${g1.join(' e ') || '—'} · Grupo II: ${g2.join(' e ') || '—'}` + (p.riso.length ? ` → ${p.riso.map((r) => `${r.codigo} = ${r.perfil ?? '?'}${T(r.perfil)?.nome ? ' ' + T(r.perfil).nome : ''}`).join(' ou ')}` : '');
+    txtRiso = `Grupo I: ${g1.join(' e ') || '—'} · Grupo II: ${g2.join(' e ') || '—'}` + (p.riso.length ? ` → ${p.riso.map((r) => `${r.codigo} = ${r.perfil ?? '?'}`).join(' ou ')}` : '');
   }
   let txtInv = '', detInv = '';
   if (inv) {
