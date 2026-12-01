@@ -239,7 +239,7 @@ const vazio = (txt) => h('p', { class: 'vazio' }, txt);
 const opcoes = (obj) => Object.entries(obj);
 const seguroHttps = (u) => (typeof u === 'string' && u.startsWith('https://') ? u : null);
 
-const ICONES = {"seta": ["M5 12h14m0 0-7-7m7 7-7 7"], "ok": ["M20 6 9 17l-5-5"], "clock": ["M12 6v6l4 2m6-2c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2s10 4.477 10 10Z"], "info": ["M12 16v-4m0-4h.01M22 12c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2s10 4.477 10 10Z"], "abrir": ["M7 17 17 7m0 0H7m10 0v10"], "search": ["m21 21-3.5-3.5m2.5-6a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0Z"], "printer": ["M18 7V5.2c0-1.12 0-1.68-.218-2.108a2 2 0 0 0-.874-.874C16.48 2 15.92 2 14.8 2H9.2c-1.12 0-1.68 0-2.108.218a2 2 0 0 0-.874.874C6 3.52 6 4.08 6 5.2V7m0 11c-.93 0-1.395 0-1.776-.102a3 3 0 0 1-2.122-2.121C2 15.395 2 14.93 2 14v-2.2c0-1.68 0-2.52.327-3.162a3 3 0 0 1 1.311-1.311C4.28 7 5.12 7 6.8 7h10.4c1.68 0 2.52 0 3.162.327a3 3 0 0 1 1.311 1.311C22 9.28 22 10.12 22 11.8V14c0 .93 0 1.395-.102 1.777a3 3 0 0 1-2.122 2.12C19.395 18 18.93 18 18 18m-3-7.5h3M9.2 22h5.6c1.12 0 1.68 0 2.108-.218a2 2 0 0 0 .874-.874C18 20.48 18 19.92 18 18.8v-1.6c0-1.12 0-1.68-.218-2.108a2 2 0 0 0-.874-.874C16.48 14 15.92 14 14.8 14H9.2c-1.12 0-1.68 0-2.108.218a2 2 0 0 0-.874.874C6 15.52 6 16.08 6 17.2v1.6c0 1.12 0 1.68.218 2.108a2 2 0 0 0 .874.874C7.52 22 8.08 22 9.2 22Z"], "edit": ["m18 10-4-4M2.5 21.5l3.384-.376c.414-.046.62-.069.814-.131a2 2 0 0 0 .485-.234c.17-.111.317-.259.61-.553L21 7a2.828 2.828 0 1 0-4-4L3.794 16.206c-.294.294-.442.442-.553.611a2 2 0 0 0-.234.485c-.062.193-.085.4-.131.814L2.5 21.5Z"], "trash": ["M16 6v-.8c0-1.12 0-1.68-.218-2.108a2 2 0 0 0-.874-.874C14.48 2 13.92 2 12.8 2h-1.6c-1.12 0-1.68 0-2.108.218a2 2 0 0 0-.874.874C8 3.52 8 4.08 8 5.2V6m2 5.5v5m4-5v5M3 6h18m-2 0v11.2c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C16.72 22 15.88 22 14.2 22H9.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C5 19.72 5 18.88 5 17.2V6"], "chevron-right": ["m9 18 6-6-6-6"], "upload": ["M21 15v1.2c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C18.72 21 17.88 21 16.2 21H7.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C3 18.72 3 17.88 3 16.2V15m14-7-5-5m0 0L7 8m5-5v12"], "download": ["M21 15v1.2c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C18.72 21 17.88 21 16.2 21H7.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C3 18.72 3 17.88 3 16.2V15m14-5-5 5m0 0-5-5m5 5V3"], "home": ["M9 21v-7.4c0-.56 0-.84.109-1.054a1 1 0 0 1 .437-.437C9.76 12 10.04 12 10.6 12h2.8c.56 0 .84 0 1.054.109a1 1 0 0 1 .437.437C15 12.76 15 13.04 15 13.6V21M11.018 2.764 4.235 8.039c-.453.353-.68.53-.843.75a2 2 0 0 0-.318.65C3 9.704 3 9.991 3 10.565V17.8c0 1.12 0 1.68.218 2.108a2 2 0 0 0 .874.874C4.52 21 5.08 21 6.2 21h11.6c1.12 0 1.68 0 2.108-.218a2 2 0 0 0 .874-.874C21 19.48 21 18.92 21 17.8v-7.235c0-.574 0-.861-.074-1.126a2.002 2.002 0 0 0-.318-.65c-.163-.22-.39-.397-.843-.75l-6.783-5.275c-.351-.273-.527-.41-.72-.462a1 1 0 0 0-.523 0c-.194.052-.37.189-.721.462Z"], "users": ["M22 21v-2a4.002 4.002 0 0 0-3-3.874M15.5 3.291a4.001 4.001 0 0 1 0 7.418M17 21c0-1.864 0-2.796-.305-3.53a4 4 0 0 0-2.164-2.165C13.796 15 12.864 15 11 15H8c-1.864 0-2.796 0-3.53.305a4 4 0 0 0-2.166 2.164C2 18.204 2 19.136 2 21M13.5 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"], "user": ["M20 21c0-1.396 0-2.093-.172-2.661a4 4 0 0 0-2.667-2.667c-.568-.172-1.265-.172-2.661-.172h-5c-1.396 0-2.093 0-2.661.172a4 4 0 0 0-2.667 2.667C4 18.907 4 19.604 4 21M16.5 7.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z"], "calendar": ["M21 10H3m13-8v4M8 2v4m-.2 16h8.4c1.68 0 2.52 0 3.162-.327a3 3 0 0 0 1.311-1.311C21 19.72 21 18.88 21 17.2V8.8c0-1.68 0-2.52-.327-3.162a3 3 0 0 0-1.311-1.311C18.72 4 17.88 4 16.2 4H7.8c-1.68 0-2.52 0-3.162.327a3 3 0 0 0-1.311 1.311C3 6.28 3 7.12 3 8.8v8.4c0 1.68 0 2.52.327 3.162a3 3 0 0 0 1.311 1.311C5.28 22 6.12 22 7.8 22Z"], "trend": ["m22 7-7.869 7.869c-.396.396-.594.594-.822.668a1 1 0 0 1-.618 0c-.228-.074-.426-.272-.822-.668L9.13 12.13c-.396-.396-.594-.594-.822-.668a1 1 0 0 0-.618 0c-.228.074-.426.272-.822.668L2 17M22 7h-7m7 0v7"], "flag": ["M14.111 6.722h6.03c.447 0 .67 0 .801.094a.5.5 0 0 1 .205.348c.019.16-.09.356-.307.747l-1.47 2.645c-.079.142-.118.213-.133.288a.499.499 0 0 0 0 .201c.015.075.054.146.133.288l1.47 2.645c.217.391.326.587.307.747a.5.5 0 0 1-.205.348c-.13.094-.354.094-.802.094h-7.596c-.56 0-.84 0-1.053-.11a1 1 0 0 1-.438-.436c-.109-.214-.109-.494-.109-1.054v-2.623M7.25 21.5 3.028 4.611m1.583 6.333h7.9c.56 0 .84 0 1.054-.109a1 1 0 0 0 .437-.437c.11-.213.11-.493.11-1.054V4.1c0-.56 0-.84-.11-1.054a1 1 0 0 0-.437-.437c-.214-.109-.494-.109-1.054-.109H4.55c-.698 0-1.048 0-1.286.145a1 1 0 0 0-.438.56c-.082.267.003.605.172 1.283l1.614 6.456Z"], "menu": ["M3 12h18M3 6h18M3 18h18"], "bell": ["M9.354 21c.705.622 1.632 1 2.646 1s1.94-.378 2.646-1M18 8A6 6 0 1 0 6 8c0 3.09-.78 5.206-1.65 6.605-.735 1.18-1.102 1.771-1.089 1.936.015.182.054.252.2.36.133.099.732.099 1.928.099H18.61c1.196 0 1.795 0 1.927-.098.147-.11.186-.179.2-.361.014-.165-.353-.755-1.088-1.936C18.78 13.206 18 11.09 18 8Z"], "logout": ["m16 17 5-5m0 0-5-5m5 5H9m0-9H7.8c-1.68 0-2.52 0-3.162.327a3 3 0 0 0-1.311 1.311C3 5.28 3 6.12 3 7.8v8.4c0 1.68 0 2.52.327 3.162a3 3 0 0 0 1.311 1.311C5.28 21 6.12 21 7.8 21H9"], "plus": ["M12 5v14m-7-7h14"], "check": ["m7.5 12 3 3 6-6m5.5 3c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2s10 4.477 10 10Z"], "clipboard": ["M16 4c.93 0 1.395 0 1.776.102a3 3 0 0 1 2.122 2.122C20 6.605 20 7.07 20 8v9.2c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C17.72 22 16.88 22 15.2 22H8.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C4 19.72 4 18.88 4 17.2V8c0-.93 0-1.395.102-1.776a3 3 0 0 1 2.122-2.122C6.605 4 7.07 4 8 4m1 11 2 2 4.5-4.5M9.6 6h4.8c.56 0 .84 0 1.054-.109a1 1 0 0 0 .437-.437C16 5.24 16 4.96 16 4.4v-.8c0-.56 0-.84-.109-1.054a1 1 0 0 0-.437-.437C15.24 2 14.96 2 14.4 2H9.6c-.56 0-.84 0-1.054.109a1 1 0 0 0-.437.437C8 2.76 8 3.04 8 3.6v.8c0 .56 0 .84.109 1.054a1 1 0 0 0 .437.437C8.76 6 9.04 6 9.6 6Z"], "file": ["M14 11H8m2 4H8m8-8H8m12-.2v10.4c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C17.72 22 16.88 22 15.2 22H8.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C4 19.72 4 18.88 4 17.2V6.8c0-1.68 0-2.52.327-3.162a3 3 0 0 1 1.311-1.311C6.28 2 7.12 2 8.8 2h6.4c1.68 0 2.52 0 3.162.327a3 3 0 0 1 1.311 1.311C20 4.28 20 5.12 20 6.8Z"], "activity": ["M22 12h-4l-3 9L9 3l-3 9H2"], "target": ["M16 8V5l3-3 1 2 2 1-3 3h-3Zm0 0-4 4m10 0c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2m5 10a5 5 0 1 1-5-5"], "clip": ["m21.152 10.9-9.015 9.015a5.25 5.25 0 0 1-7.425-7.425l9.016-9.015a3.5 3.5 0 1 1 4.95 4.95l-8.662 8.662a1.75 1.75 0 1 1-2.475-2.475l7.601-7.602"], "chevron": ["m6 9 6 6 6-6"], "x": ["M18 6 6 18M6 6l12 12"]};
+const ICONES = {"seta": ["M5 12h14m0 0-7-7m7 7-7 7"], "ok": ["M20 6 9 17l-5-5"], "clock": ["M12 6v6l4 2m6-2c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2s10 4.477 10 10Z"], "info": ["M12 16v-4m0-4h.01M22 12c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2s10 4.477 10 10Z"], "abrir": ["M7 17 17 7m0 0H7m10 0v10"], "search": ["m21 21-3.5-3.5m2.5-6a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0Z"], "printer": ["M18 7V5.2c0-1.12 0-1.68-.218-2.108a2 2 0 0 0-.874-.874C16.48 2 15.92 2 14.8 2H9.2c-1.12 0-1.68 0-2.108.218a2 2 0 0 0-.874.874C6 3.52 6 4.08 6 5.2V7m0 11c-.93 0-1.395 0-1.776-.102a3 3 0 0 1-2.122-2.121C2 15.395 2 14.93 2 14v-2.2c0-1.68 0-2.52.327-3.162a3 3 0 0 1 1.311-1.311C4.28 7 5.12 7 6.8 7h10.4c1.68 0 2.52 0 3.162.327a3 3 0 0 1 1.311 1.311C22 9.28 22 10.12 22 11.8V14c0 .93 0 1.395-.102 1.777a3 3 0 0 1-2.122 2.12C19.395 18 18.93 18 18 18m-3-7.5h3M9.2 22h5.6c1.12 0 1.68 0 2.108-.218a2 2 0 0 0 .874-.874C18 20.48 18 19.92 18 18.8v-1.6c0-1.12 0-1.68-.218-2.108a2 2 0 0 0-.874-.874C16.48 14 15.92 14 14.8 14H9.2c-1.12 0-1.68 0-2.108.218a2 2 0 0 0-.874.874C6 15.52 6 16.08 6 17.2v1.6c0 1.12 0 1.68.218 2.108a2 2 0 0 0 .874.874C7.52 22 8.08 22 9.2 22Z"], "edit": ["m18 10-4-4M2.5 21.5l3.384-.376c.414-.046.62-.069.814-.131a2 2 0 0 0 .485-.234c.17-.111.317-.259.61-.553L21 7a2.828 2.828 0 1 0-4-4L3.794 16.206c-.294.294-.442.442-.553.611a2 2 0 0 0-.234.485c-.062.193-.085.4-.131.814L2.5 21.5Z"], "trash": ["M16 6v-.8c0-1.12 0-1.68-.218-2.108a2 2 0 0 0-.874-.874C14.48 2 13.92 2 12.8 2h-1.6c-1.12 0-1.68 0-2.108.218a2 2 0 0 0-.874.874C8 3.52 8 4.08 8 5.2V6m2 5.5v5m4-5v5M3 6h18m-2 0v11.2c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C16.72 22 15.88 22 14.2 22H9.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C5 19.72 5 18.88 5 17.2V6"], "chevron-right": ["m9 18 6-6-6-6"], "upload": ["M21 15v1.2c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C18.72 21 17.88 21 16.2 21H7.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C3 18.72 3 17.88 3 16.2V15m14-7-5-5m0 0L7 8m5-5v12"], "download": ["M21 15v1.2c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C18.72 21 17.88 21 16.2 21H7.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C3 18.72 3 17.88 3 16.2V15m14-5-5 5m0 0-5-5m5 5V3"], "home": ["M9 21v-7.4c0-.56 0-.84.109-1.054a1 1 0 0 1 .437-.437C9.76 12 10.04 12 10.6 12h2.8c.56 0 .84 0 1.054.109a1 1 0 0 1 .437.437C15 12.76 15 13.04 15 13.6V21M11.018 2.764 4.235 8.039c-.453.353-.68.53-.843.75a2 2 0 0 0-.318.65C3 9.704 3 9.991 3 10.565V17.8c0 1.12 0 1.68.218 2.108a2 2 0 0 0 .874.874C4.52 21 5.08 21 6.2 21h11.6c1.12 0 1.68 0 2.108-.218a2 2 0 0 0 .874-.874C21 19.48 21 18.92 21 17.8v-7.235c0-.574 0-.861-.074-1.126a2.002 2.002 0 0 0-.318-.65c-.163-.22-.39-.397-.843-.75l-6.783-5.275c-.351-.273-.527-.41-.72-.462a1 1 0 0 0-.523 0c-.194.052-.37.189-.721.462Z"], "users": ["M22 21v-2a4.002 4.002 0 0 0-3-3.874M15.5 3.291a4.001 4.001 0 0 1 0 7.418M17 21c0-1.864 0-2.796-.305-3.53a4 4 0 0 0-2.164-2.165C13.796 15 12.864 15 11 15H8c-1.864 0-2.796 0-3.53.305a4 4 0 0 0-2.166 2.164C2 18.204 2 19.136 2 21M13.5 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"], "user": ["M20 21c0-1.396 0-2.093-.172-2.661a4 4 0 0 0-2.667-2.667c-.568-.172-1.265-.172-2.661-.172h-5c-1.396 0-2.093 0-2.661.172a4 4 0 0 0-2.667 2.667C4 18.907 4 19.604 4 21M16.5 7.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z"], "calendar": ["M21 10H3m13-8v4M8 2v4m-.2 16h8.4c1.68 0 2.52 0 3.162-.327a3 3 0 0 0 1.311-1.311C21 19.72 21 18.88 21 17.2V8.8c0-1.68 0-2.52-.327-3.162a3 3 0 0 0-1.311-1.311C18.72 4 17.88 4 16.2 4H7.8c-1.68 0-2.52 0-3.162.327a3 3 0 0 0-1.311 1.311C3 6.28 3 7.12 3 8.8v8.4c0 1.68 0 2.52.327 3.162a3 3 0 0 0 1.311 1.311C5.28 22 6.12 22 7.8 22Z"], "trend": ["m22 7-7.869 7.869c-.396.396-.594.594-.822.668a1 1 0 0 1-.618 0c-.228-.074-.426-.272-.822-.668L9.13 12.13c-.396-.396-.594-.594-.822-.668a1 1 0 0 0-.618 0c-.228.074-.426.272-.822.668L2 17M22 7h-7m7 0v7"], "flag": ["M14.111 6.722h6.03c.447 0 .67 0 .801.094a.5.5 0 0 1 .205.348c.019.16-.09.356-.307.747l-1.47 2.645c-.079.142-.118.213-.133.288a.499.499 0 0 0 0 .201c.015.075.054.146.133.288l1.47 2.645c.217.391.326.587.307.747a.5.5 0 0 1-.205.348c-.13.094-.354.094-.802.094h-7.596c-.56 0-.84 0-1.053-.11a1 1 0 0 1-.438-.436c-.109-.214-.109-.494-.109-1.054v-2.623M7.25 21.5 3.028 4.611m1.583 6.333h7.9c.56 0 .84 0 1.054-.109a1 1 0 0 0 .437-.437c.11-.213.11-.493.11-1.054V4.1c0-.56 0-.84-.11-1.054a1 1 0 0 0-.437-.437c-.214-.109-.494-.109-1.054-.109H4.55c-.698 0-1.048 0-1.286.145a1 1 0 0 0-.438.56c-.082.267.003.605.172 1.283l1.614 6.456Z"], "menu": ["M3 12h18M3 6h18M3 18h18"], "bell": ["M9.354 21c.705.622 1.632 1 2.646 1s1.94-.378 2.646-1M18 8A6 6 0 1 0 6 8c0 3.09-.78 5.206-1.65 6.605-.735 1.18-1.102 1.771-1.089 1.936.015.182.054.252.2.36.133.099.732.099 1.928.099H18.61c1.196 0 1.795 0 1.927-.098.147-.11.186-.179.2-.361.014-.165-.353-.755-1.088-1.936C18.78 13.206 18 11.09 18 8Z"], "logout": ["m16 17 5-5m0 0-5-5m5 5H9m0-9H7.8c-1.68 0-2.52 0-3.162.327a3 3 0 0 0-1.311 1.311C3 5.28 3 6.12 3 7.8v8.4c0 1.68 0 2.52.327 3.162a3 3 0 0 0 1.311 1.311C5.28 21 6.12 21 7.8 21H9"], "plus": ["M12 5v14m-7-7h14"], "check": ["m7.5 12 3 3 6-6m5.5 3c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2s10 4.477 10 10Z"], "clipboard": ["M16 4c.93 0 1.395 0 1.776.102a3 3 0 0 1 2.122 2.122C20 6.605 20 7.07 20 8v9.2c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C17.72 22 16.88 22 15.2 22H8.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C4 19.72 4 18.88 4 17.2V8c0-.93 0-1.395.102-1.776a3 3 0 0 1 2.122-2.122C6.605 4 7.07 4 8 4m1 11 2 2 4.5-4.5M9.6 6h4.8c.56 0 .84 0 1.054-.109a1 1 0 0 0 .437-.437C16 5.24 16 4.96 16 4.4v-.8c0-.56 0-.84-.109-1.054a1 1 0 0 0-.437-.437C15.24 2 14.96 2 14.4 2H9.6c-.56 0-.84 0-1.054.109a1 1 0 0 0-.437.437C8 2.76 8 3.04 8 3.6v.8c0 .56 0 .84.109 1.054a1 1 0 0 0 .437.437C8.76 6 9.04 6 9.6 6Z"], "file": ["M14 11H8m2 4H8m8-8H8m12-.2v10.4c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C17.72 22 16.88 22 15.2 22H8.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C4 19.72 4 18.88 4 17.2V6.8c0-1.68 0-2.52.327-3.162a3 3 0 0 1 1.311-1.311C6.28 2 7.12 2 8.8 2h6.4c1.68 0 2.52 0 3.162.327a3 3 0 0 1 1.311 1.311C20 4.28 20 5.12 20 6.8Z"], "activity": ["M22 12h-4l-3 9L9 3l-3 9H2"], "target": ["M16 8V5l3-3 1 2 2 1-3 3h-3Zm0 0-4 4m10 0c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2m5 10a5 5 0 1 1-5-5"], "clip": ["m21.152 10.9-9.015 9.015a5.25 5.25 0 0 1-7.425-7.425l9.016-9.015a3.5 3.5 0 1 1 4.95 4.95l-8.662 8.662a1.75 1.75 0 1 1-2.475-2.475l7.601-7.602"], "chevron": ["m6 9 6 6 6-6"], "x": ["M18 6 6 18M6 6l12 12"], "talher": ["M7 2v20M4 2v6a3 3 0 0 0 6 0V2M17 22V2c-1.7 0-3 2.2-3 5.5S15.3 12 17 12"], "halter": ["M6 6v12M18 6v12M3 9.5v5M21 9.5v5M6 12h12"]};
 function icone(nome, tam = 20) {
   const el = h('span', { class: 'ic', 'aria-hidden': 'true' });
   el.innerHTML = `<svg viewBox="0 0 24 24" width="${tam}" height="${tam}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${(ICONES[nome] || []).map((d) => `<path d="${d}"/>`).join('')}</svg>`;
@@ -835,8 +835,8 @@ function navDe(p) {
     const a = S.atleta;
     if (!a || !a.consentimento_lgpd_em || ['pre_cadastro', 'em_analise'].includes(a.status)) return [];
     const l = [['eu/inicio', 'Início', 'home'], ['eu/evolucao', 'Minha evolução', 'trend'], ['eu/treino', 'Meu treino', 'activity', 'Treino'], ['eu/plano', 'Planejamento', 'target'],
-      ['eu/provas', 'Provas', 'flag'], ['eu/checkin', 'Check-in', 'check'], ['eu/documentos', 'Documentos', 'file'], ['eu/coletivos', 'Coletivos', 'users'],
-      ['eu/prescricoes', 'Prescrições', 'clip'], ['eu/avaliacao', 'Avaliação física', 'clipboard'], ['eu/relatorios', 'Relatórios', 'clip'], ['eu/perfil', 'Meu perfil', 'user']];
+      ['eu/provas', 'Provas', 'flag'], ['eu/checkin', 'Check-in', 'check'], ['eu/alimentacao', 'Alimentação', 'talher'], ['eu/exercicios', 'Exercícios', 'halter'], ['eu/coletivos', 'Coletivos', 'users'],
+      ['eu/avaliacao', 'Avaliação física', 'clipboard'], ['eu/documentos', 'Relatórios e documentos', 'file', 'Documentos'], ['eu/perfil', 'Meu perfil', 'user']];
     if (innerWidth < 900) { const ordem = ['eu/inicio', 'eu/treino', 'eu/checkin', 'eu/provas']; l.sort((x, y) => (ordem.indexOf(x[0]) + 1 || 99) - (ordem.indexOf(y[0]) + 1 || 99)); }
     return l;
   }
@@ -1332,7 +1332,7 @@ function camposFicha() {
 
 // Abas da ficha: as cinco principais no segmentado; o resto num dropdown "Mais" (nunca dois segmentados).
 const ABAS_FICHA = [['visao', 'Visão geral'], ['relatorios', 'Relatórios'], ['checkins', 'Check-ins'], ['treino', 'Treino'], ['provas', 'Provas']];
-const ABAS_FICHA_MAIS = [['ficha', 'Ficha'], ['evolucao', 'Evolução'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['plano', 'Planejamento'], ['avaliacao', 'Avaliação física'], ['prescricoes', 'Prescrições'], ['briefings', 'Direcionamento da equipe'], ['perfil', 'Perfil (Eneagrama)'], ['documentos', 'Documentos']];
+const ABAS_FICHA_MAIS = [['ficha', 'Ficha'], ['evolucao', 'Evolução'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['plano', 'Planejamento'], ['avaliacao', 'Avaliação física'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['briefings', 'Direcionamento da equipe'], ['perfil', 'Perfil (Eneagrama)'], ['documentos', 'Documentos']];
 // Menus suspensos fecham com um clique fora
 document.addEventListener('click', (e) => { if (!e.target.closest('.mais-wrap, #barra-baixo, .menu-escuro')) document.querySelectorAll('.menu-escuro, .mais-menu').forEach((m) => { m.hidden = true; m._wrap?.classList.remove('aberto'); }); });
 function abasComMais(principais, mais, atual, base) {
@@ -1378,6 +1378,8 @@ async function adminAtleta(id, aba) {
     servicos: () => adminServicos(a, corpo),
     avaliacao: () => secaoAvaliacoes(a, corpo, true),
     prescricoes: () => secaoPrescricoes(a, corpo),
+    alimentacao: () => secaoPrescricoes(a, corpo, 'nutri'),
+    exercicios: () => secaoPrescricoes(a, corpo, 'fisio'),
     treino: () => secaoTreino(a, corpo),
     relatorios: () => secaoRelatorios(a, corpo, { podeEscrever: true, areas: Object.keys(AREAS) }),
     documentos: () => secaoDocumentos(a, corpo, { podeEnviar: true }),
@@ -2943,8 +2945,10 @@ async function profAtleta(id, aba) {
   if (!a) { poe(limpa($app), vazio('Atleta não encontrado ou sem vínculo com você.')); return; }
   const corpo = h('div');
   poe(limpa($app), h('a', { href: '#/', class: 'acao voltar' }, 'Meus atletas'), h('h1', { style: 'margin-top:.4rem' }, a.nome),
-    abas([['visao', 'Visão geral'], ['evolucao', 'Evolução'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['treino', 'Planilha de treino'], ['relatorios', 'Relatórios'], ['plano', 'Planejamento'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['prescricoes', 'Prescrições'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`), corpo);
+    abas([['visao', 'Visão geral'], ['evolucao', 'Evolução'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['treino', 'Planilha de treino'], ['relatorios', 'Relatórios'], ['plano', 'Planejamento'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`), corpo);
   if (aba === 'prescricoes') return secaoPrescricoes(a, corpo);
+  if (aba === 'alimentacao') return secaoPrescricoes(a, corpo, 'nutri');
+  if (aba === 'exercicios') return secaoPrescricoes(a, corpo, 'fisio');
   if (aba === 'avaliacao') return secaoAvaliacoes(a, corpo, minhasAreas().some((x) => ['nutri', 'fisio'].includes(x)));
   if (aba === 'mural') return secaoMural(a, corpo);
   if (aba === 'evolucao') return secaoEvolucao(a, corpo, 'equipe');
@@ -3017,7 +3021,7 @@ async function rotasAtleta() {
   const [, aba] = rota();
   const atual = aba || 'inicio';
   const corpo = h('div');
-  const TITULOS = { inicio: `Olá, ${primeiroNome(a.nome)}`, evolucao: 'Minha evolução', perfil: 'Meu perfil', treino: 'Meu treino', relogio: 'Conectar relógio', plano: 'Meu planejamento', provas: 'Minhas provas', checkin: 'Check-in da semana', coletivos: 'Treinos coletivos', avaliacao: 'Avaliação física', prescricoes: 'Prescrições', relatorios: 'Relatórios', documentos: 'Documentos' };
+  const TITULOS = { inicio: `Olá, ${primeiroNome(a.nome)}`, evolucao: 'Minha evolução', perfil: 'Meu perfil', treino: 'Meu treino', relogio: 'Conectar relógio', plano: 'Meu planejamento', provas: 'Minhas provas', checkin: 'Check-in da semana', coletivos: 'Treinos coletivos', avaliacao: 'Avaliação física', prescricoes: 'Alimentação e exercícios', alimentacao: 'Alimentação', exercicios: 'Exercícios', relatorios: 'Relatórios e documentos', documentos: 'Relatórios e documentos' };
   const eyebrow = h('div', { class: 'mudo eyebrow' }, atual === 'inicio' ? dataLonga() : atual === 'evolucao' ? 'Últimas 12 semanas' : '');
   const acao = h('div', { class: 'linha cabeca-acoes' });
   S.cabAtleta = { eyebrow, acao };
@@ -3025,6 +3029,8 @@ async function rotasAtleta() {
   corpo.classList.add('entra-filhos');
   if (atual === 'avaliacao') return secaoAvaliacoes(a, corpo, false);
   if (atual === 'prescricoes') return secaoPrescricoes(a, corpo);
+  if (atual === 'alimentacao') return secaoPrescricoes(a, corpo, 'nutri');
+  if (atual === 'exercicios') return secaoPrescricoes(a, corpo, 'fisio');
   if (atual === 'evolucao') return secaoEvolucao(a, corpo, 'atleta');
   if (atual === 'treino') return secaoTreino(a, corpo);
   if (atual === 'relogio') return telaConectarRelogio(a, corpo);
@@ -3033,8 +3039,13 @@ async function rotasAtleta() {
   if (atual === 'plano') return secaoPlanos(a, corpo, false);
   if (atual === 'provas') return secaoProvas(a, corpo, false);
   if (atual === 'checkin') return secaoCheckins(a, corpo, true);
-  if (atual === 'relatorios') return secaoRelatorios(a, corpo, { podeEscrever: false, areas: [], admin: false });
-  if (atual === 'documentos') return secaoDocumentos(a, corpo, { podeEnviar: true, admin: false });
+  if (atual === 'relatorios' || atual === 'documentos') {
+    // Relatórios e documentos num lugar só para o atleta: tudo é documento.
+    const cRel = h('div'), cDoc = h('div');
+    poe(corpo, h('h2', { class: 'secao-tit' }, 'Relatórios da equipe'), cRel, h('h2', { class: 'secao-tit', style: 'margin-top:28px' }, 'Documentos e arquivos'), cDoc);
+    secaoRelatorios(a, cRel, { podeEscrever: false, areas: [], admin: false });
+    return secaoDocumentos(a, cDoc, { podeEnviar: true, admin: false });
+  }
   return atletaInicio(a, corpo);
 }
 
@@ -3767,33 +3778,37 @@ function areasPrescricao() {
 const temItens = (p) => p.area === 'fisio' ? (p.itens || []).some((x) => x.nome) : !!(p.itens && ((p.itens.refeicoes || []).some((x) => x.nome || x.conteudo) || (p.itens.suplementos || []).some((x) => x.nome) || Object.values(p.itens.treino || {}).some(Boolean)));
 const freqAlvo = (p) => Math.max(0, ...((p.itens || []).map((x) => Number(x.frequencia) || 0)));
 
-async function secaoPrescricoes(a, corpo) {
-  const [lista, regs] = await Promise.all([
+const TELA_PRESC = { nutri: { tit: 'Alimentação', novo: 'Nova orientação alimentar', vazioA: 'Quando o nutricionista passar a sua alimentação, ela aparece aqui.', vazioE: 'Nenhuma orientação alimentar registrada.', intro: 'Alimentação do atleta. Quem prescreve é o nutricionista.' },
+  fisio: { tit: 'Exercícios', novo: 'Novos exercícios', vazioA: 'Quando o fisio passar exercícios para você, eles aparecem aqui.', vazioE: 'Nenhum exercício prescrito.', intro: 'Exercícios do atleta (fortalecimento, mobilidade, reabilitação). Quem prescreve é o fisioterapeuta.' } };
+async function secaoPrescricoes(a, corpo, filtro = null) {
+  const [todas, regs] = await Promise.all([
     q(sb.from('prescricoes').select('*').eq('atleta_id', a.id).order('inicio', { ascending: false })),
     q(sb.from('prescricao_registros').select('*').eq('atleta_id', a.id).gte('data', somaDias(segundaDe(hoje()), -28))),
   ]);
-  const docIds = lista.map((p) => p.documento_id).filter(Boolean);
+  const docIds = todas.map((p) => p.documento_id).filter(Boolean);
   const docs = docIds.length ? await q(sb.from('documentos').select('id,caminho,link,titulo').in('id', docIds)) : [];
+  const lista = filtro ? todas.filter((p) => p.area === filtro) : todas;
   const ehAtleta = S.perfil.papel === 'atleta';
-  const podeAreas = areasPrescricao();
-  const recarrega = () => secaoPrescricoes(a, corpo);
+  const podeAreas = areasPrescricao().filter((x) => !filtro || x === filtro);
+  const T = filtro ? TELA_PRESC[filtro] : { tit: 'Alimentação e exercícios', novo: 'Nova prescrição', vazioA: 'Nada prescrito ainda.', vazioE: 'Nada prescrito ainda.', intro: 'Alimentação e exercícios do atleta.' };
+  const recarrega = () => secaoPrescricoes(a, corpo, filtro);
   limpa(corpo);
   const caixa = h('div');
   if (podeAreas.length) {
-    poe(corpo, h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Prescrições'),
-      h('button', { class: 'criar', 'aria-label': 'Nova prescrição', onclick: () => editorPrescricao(a, caixa, null, podeAreas, recarrega) }, icone('plus', 16), h('span', { class: 'rot' }, 'Nova prescrição'))), caixa);
+    poe(corpo, h('div', { class: 'linha entre bloco-tit' }, h('h2', null, T.tit),
+      h('button', { class: 'criar', 'aria-label': T.novo, onclick: () => editorPrescricao(a, caixa, null, podeAreas, recarrega) }, icone('plus', 16), h('span', { class: 'rot' }, T.novo))), caixa);
   } else if (!ehAtleta) {
-    poe(corpo, h('p', { class: 'mudo' }, 'Prescrições de nutrição e de fisioterapia do atleta. Quem prescreve é o profissional da área.'));
+    poe(corpo, h('p', { class: 'mudo' }, T.intro));
   }
   const ativas = lista.filter((p) => p.ativa), antigas = lista.filter((p) => !p.ativa);
-  if (!lista.length) return poe(corpo, vazio(ehAtleta ? 'Nenhuma prescrição ainda. Quando o nutricionista ou o fisio prescreverem, aparece aqui.' : 'Nenhuma prescrição registrada.'));
+  if (!lista.length) return poe(corpo, vazio(ehAtleta ? T.vazioA : T.vazioE));
   for (const area of Object.keys(AREAS_PRESC)) {
     const da = ativas.filter((p) => p.area === area);
     if (!da.length) continue;
-    poe(corpo, h('h3', { class: 'presc-area' }, chipArea(area), da.length > 1 ? ` ${da.length} vigentes` : ''),
+    poe(corpo, !filtro && h('h3', { class: 'presc-area' }, chipArea(area), da.length > 1 ? ` ${da.length} vigentes` : ''),
       da.map((p) => cartaoPrescricao(a, p, { docs, regs, ehAtleta, podeEditar: S.perfil.papel === 'admin' || podeAreas.includes(p.area), caixa, podeAreas, recarrega })));
   }
-  if (antigas.length) poe(corpo, h('details', { class: 'guia' }, h('summary', null, `Prescrições encerradas (${antigas.length})`),
+  if (antigas.length) poe(corpo, h('details', { class: 'guia' }, h('summary', null, `Encerradas (${antigas.length})`),
     antigas.map((p) => cartaoPrescricao(a, p, { docs, regs, ehAtleta, podeEditar: false, antiga: true, caixa, podeAreas, recarrega }))));
 }
 
@@ -3811,11 +3826,11 @@ function cartaoPrescricao(a, p, { docs, regs, ehAtleta, podeEditar, antiga, caix
       h('div', null, h('strong', { class: 'presc-tit' }, p.titulo), h('div', { class: 'mudo', style: 'font-size:13px' }, [AREAS_PRESC[p.area], periodo, p.autor_nome && `por ${p.autor_nome}`].filter(Boolean).join(' · '))),
       podeEditar && h('div', { class: 'linha' },
         h('button', { class: 'leve mini', onclick: () => editorPrescricao(a, caixa, p, podeAreas, recarrega) }, 'Editar'),
-        h('button', { class: 'leve mini', onclick: async () => { if (!await confirma('Encerrar esta prescrição? Ela sai das vigentes e fica no histórico.', { ok: 'Encerrar' })) return; await q(sb.from('prescricoes').update({ ativa: false, fim: p.fim || hoje() }).eq('id', p.id)); toast('Prescrição encerrada.'); recarrega(); } }, 'Encerrar'))),
+        h('button', { class: 'leve mini', onclick: async () => { if (!await confirma('Encerrar? Sai das vigentes e fica no histórico.', { ok: 'Encerrar' })) return; await q(sb.from('prescricoes').update({ ativa: false, fim: p.fim || hoje() }).eq('id', p.id)); toast('Encerrado.'); recarrega(); } }, 'Encerrar'))),
     p.area === 'fisio' && !antiga && temItens(p) && adesaoFisio(a, p, regs, ehAtleta, recarrega),
     temItens(p) && (p.area === 'fisio' ? tabelaExercicios(p.itens) : blocoNutri(p.itens)),
     p.texto && h('div', { class: 'pre presc-texto' }, p.texto),
-    doc && h('div', { class: 'acoes', style: 'justify-content:flex-start' }, h('button', { class: 'sec mini', onclick: abrirDoc }, icone('file', 16), ' Abrir PDF da prescrição')));
+    doc && h('div', { class: 'acoes', style: 'justify-content:flex-start' }, h('button', { class: 'sec mini', onclick: abrirDoc }, icone('file', 16), ' Abrir o PDF')));
 }
 
 function tabelaExercicios(itens) {
@@ -3869,10 +3884,24 @@ function adesaoFisio(a, p, regs, ehAtleta, recarrega) {
     h('div', { class: 'mudo', style: 'font-size:12px;margin-top:6px' }, 'Semanas anteriores: ', semanas.map((w) => `${fmtCurta(w.s)} ${w.n}${alvo ? '/' + alvo : ''}`).join(' · ')));
 }
 
+// Linha em Meu treino: exercícios do fisio na semana, com atalho (é ali que o atleta abre todo dia).
+async function lembreteExercicios(a, ehDono) {
+  const ps = await q(sb.from('prescricoes').select('id,itens,titulo').eq('atleta_id', a.id).eq('area', 'fisio').eq('ativa', true));
+  const ativos = ps.filter((p) => (p.itens || []).some((x) => x.nome));
+  if (!ativos.length) return null;
+  const seg = segundaDe(hoje());
+  const regs = await q(sb.from('prescricao_registros').select('data,prescricao_id').eq('atleta_id', a.id).gte('data', seg));
+  const p = ativos[0], alvo = freqAlvo(p), n = regs.filter((r) => r.prescricao_id === p.id && r.data >= seg && r.data < somaDias(seg, 7)).length;
+  const link = ehDono ? '#/eu/exercicios' : `#/a/${a.id}/exercicios`;
+  return h('a', { href: link, class: 'card lembrete-ex', style: 'display:flex;justify-content:space-between;align-items:center;gap:12px;text-decoration:none;color:inherit' },
+    h('span', null, h('strong', null, 'Exercícios do fisio'), h('span', { class: 'mudo' }, ` · ${alvo ? `${n} de ${alvo}` : n} nesta semana`)),
+    h('span', { class: 'acao' }, ehDono ? 'Marcar' : 'Ver', ' →'));
+}
+
 function editorPrescricao(a, caixa, p, podeAreas, recarrega) {
   const novo = !p;
   let area = p?.area || podeAreas[0];
-  const titulo = h('input', { value: p?.titulo || '', placeholder: 'Ex.: Protocolo excêntrico — tibial posterior' });
+  const titulo = h('input', { value: p?.titulo || '', placeholder: area === 'nutri' ? 'Ex.: Plano alimentar — fase de base' : 'Ex.: Protocolo excêntrico — tibial posterior' });
   const inicio = h('input', { type: 'date', value: p?.inicio || hoje() });
   const fim = h('input', { type: 'date', value: p?.fim || '' });
   const texto = h('textarea', { rows: 4, placeholder: 'Orientações em texto livre (opcional)' }); texto.value = p?.texto || '';
@@ -3915,7 +3944,7 @@ function editorPrescricao(a, caixa, p, podeAreas, recarrega) {
   };
   desenhaEstr();
   const bt = h('button', { onclick: async () => {
-    if (!titulo.value.trim()) return toast('Dê um título à prescrição.', true);
+    if (!titulo.value.trim()) return toast('Dê um título.', true);
     bt.disabled = true;
     try {
       let documento_id = p?.documento_id || null;
@@ -3933,12 +3962,12 @@ function editorPrescricao(a, caixa, p, podeAreas, recarrega) {
       const reg = { titulo: titulo.value.trim(), inicio: inicio.value || hoje(), fim: fim.value || null, texto: texto.value.trim() || null, itens: lerItens(), documento_id };
       const r = novo ? await sb.from('prescricoes').insert({ atleta_id: a.id, area, ...reg }) : await sb.from('prescricoes').update(reg).eq('id', p.id);
       if (r.error) return toast(traduzErro(r.error.message), true);
-      toast(novo ? 'Prescrição registrada.' : 'Prescrição atualizada.');
+      toast(novo ? 'Registrado.' : 'Alterações salvas.');
       recarrega();
     } finally { bt.disabled = false; }
-  } }, novo ? 'Registrar prescrição' : 'Salvar alterações');
+  } }, novo ? 'Registrar' : 'Salvar alterações');
   poe(limpa(caixa), h('div', { class: 'card novo-rel presc-editor' },
-    h('h2', null, novo ? 'Nova prescrição' : 'Editar prescrição'),
+    h('h2', null, novo ? TELA_PRESC[area].novo : `Editar: ${TELA_PRESC[area].tit.toLowerCase()}`),
     h('p', { class: 'mudo' }, 'Use o formato que preferir: os campos estruturados, o texto livre, o PDF, ou uma combinação. O atleta e a equipe vinculada veem.'),
     h('div', { class: 'grade' }, selArea ? h('label', null, 'Área', selArea) : h('div', null, h('div', { class: 'mudo', style: 'font-size:12px' }, 'Área'), chipArea(area)),
       h('label', null, 'Título', titulo), h('label', null, 'Início', inicio), h('label', null, 'Fim (opcional)', fim)),
@@ -4326,6 +4355,7 @@ async function secaoTreino(a, corpo, idx, focoId) {
   limpa(corpo);
   const recarregar = (k) => secaoTreino(a, corpo, typeof k === 'number' ? k : idx);
   poe(corpo, cartaoRelogio(a, ehDono));
+  poe(corpo, await lembreteExercicios(a, ehDono));
   if (!a.treino_origem && papel === 'admin') poe(corpo, h('div', { class: 'card briefing-box' }, 'Defina quem prescreve o treino deste atleta na aba ', h('a', { href: `#/a/${a.id}/equipe`, class: 'acao' }, 'Equipe'), '.'));
   const caixa = h('div', { class: 'card', style: 'display:none' });
   const lancar = podeLancar && h('button', { class: 'criar mini-criar', onclick: () => { caixa.style.display = 'block'; formSemana(a, caixa, null, [], (salvo) => secaoTreino(a, corpo, undefined, salvo?.id)); } }, icone('plus', 16), h('span', { class: 'rot' }, 'Lançar semana'));

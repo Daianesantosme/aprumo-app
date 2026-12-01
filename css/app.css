@@ -1713,3 +1713,5 @@ button.presc-dia { cursor: pointer; }
 .presc-linha { display: flex; gap: .4rem; align-items: flex-start; }
 .presc-linha input, .presc-linha textarea { flex: 1; min-width: 0; }
 @media (max-width: 700px) { .presc-linha { flex-wrap: wrap; } .presc-linha input, .presc-linha textarea { flex: 1 1 45% !important; } }
+.secao-tit { font-size: 1.05rem; margin: 8px 0 4px; }
+.lembrete-ex { margin-bottom: 16px; }
