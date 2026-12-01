@@ -4,7 +4,7 @@ O atleta toca em **Conectar intervals.icu** em Meu treino, entra no intervals.ic
 
 ## Ligar (uma vez)
 
-1. **Rodar a migração** `supabase/029_intervals_oauth.sql` no SQL Editor do Supabase.
+1. **Rodar a migração** `supabase/032_intervals_oauth.sql` no SQL Editor do Supabase.
 
 2. **Criar o app no intervals.icu**, logada na conta da Daiane: https://intervals.icu/oauth/apply
    - Redirect URI: `https://cqjcpgniicqwkbvzfbef.supabase.co/functions/v1/intervals/callback`

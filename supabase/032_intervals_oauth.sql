@@ -1,4 +1,4 @@
--- 029 — intervals.icu conectado pelo login do próprio intervals (OAuth), sem o atleta copiar ID nem adicionar treinador.
+-- 032 — intervals.icu conectado pelo login do próprio intervals (OAuth), sem o atleta copiar ID nem adicionar treinador.
 --        A chave de acesso de cada atleta fica numa tabela que só a Edge Function "intervals" lê (service_role):
 --        o app no navegador nunca vê a chave, só pede à função as atividades de um atleta que ele já pode ver.
 --        Depois de rodar: criar o app em intervals.icu/oauth/apply e publicar a função (ver supabase/functions/intervals/LEIAME.md).

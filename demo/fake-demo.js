@@ -31,7 +31,10 @@ const DB = {
   historia_marcos: [{ id: 'hm1', atleta_id: 'a1', tipo: 'marco', quando: '2025', titulo: 'Quebra no último terço de uma prova longa', descricao: 'Saiu com o grupo da frente.', impacto: 'negativo', intensidade: 5, importancia: 'Ainda teme repetir; largada forte é gatilho.', areas: ['fisio', 'treino'], ordem: 0 }, { id: 'hm2', atleta_id: 'a1', tipo: 'fase', quando: '2017–2023', titulo: 'Corrida recreativa', descricao: '', impacto: 'positivo', intensidade: 3, importancia: '', areas: [], ordem: 0 }],
   avisos: [{ id: 'av1', destinatario: 'u-adm', atleta_id: 'a1', tabela: 'recados', operacao: 'INSERT', titulo: 'Novo recado no mural — Carolina Mendes', detalhe: 'Joelho esquerdo respondeu bem.', link: '#/a/a1/mural', autor_nome: 'Linaldo Nascimento', lido_em: null, criado_em: '2026-11-28T14:00:00Z' }],
   provas_distancias: [{ id: 'pd1', catalogo_id: 'pc2', nome: 'PTR 55', km: 53, dplus: 3200, fonte: 'site oficial, edição 2027', ordem: 2 }, { id: 'pd2', catalogo_id: 'pc2', nome: 'PTR 25', km: 25, dplus: 750, fonte: 'site oficial, edição 2027', ordem: 4 }],
-  avaliacoes_fisicas: [{ id: 'av1', atleta_id: 'a1', data: '2026-11-20', peso_kg: 58.4, altura_cm: 165, triceps: 14, subescapular: 11, peitoral: 7, axilar_media: 9, suprailiaca: 12, abdominal: 16, coxa: 21, avaliador_id: 'u-adm', avaliador_nome: 'Daiane Santos', observacoes: 'Avaliação inicial, feita no Rio.' }],
+  avaliacao_fotos: [
+    { id: 'fo1', atleta_id: 'a1', data: '2026-11-20', angulo: 'frente', caminho: 'a1/f1.jpg' }, { id: 'fo2', atleta_id: 'a1', data: '2026-11-20', angulo: 'costas', caminho: 'a1/f2.jpg' },
+    { id: 'fo3', atleta_id: 'a1', data: '2026-11-20', angulo: 'perfil_direito', caminho: 'a1/f3.jpg' }, { id: 'fo4', atleta_id: 'a1', data: '2026-11-20', angulo: 'perfil_esquerdo', caminho: 'a1/f4.jpg' }],
+  avaliacoes_fisicas: [{ id: 'av1', atleta_id: 'a1', data: '2026-11-20', peso_kg: 58.4, altura_cm: 165, triceps: 14, biceps: 6, panturrilha: 10, subescapular: 11, peitoral: 7, axilar_media: 9, suprailiaca: 12, abdominal: 16, coxa: 21, avaliador_id: 'u-adm', avaliador_nome: 'Daiane Santos', observacoes: 'Avaliação inicial, feita no Rio.' }],
   produtos: [
     { id: 'pr-pil', nome: 'Piloto pro bono', tipo: 'pacote', descricao: 'Pacote da fase de testes: todos os serviços.', direitos: ['planejamento','mentoria','perfil','treino','fisio','nutri','sono','recuperacao','coletivo'], ativo: true, ordem: 1 },
     { id: 'pr-ess', nome: 'Essencial (exemplo)', tipo: 'pacote', descricao: 'Planejamento + treino + coletivos.', direitos: ['planejamento','treino','coletivo'], ativo: true, ordem: 2, preco: null },
@@ -63,7 +66,7 @@ const DB = {
   atletas: [
     { id: 'a1', usuario_id: 'u-at1', nome: 'Carolina Mendes', email: 'carolina@exemplo.com', telefone: '21 90000-0001', nascimento: '1989-04-12', sexo: 'F', cidade: 'Rio de Janeiro', modalidade: 'trail', categoria: 'F35', plano: 'temporada', condicao: 'probono', status: 'ativo', inicio: '2026-12-01', fim: '2027-09-30',
       objetivo: 'Completar o Paraty 53k (set/2027) forte no último terço, sem repetir a quebra da prova de 2026.', historico: 'Tendinopatia no tibial posterior esquerdo em 2025, tratada. Três provas de 21 a 30 km em trilha.', rotina: 'Trabalha 9h às 18h. Treina cedo; sábado é o dia do longão. Dois filhos.',
-      treinador_nome: null, treinador_assessoria: null, treino_origem: 'treinador', consentimento_lgpd_em: '2026-11-29T15:00:00Z', indicado_por: 'Renata Lopes (Nutri da Assessoria Ritmo)', outros_profissionais: 'Ana Souza — liberação miofascial — (21) 90000-0000',
+      treinador_nome: null, treinador_assessoria: null, treino_origem: 'treinador', consentimento_lgpd_em: '2026-11-29T15:00:00Z', consentimento_fotos_em: '2026-11-29T15:05:00Z', indicado_por: 'Renata Lopes (Nutri da Assessoria Ritmo)', outros_profissionais: 'Ana Souza — liberação miofascial — (21) 90000-0000',
       marcas: { testes: { '3k': { tempo: '13:05', data: '2026-10' } }, rua: { '10k': { tempo: '49:40', data: '2026-06', prova: 'Corrida Night Run', tipo: 'oficial' }, '21k': { tempo: '1:52:30', data: '2024-08', prova: 'Meia do Rio', tipo: 'oficial' } }, trail: [{ prova: 'XTerra Mangaratiba', km: 21, dplus: 900, tempo: '3:05:00', colocacao: '8ª geral', data: '2026-10' }], indices: { utmb: '480 (20K)' }, fisio: { fc_max: 186 }, atualizado_em: '2026-11-29T15:00:00Z' },
       marcas_cadastro: { rua: { '10k': { tempo: '51:20', data: '2026-03', tipo: 'oficial' } }, atualizado_em: '2026-11-20T15:00:00Z' } },
     { id: 'a2', usuario_id: null, nome: 'Rafael Torres', email: 'rafael@exemplo.com', nascimento: '1984-08-20', sexo: 'M', modalidade: 'asfalto', categoria: 'M40', plano: 'anual', condicao: 'probono', status: 'ativo', inicio: '2026-12-01',
@@ -144,6 +147,7 @@ function visivel(tabela, r) {
   if (p.papel === 'admin') return true;
   const meu = DB.atletas.find((a) => a.usuario_id === p.id)?.id;
   const vinc = (a) => DB.vinculos.some((v) => v.ativo && v.atleta_id === a && v.profissional_id === p.id);
+  if (tabela === 'avaliacao_fotos') { const at = DB.atletas.find((a) => a.id === r.atleta_id); return !!at?.consentimento_fotos_em && (at.usuario_id === p.id || DB.vinculos.some((v) => v.ativo && v.atleta_id === r.atleta_id && v.profissional_id === p.id && ['nutri', 'treino'].includes(v.area))); }
   if (tabela === 'produtos' || tabela === 'provas_catalogo' || tabela === 'provas_distancias' || tabela === 'questionario_itens') return true;
   if (tabela === 'questionario_chave' || tabela === 'eneagrama_tipos') return false;
   if (tabela === 'planos_marcos') { const pl = DB.planos.find((x) => x.id === r.plano_id); return !!pl && (p.papel !== 'parceiro') && (DB.atletas.find((a) => a.usuario_id === p.id)?.id === pl.atleta_id || DB.vinculos.some((v) => v.ativo && v.atleta_id === pl.atleta_id && v.profissional_id === p.id)); }
@@ -243,7 +247,7 @@ const client = {
     }
     return { data: null, error: { message: 'acao' } };
   } },
-  storage: { from: () => ({ list: async () => ({ data: [] }), upload: async () => ({ error: null }), remove: async () => ({}), createSignedUrl: async () => ({ data: { signedUrl: 'https://exemplo.com' } }) }) },
+  storage: { from: () => ({ list: async () => ({ data: [] }), upload: async () => ({ error: null }), remove: async () => ({}), createSignedUrl: async () => ({ data: { signedUrl: 'https://exemplo.com' } }), createSignedUrls: async (ps) => ({ data: ps.map((path) => ({ path, signedUrl: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><rect width="300" height="400" fill="#e8e2d4"/><text x="150" y="200" text-anchor="middle" font-size="18" fill="#6b6255">foto</text></svg>') })) }) }) },
 };
 return { client, entrar: (id) => { uid = id; } };
 })();

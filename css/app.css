@@ -1636,3 +1636,17 @@ svg.grafico .g-vazio { fill: #E6DFD6; }
 .atv-ap::before { content: '·'; margin-right: 6px; }
 .atv-marcar { height: auto; padding: 0; background: none; border: 0; color: var(--terra); font-size: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .atv-marcar:hover { background: none; color: var(--terra-2); }
+
+/* Fotos da avaliação física */
+.fotos-av select, .fotos-av input[type=file] { max-width: 100%; }
+.fotos-grade { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; max-width: 760px; }
+.fotos-grade.dois { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 520px; }
+.fotos-dia h3, .fotos-comparar h3 { font-size: 1rem; margin: 1rem 0 .5rem; }
+.foto { margin: 0; }
+.foto img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 6px; background: var(--areia, #F5F1E8); display: block; -webkit-user-drag: none; user-select: none; }
+.foto figcaption { display: flex; justify-content: space-between; align-items: center; font-size: .82rem; color: var(--mudo, #6b6255); margin-top: .25rem; gap: .3rem; }
+.foto.vazia div { aspect-ratio: 3 / 4; border: 1px dashed var(--linha); border-radius: 6px; display: grid; place-items: center; color: var(--mudo, #6b6255); }
+.fotos-par { margin-top: .6rem; }
+.fotos-comparar .linha { gap: .5rem; align-items: center; flex-wrap: wrap; }
+@media (max-width: 640px) { .fotos-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media print { .fotos-av { display: none !important; } }

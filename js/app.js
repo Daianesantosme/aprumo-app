@@ -3722,35 +3722,183 @@ async function telaCatalogo(filtro = 'todas') {
     lista.length ? h('div', { class: 'lista' }, lista.map(linha)) : vazio('Nenhuma prova nesse filtro.'));
 }
 
-// ---- Avaliação física (7 dobras)
-const DOBRAS = [['triceps', 'Tríceps'], ['subescapular', 'Subescapular'], ['peitoral', 'Peitoral'], ['axilar_media', 'Axilar média'], ['suprailiaca', 'Suprailíaca'], ['abdominal', 'Abdominal'], ['coxa', 'Coxa']];
-// Estimativa Jackson-Pollock 7 dobras + Siri. É estimativa; a interpretação é do nutricionista.
+// ---- Avaliação física (protocolo de 9 dobras da Aprumo: as 7 de Jackson-Pollock + bíceps e panturrilha)
+const DOBRAS = [['triceps', 'Tríceps'], ['biceps', 'Bíceps'], ['subescapular', 'Subescapular'], ['peitoral', 'Peitoral'], ['axilar_media', 'Axilar média'], ['suprailiaca', 'Suprailíaca'], ['abdominal', 'Abdominal'], ['coxa', 'Coxa'], ['panturrilha', 'Panturrilha medial']];
+const DOBRAS_JP7 = ['triceps', 'subescapular', 'peitoral', 'axilar_media', 'suprailiaca', 'abdominal', 'coxa'];
+const soma9 = (av) => { const v = DOBRAS.map(([k]) => Number(av[k])); return v.every((x) => x > 0) ? v.reduce((x, y) => x + y, 0) : null; };
+// Estimativa Jackson-Pollock 7 dobras + Siri, usando as 7 dobras do protocolo. É estimativa; a interpretação é do nutricionista.
 function gorduraJP7(av, a) {
-  const vals = DOBRAS.map(([k]) => Number(av[k]));
+  const vals = DOBRAS_JP7.map((k) => Number(av[k]));
   if (vals.some((v) => !(v > 0)) || !a?.nascimento || !a?.sexo) return null;
   const S = vals.reduce((x, y) => x + y, 0);
   const idade = Math.floor((new Date(av.data) - new Date(a.nascimento)) / (365.25 * 864e5));
   const D = a.sexo === 'M' ? 1.112 - 0.00043499 * S + 0.00000055 * S * S - 0.00028826 * idade : 1.097 - 0.00046971 * S + 0.00000056 * S * S - 0.00012828 * idade;
   return { soma: S, pct: 495 / D - 450 };
 }
+// ---- Fotos da avaliação física (autorização própria; veem atleta, admin, nutrição e treino)
+const ANGULOS = { frente: 'Frente', costas: 'Costas', perfil_direito: 'Perfil direito', perfil_esquerdo: 'Perfil esquerdo', outro: 'Outro' };
+const SEQ_ANGULOS = ['frente', 'costas', 'perfil_direito', 'perfil_esquerdo'];
+const TEXTO_FOTOS = `Para acompanhar a evolução da sua composição corporal, a avaliação física pode incluir fotos padronizadas (frente, costas e os dois perfis), tiradas pela Daiane Santos.
+
+Para que servem: exclusivamente para acompanhar a sua evolução dentro da Aprumo. As fotos nunca são usadas em redes sociais, divulgação, materiais de aula ou qualquer uso público, nem mesmo com o rosto coberto.
+
+Quem vê: você, a Daiane e os profissionais de nutrição e de treino vinculados a você. Os demais profissionais da equipe não têm acesso.
+
+Como ficam guardadas: em uma área privada do sistema, separada dos outros documentos. Elas só abrem por um link temporário para quem tem permissão. Antes do envio, o app reduz a foto e remove os dados do arquivo (como localização e modelo do aparelho). A foto é apagada do aparelho usado na captura depois do envio.
+
+Como é feita: com roupa de treino (top e short ou bermuda), sem nudez, em local reservado.
+
+Você escolhe: as fotos são opcionais, e a avaliação física pode ser feita sem elas. Você pode retirar a autorização a qualquer momento aqui no app. A equipe deixa de ver as fotos na hora, e a Daiane apaga os arquivos em até 7 dias.`;
+
+async function preparaFoto(file) {
+  // Reduz e regrava em JPEG: tira os metadados (EXIF/GPS) e o arquivo fica leve.
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.85));
+    if (blob) return blob;
+  } catch (_) { /* navegador sem suporte: segue para o aviso */ }
+  return null;
+}
+
+function modoFotos(a) {
+  if (S.perfil?.papel === 'admin') return 'admin';
+  if (S.atleta && S.atleta.id === a.id) return 'atleta';
+  if (minhasAreas().some((x) => ['nutri', 'treino'].includes(x))) return 'prof';
+  return null;
+}
+
+async function secaoFotos(a, box) {
+  const modo = modoFotos(a);
+  if (!modo) return;
+  const [at] = await q(sb.from('atletas').select('consentimento_fotos_em').eq('id', a.id));
+  const autorizado = at?.consentimento_fotos_em || null;
+  const fotos = await q(sb.from('avaliacao_fotos').select('*').eq('atleta_id', a.id).order('data', { ascending: false }));
+  const urls = {};
+  if (fotos.length) {
+    const { data } = await sb.storage.from('fotos').createSignedUrls(fotos.map((f) => f.caminho), 600);
+    (data || []).forEach((x) => { urls[x.path] = x.signedUrl; });
+  }
+  const recarrega = () => secaoFotos(a, box);
+  const aviso = h('details', { class: 'guia' }, h('summary', null, 'Aviso de privacidade das fotos'), h('div', { class: 'pre', style: 'margin-top:.5rem' }, TEXTO_FOTOS));
+  const partes = [h('h2', null, 'Fotos da avaliação')];
+
+  if (modo === 'atleta') {
+    if (autorizado) {
+      partes.push(h('p', null, `Você autorizou as fotos em ${fmtDataHora(autorizado)}.`), aviso,
+        h('div', { class: 'acoes' }, h('button', { class: 'sec', onclick: async () => {
+          if (!confirm('Retirar a autorização? A equipe deixa de ver as fotos agora, e a Daiane apaga os arquivos em até 7 dias.')) return;
+          await q(sb.from('atletas').update({ consentimento_fotos_em: null }).eq('id', a.id)); a.consentimento_fotos_em = null; toast('Autorização retirada.'); recarrega();
+        } }, 'Retirar autorização')));
+    } else {
+      const chk = h('input', { type: 'checkbox', id: 'aceite-fotos' });
+      partes.push(h('p', null, 'As fotos são opcionais. Leia como elas são usadas e decida.'),
+        h('div', { class: 'briefing-box pre', style: 'margin:.75rem 0' }, TEXTO_FOTOS),
+        h('label', { class: 'check', for: 'aceite-fotos' }, chk, 'Li e autorizo as fotos da avaliação física nas condições acima.'),
+        h('div', { class: 'acoes' }, h('button', { onclick: async () => {
+          if (!chk.checked) return toast('Marque a caixa para autorizar.', true);
+          const agora = new Date().toISOString();
+          await q(sb.from('atletas').update({ consentimento_fotos_em: agora }).eq('id', a.id)); a.consentimento_fotos_em = agora; toast('Autorização registrada.'); recarrega();
+        } }, 'Autorizar fotos')));
+    }
+  } else if (!autorizado) {
+    partes.push(h('p', { class: 'mudo' }, modo === 'admin'
+      ? 'O atleta ainda não autorizou as fotos (ou retirou a autorização). Ele autoriza no app, na aba Avaliação física. Sem autorização, o envio fica bloqueado.'
+      : 'O atleta não autorizou fotos da avaliação.'));
+    if (modo === 'admin' && fotos.length) partes.push(h('div', { class: 'card', style: 'border-color:var(--vermelho,#A81218)' },
+      h('strong', null, `Há ${fotos.length} foto(s) guardada(s) sem autorização vigente.`),
+      h('p', { class: 'mudo' }, 'A equipe e o atleta já não as veem. Apague em até 7 dias, como diz o aviso de privacidade.'),
+      h('button', { onclick: async () => { if (!confirm(`Apagar definitivamente as ${fotos.length} fotos? Não dá para desfazer.`)) return; await apagaFotos(fotos); recarrega(); } }, 'Apagar todas as fotos')));
+  } else {
+    partes.push(h('p', { class: 'mudo' }, `Autorizadas pelo atleta em ${fmtDataHora(autorizado)}. Veem: o atleta, a administração, nutrição e treino.`));
+    if (modo === 'admin') {
+      const data = h('input', { type: 'date', value: hoje() });
+      const ang = h('select', null, h('option', { value: 'seq' }, 'Em sequência: frente, costas, perfil direito, perfil esquerdo'), Object.entries(ANGULOS).map(([k, l]) => h('option', { value: k }, l)));
+      const arq = h('input', { type: 'file', accept: 'image/*', multiple: true });
+      const bt = h('button', { onclick: async () => {
+        const files = [...arq.files];
+        if (!files.length) return toast('Escolha as fotos.', true);
+        bt.disabled = true; bt.textContent = 'Enviando…';
+        let ok = 0;
+        try {
+          for (const [i, file] of files.entries()) {
+            const blob = await preparaFoto(file);
+            if (!blob) { toast(`Não consegui preparar ${file.name}. Tente outro formato (JPG).`, true); continue; }
+            const caminho = `${a.id}/${crypto.randomUUID()}.jpg`;
+            const { error } = await sb.storage.from('fotos').upload(caminho, blob, { contentType: 'image/jpeg', upsert: false });
+            if (error) { toast(traduzErro(error.message), true); continue; }
+            const angulo = ang.value === 'seq' ? (SEQ_ANGULOS[i] || 'outro') : ang.value;
+            const r = await sb.from('avaliacao_fotos').insert({ atleta_id: a.id, data: data.value || hoje(), angulo, caminho });
+            if (r.error) { await sb.storage.from('fotos').remove([caminho]); toast(traduzErro(r.error.message), true); continue; }
+            ok++;
+          }
+        } finally { bt.disabled = false; bt.textContent = 'Enviar fotos'; }
+        if (ok) { toast(`${ok} foto(s) enviada(s). Agora apague do celular.`); recarrega(); }
+      } }, 'Enviar fotos');
+      partes.push(h('div', { class: 'grade', style: 'align-items:end' },
+        h('label', null, 'Data', data), h('label', null, 'Ângulo', ang), h('label', null, 'Fotos', arq)),
+        h('p', { class: 'mudo', style: 'font-size:.85rem' }, 'Em sequência: escolha as quatro fotos na ordem frente, costas, perfil direito, perfil esquerdo. O app reduz a foto e remove localização e dados do aparelho antes de enviar.'),
+        h('div', { class: 'acoes' }, bt));
+    }
+    partes.push(aviso);
+  }
+
+  if (fotos.length && (autorizado || modo === 'admin')) partes.push(galeriaFotos(fotos, urls, modo === 'admin' ? async (f) => { if (!confirm('Apagar esta foto? Não dá para desfazer.')) return; await apagaFotos([f]); recarrega(); } : null));
+  else if (autorizado && modo !== 'atleta') partes.push(vazio('Nenhuma foto enviada ainda.'));
+  poe(limpa(box), h('div', { class: 'card nao-imprime fotos-av' }, partes));
+}
+
+async function apagaFotos(lista) {
+  const { error } = await sb.storage.from('fotos').remove(lista.map((f) => f.caminho));
+  if (error) return toast(traduzErro(error.message), true);
+  await q(sb.from('avaliacao_fotos').delete().in('id', lista.map((f) => f.id)));
+  toast('Foto(s) apagada(s).');
+}
+
+function galeriaFotos(fotos, urls, apagar) {
+  const datas = [...new Set(fotos.map((f) => f.data))].sort();
+  const img = (f) => f ? h('figure', { class: 'foto' },
+    h('a', { href: urls[f.caminho] || '#', target: '_blank', rel: 'noopener' }, h('img', { src: urls[f.caminho] || '', alt: `${ANGULOS[f.angulo]} em ${fmtData(f.data)}`, loading: 'lazy', draggable: 'false' })),
+    h('figcaption', null, ANGULOS[f.angulo] || f.angulo, apagar && h('button', { class: 'leve mini', onclick: () => apagar(f) }, 'Apagar'))) : h('figure', { class: 'foto vazia' }, h('div', null, '—'));
+  const ordem = (lst) => [...lst].sort((x, y) => (Object.keys(ANGULOS).indexOf(x.angulo) - Object.keys(ANGULOS).indexOf(y.angulo)));
+  const caixa = h('div');
+  const porData = h('div', null, [...datas].reverse().map((d) => h('div', { class: 'fotos-dia' }, h('h3', null, fmtData(d)), h('div', { class: 'fotos-grade' }, ordem(fotos.filter((f) => f.data === d)).map(img)))));
+  if (datas.length < 2) return poe(caixa, porData);
+  const selA = h('select', null, datas.map((d) => h('option', { value: d }, fmtData(d))));
+  const selB = h('select', null, datas.map((d) => h('option', { value: d }, fmtData(d))));
+  selA.value = datas[0]; selB.value = datas[datas.length - 1];
+  const comp = h('div');
+  const desenhaComp = () => {
+    const angs = SEQ_ANGULOS.concat('outro').filter((k) => fotos.some((f) => f.angulo === k && [selA.value, selB.value].includes(f.data)));
+    poe(limpa(comp), angs.map((k) => h('div', { class: 'fotos-par' }, h('div', { class: 'mudo' }, ANGULOS[k]),
+      h('div', { class: 'fotos-grade dois' }, img(fotos.find((f) => f.angulo === k && f.data === selA.value)), img(fotos.find((f) => f.angulo === k && f.data === selB.value))))));
+  };
+  selA.onchange = desenhaComp; selB.onchange = desenhaComp; desenhaComp();
+  return poe(caixa, h('div', { class: 'fotos-comparar' }, h('h3', null, 'Comparar'), h('div', { class: 'linha' }, selA, h('span', null, '×'), selB), comp), h('h3', { style: 'margin-top:1.2rem' }, 'Todas as fotos'), porData);
+}
+
 async function secaoAvaliacoes(a, corpo, podeLancar) {
   const lista = await q(sb.from('avaliacoes_fisicas').select('*').eq('atleta_id', a.id).order('data', { ascending: false }));
   limpa(corpo);
   if (lista.length) poe(corpo, botaoImprimir(a, 'Avaliação física'));
   if (podeLancar) poe(corpo, h('div', { class: 'card' }, h('h2', null, 'Nova avaliação'),
-    h('p', { class: 'mudo' }, 'Dobras em milímetros (protocolo de 7 dobras). Quem lança fica registrado. O nutricionista vê e interpreta; o percentual de gordura é estimado pela fórmula de Jackson-Pollock 7 dobras (Siri).'),
+    h('p', { class: 'mudo' }, 'Dobras em milímetros (protocolo de 9 dobras). Quem lança fica registrado. O nutricionista vê e interpreta. O percentual de gordura é uma estimativa provisória, pela fórmula de Jackson-Pollock com 7 das 9 dobras (Siri).'),
     formulario([
       { k: 'data', label: 'Data', tipo: 'date', req: true }, { k: 'peso_kg', label: 'Peso (kg)', tipo: 'number' }, { k: 'altura_cm', label: 'Altura (cm)', tipo: 'number' },
       ...DOBRAS.map(([k, l]) => ({ k, label: `${l} (mm)`, tipo: 'number' })),
       { k: 'cintura_cm', label: 'Cintura (cm)', tipo: 'number' }, { k: 'quadril_cm', label: 'Quadril (cm)', tipo: 'number' },
       { k: 'observacoes', label: 'Observações', tipo: 'textarea', linhas: 2 },
     ], { data: hoje() }, async (v) => { await q(sb.from('avaliacoes_fisicas').insert({ atleta_id: a.id, ...v })); toast('Avaliação registrada.'); secaoAvaliacoes(a, corpo, podeLancar); }, 'Registrar avaliação')));
+  const boxFotos = h('div');
+  if (modoFotos(a)) { poe(corpo, boxFotos); secaoFotos(a, boxFotos); }
   if (!lista.length) return poe(corpo, vazio('Nenhuma avaliação física registrada.'));
   poe(corpo, h('div', { class: 'card rolar' }, h('h2', null, 'Histórico'),
     h('table', { class: 'tabela' },
-      h('thead', null, h('tr', null, ['Data', 'Peso', 'Σ 7 dobras', '% gordura (est.)', ...DOBRAS.map(([, l]) => l), 'Avaliador', ''].map((t) => h('th', null, t)))),
+      h('thead', null, h('tr', null, ['Data', 'Peso', 'Σ 9 dobras', '% gordura (est.)', ...DOBRAS.map(([, l]) => l), 'Avaliador', ''].map((t) => h('th', null, t)))),
       h('tbody', null, lista.map((av) => { const g = gorduraJP7(av, a); return h('tr', null,
-        h('td', null, fmtData(av.data)), h('td', null, av.peso_kg ? av.peso_kg + ' kg' : '—'), h('td', null, g ? g.soma.toFixed(1) + ' mm' : '—'), h('td', null, g ? h('strong', null, g.pct.toFixed(1) + '%') : '—'),
+        h('td', null, fmtData(av.data)), h('td', null, av.peso_kg ? av.peso_kg + ' kg' : '—'), h('td', null, soma9(av) != null ? soma9(av).toFixed(1) + ' mm' : '—'), h('td', null, g ? h('strong', null, g.pct.toFixed(1) + '%') : '—'),
         DOBRAS.map(([k]) => h('td', { class: 'mudo' }, av[k] ?? '—')), h('td', { class: 'mudo' }, av.avaliador_nome || ''),
         h('td', null, (S.perfil.papel === 'admin' || av.avaliador_id === S.perfil.id) && h('button', { class: 'leve mini', onclick: async () => { if (!await confirma('Apagar esta avaliação?')) return; await q(sb.from('avaliacoes_fisicas').delete().eq('id', av.id)); secaoAvaliacoes(a, corpo, podeLancar); } }, 'Apagar'))); })))),
     lista.some((x) => x.observacoes) && h('div', { class: 'card' }, h('h3', null, 'Observações'), lista.filter((x) => x.observacoes).map((x) => h('p', { class: 'pre' }, h('strong', null, fmtData(x.data) + ': '), x.observacoes))));
