@@ -3957,7 +3957,7 @@ function editorMarcas(m) {
   const th = (...t) => h('thead', null, h('tr', null, t.map((x) => h('th', null, x))));
   const tab = (cab, linhas) => h('div', { class: 'rolar' }, h('table', { class: 'tabela marcas' }, cab, h('tbody', null, linhas)));
   const sub = (t, aj) => [h('h3', { style: 'margin:1.1rem 0 .2rem' }, t), aj && h('div', { class: 'ajuda', style: 'margin-bottom:.4rem' }, aj)];
-  const el = h('div', { class: 'cheio editor-marcas', style: 'margin-top:.5rem' },
+  const el = h('div', { class: 'cheio editor-marcas' },
     h('h2', { style: 'margin-bottom:.2rem' }, 'Suas marcas'),
     h('p', { class: 'mudo', style: 'margin-top:0' }, 'Tudo opcional. Preencha o que você tiver, de preferência dos últimos 12 a 18 meses. Tempo no formato 4:05, 22:30 ou 1:45:10. Isso adianta o seu planejamento.'),
     sub('Testes', 'Já fez teste de 1 km ou de 3 km? Informe o último.'),

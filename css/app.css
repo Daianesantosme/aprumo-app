@@ -1586,3 +1586,8 @@ fieldset.qz-q legend { padding: 0; margin-bottom: 12px; display: flex; flex-dire
   body.com-casca:not(.com-nav) #topo .lat-pe { margin-top: 0; padding: 0; display: flex; align-items: center; gap: 8px; }
 }
 @media (max-width: 899px) { body.com-casca:not(.com-nav) { padding-bottom: 12px; } }
+
+/* ---- v0.20 · Suas marcas: mesma divisória das seções do formulário ---- */
+.editor-marcas { margin-top: 16px; padding-top: 24px; border-top: 1px solid var(--linha); }
+.editor-marcas > h2 { margin: 0 0 4px; font-size: 16px; }
+.editor-marcas > p.mudo { margin: 0 0 8px; }
