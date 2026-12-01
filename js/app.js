@@ -3794,14 +3794,25 @@ async function secaoPrescricoes(a, corpo, filtro = null) {
   const recarrega = () => secaoPrescricoes(a, corpo, filtro);
   limpa(corpo);
   const caixa = h('div');
-  if (podeAreas.length) {
-    poe(corpo, h('div', { class: 'linha entre bloco-tit' }, h('h2', null, T.tit),
-      h('button', { class: 'criar', 'aria-label': T.novo, onclick: () => editorPrescricao(a, caixa, null, podeAreas, recarrega) }, icone('plus', 16), h('span', { class: 'rot' }, T.novo))), caixa);
-  } else if (!ehAtleta) {
-    poe(corpo, h('p', { class: 'mudo' }, T.intro));
-  }
   const ativas = lista.filter((p) => p.ativa), antigas = lista.filter((p) => !p.ativa);
+  const botaoNovo = podeAreas.length ? h('button', { class: 'criar mini-criar', 'aria-label': T.novo, onclick: () => editorPrescricao(a, caixa, null, podeAreas, recarrega) }, icone('plus', 16), h('span', { class: 'rot' }, T.novo)) : null;
+  if (podeAreas.length && !(filtro && ativas.length)) poe(corpo, h('div', { class: 'linha entre bloco-tit' }, h('h2', null, T.tit), botaoNovo));
+  else if (!podeAreas.length && !ehAtleta) poe(corpo, h('p', { class: 'mudo' }, T.intro));
+  poe(corpo, caixa);
   if (!lista.length) return poe(corpo, vazio(ehAtleta ? T.vazioA : T.vazioE));
+  if (filtro) {
+    const docDe = (p) => docs.find((d) => d.id === p.documento_id);
+    const podeEd = (p) => S.perfil.papel === 'admin' || podeAreas.includes(p.area);
+    const editar = (p) => () => editorPrescricao(a, caixa, p, podeAreas, recarrega);
+    const encerrar = (p) => async () => { if (!await confirma('Encerrar? Sai das vigentes e fica no histórico.', { ok: 'Encerrar' })) return; await q(sb.from('prescricoes').update({ ativa: false, fim: p.fim || hoje() }).eq('id', p.id)); toast('Encerrado.'); recarrega(); };
+    const render = (p, antiga, primeiro) => filtro === 'fisio'
+      ? semanaExercicios(a, p, { regs, doc: docDe(p), ehDono: ehAtleta, podeEditar: !antiga && podeEd(p), editar: editar(p), encerrar: encerrar(p), antiga, recarregar: () => recarrega(), lancar: primeiro ? botaoNovo : null })
+      : cartaoAlimentacao(a, p, { doc: docDe(p), podeEditar: !antiga && podeEd(p), editar: editar(p), encerrar: encerrar(p), antiga, lancar: primeiro ? botaoNovo : null });
+    poe(corpo, ativas.map((p, i) => render(p, false, i === 0)));
+    if (!ativas.length) poe(corpo, vazio(ehAtleta ? T.vazioA : T.vazioE));
+    if (antigas.length) poe(corpo, h('details', { class: 'guia' }, h('summary', null, `Encerradas (${antigas.length})`), antigas.map((p) => render(p, true, false))));
+    return;
+  }
   for (const area of Object.keys(AREAS_PRESC)) {
     const da = ativas.filter((p) => p.area === area);
     if (!da.length) continue;
@@ -3810,6 +3821,94 @@ async function secaoPrescricoes(a, corpo, filtro = null) {
   }
   if (antigas.length) poe(corpo, h('details', { class: 'guia' }, h('summary', null, `Encerradas (${antigas.length})`),
     antigas.map((p) => cartaoPrescricao(a, p, { docs, regs, ehAtleta, podeEditar: false, antiga: true, caixa, podeAreas, recarrega }))));
+}
+
+// ---- Telas de Alimentação e Exercícios no padrão de Meu treino (mesmo cabeçalho, lista por dia, deslize para marcar)
+function abrirDocPresc(doc) {
+  return async () => {
+    if (doc.link) { const u = seguroHttps(doc.link); if (u) window.open(u, '_blank', 'noopener'); return; }
+    const { data, error } = await sb.storage.from('documentos').createSignedUrl(doc.caminho, 120);
+    if (error) return toast(traduzErro(error.message), true);
+    window.open(data.signedUrl, '_blank', 'noopener');
+  };
+}
+function cabecaPresc(p, { doc, linhaExtra, podeEditar, editar, encerrar, nav, titulo }) {
+  return h('div', { class: 'linha entre bloco-tit', style: 'align-items:flex-start' },
+    h('div', null, h('h2', { style: 'margin:0' }, titulo || p.titulo),
+      h('div', { class: 'mudo', style: 'font-size:13px;margin-top:4px' }, [titulo ? p.titulo : null, p.autor_nome && `Prescrito por ${p.autor_nome}`, AREAS_PRESC[p.area], linhaExtra].filter(Boolean).join(' · ')),
+      h('div', { class: 'linha', style: 'gap:16px;margin-top:8px' },
+        doc && h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); abrirDocPresc(doc)(); } }, 'Ver original'),
+        podeEditar && h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); editar(); } }, 'Editar'),
+        podeEditar && encerrar && h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); encerrar(); } }, 'Encerrar'))),
+    nav || null);
+}
+
+function semanaExercicios(a, p, { regs, doc, ehDono, podeEditar, editar, encerrar, antiga, recarregar, semOff = 0, lancar }) {
+  const card = h('div', { class: 'semana presc-semana-card' });
+  const desenha = (off) => {
+    const seg = somaDias(segundaDe(hoje()), -7 * off);
+    const dias = [...Array(7)].map((_, i) => somaDias(seg, i));
+    const meus = regs.filter((r) => r.prescricao_id === p.id);
+    const reg = (d) => meus.find((r) => r.data === d);
+    const alvo = freqAlvo(p), n = dias.filter(reg).length;
+    const itens = (p.itens || []).filter((x) => x.nome);
+    const nav = h('div', { class: 'linha', style: 'gap:16px' },
+      !antiga && off < 4 && h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); desenha(off + 1); } }, 'Semana anterior'),
+      !antiga && off > 0 && h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); desenha(off - 1); } }, 'Próxima semana'),
+      !antiga && botaoImprimir(a, 'Exercícios'), lancar || null);
+    poe(limpa(card),
+      cabecaPresc(p, { doc, podeEditar, editar, encerrar, nav, titulo: antiga ? null : `Semana de ${fmtSemana(seg)}`,
+        linhaExtra: antiga ? `${fmtData(p.inicio)} a ${fmtData(p.fim)}` : `${n} de ${alvo || '—'} feitos` }),
+      p.texto && h('div', { class: 'comentario', style: 'margin:0 0 16px' }, p.texto),
+      !antiga && itens.length > 0 && h('div', { class: 'lista' }, dias.map((d) => {
+        const dt = new Date(d + 'T12:00:00'), r = reg(d), futuro = d > hoje();
+        let direita;
+        if (ehDono && !futuro) {
+          const chk = h('input', { type: 'checkbox', checked: !!r, 'aria-label': `Marcar exercícios de ${fmtData(d)} como feitos` });
+          chk.addEventListener('change', async () => {
+            if (chk.checked) await q(sb.from('prescricao_registros').insert({ prescricao_id: p.id, atleta_id: a.id, data: d }));
+            else { const x = reg(d); if (x) await q(sb.from('prescricao_registros').delete().eq('id', x.id)); }
+            recarregar(off);
+          });
+          direita = h('div', { class: 'sessao-dono' }, deslize(chk, { aoDesfazer: true }));
+        } else direita = h('span', { class: 'sessao-status' + (r ? '' : ' fraco') }, pontoTexto(r ? ['var(--verde)', 'Feito'] : futuro ? ['#E4DED6', '—'] : ['#E4DED6', 'Não marcado']));
+        return h('div', { class: 'item rel-item sessao' + (futuro ? ' presc-futuro' : '') },
+          h('span', { class: 'data' }, h('b', null, String(dt.getDate()).padStart(2, '0')), DIAS[(dt.getDay() + 6) % 7].toLowerCase()),
+          h('div', { class: 'item-txt' }, h('strong', null, 'Exercícios'),
+            h('div', { class: 'mudo', style: 'font-size:13px;margin-top:2px' }, `${itens.length} exercício${itens.length === 1 ? '' : 's'}${alvo ? ` · meta de ${alvo}× na semana` : ''}`)),
+          direita);
+      })),
+      itens.length > 0 && [h('h3', { class: 'presc-sub' }, 'O que fazer em cada sessão'),
+        h('div', { class: 'lista' }, itens.map((x, i) => h('div', { class: 'item rel-item sessao' },
+          h('span', { class: 'data' }, h('b', null, String(i + 1)), 'ex.'),
+          h('div', { class: 'item-txt' }, h('strong', null, x.nome),
+            h('div', { class: 'mudo pre', style: 'font-size:13px;margin-top:2px' }, [[x.series, x.reps].filter(Boolean).join(' × '), x.carga, x.frequencia && `${x.frequencia}× por semana`].filter(Boolean).join(' · ')),
+            x.obs && h('div', { style: 'font-size:14px;margin-top:6px' }, x.obs)),
+          x.video && seguroHttps(x.video) ? h('a', { href: seguroHttps(x.video), target: '_blank', rel: 'noopener', class: 'acao' }, 'Ver vídeo') : h('span'))))],
+      !itens.length && !p.texto && !doc && vazio('Sem exercícios listados.'),
+      !antiga && h('div', { class: 'mudo', style: 'font-size:12px;margin-top:12px' }, 'Semanas anteriores: ',
+        [4, 3, 2, 1].map((k) => { const s = somaDias(segundaDe(hoje()), -7 * k); return `${fmtCurta(s)} ${meus.filter((r) => r.data >= s && r.data < somaDias(s, 7)).length}${alvo ? '/' + alvo : ''}`; }).join(' · ')));
+  };
+  desenha(semOff);
+  return card;
+}
+
+function cartaoAlimentacao(a, p, { doc, podeEditar, editar, encerrar, antiga, lancar }) {
+  const it = p.itens || {};
+  const ref = (it.refeicoes || []).filter((x) => x.nome || x.conteudo);
+  const sup = (it.suplementos || []).filter((x) => x.nome);
+  const tr = it.treino || {};
+  const ROT = [['pre', 'Antes', 'Pré-treino'], ['durante', 'Durante', 'Treino longo e prova'], ['pos', 'Depois', 'Pós-treino'], ['hidratacao', 'Água', 'Hidratação']];
+  const linha = (rot, titulo, texto, direita) => h('div', { class: 'item rel-item sessao' },
+    h('span', { class: 'data larga' }, h('b', null, rot)), h('div', { class: 'item-txt' }, h('strong', null, titulo), texto && h('div', { class: 'mudo pre', style: 'font-size:13px;margin-top:2px' }, texto)), direita || h('span'));
+  return h('div', { class: 'semana presc-semana-card' },
+    cabecaPresc(p, { doc, podeEditar, editar, encerrar, nav: h('div', { class: 'linha', style: 'gap:16px' }, !antiga && botaoImprimir(a, 'Alimentação'), lancar || null),
+      linhaExtra: antiga ? `${fmtData(p.inicio)} a ${fmtData(p.fim)}` : `vigente desde ${fmtCurta(p.inicio)}` }),
+    p.texto && h('div', { class: 'comentario', style: 'margin:0 0 16px' }, p.texto),
+    ref.length > 0 && [h('h3', { class: 'presc-sub' }, 'Refeições do dia'), h('div', { class: 'lista' }, ref.map((x) => linha(x.horario || '—', x.nome || 'Refeição', x.conteudo)))],
+    ROT.some(([k]) => tr[k]) && [h('h3', { class: 'presc-sub' }, 'Treino e prova'), h('div', { class: 'lista' }, ROT.filter(([k]) => tr[k]).map(([k, r, t]) => linha(r, t, tr[k])))],
+    sup.length > 0 && [h('h3', { class: 'presc-sub' }, 'Suplementação'), h('div', { class: 'lista' }, sup.map((x) => linha(x.dose || '—', x.nome, x.quando)))],
+    !ref.length && !sup.length && !ROT.some(([k]) => tr[k]) && !p.texto && (doc ? h('p', { class: 'mudo' }, 'A orientação está no arquivo original (link acima).') : vazio('Sem orientações listadas.')));
 }
 
 function cartaoPrescricao(a, p, { docs, regs, ehAtleta, podeEditar, antiga, caixa, podeAreas, recarrega }) {
