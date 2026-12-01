@@ -1572,3 +1572,17 @@ fieldset.qz-q legend { padding: 0; margin-bottom: 12px; display: flex; flex-dire
 .plano-item input:checked { background: var(--terra); }
 .plano-item.feito span { color: var(--cinza); text-decoration-color: rgba(30,26,23,.3); }
 .plano-item.prova span { font-weight: 600; color: var(--tinta); }
+
+/* ---- v0.20 · sem cadastro na casca do Entrar ---- */
+.login-meio .pend-email { text-align: left; margin: 0 0 16px; }
+.pend-acoes { display: flex; flex-direction: column; gap: 8px; }
+.pend-acoes .login-bt { width: 100%; box-sizing: border-box; justify-content: center; text-align: center; }
+
+/* ---- v0.20 · sem menu (atleta novo no cadastro): sem barra lateral; logo e conta numa faixa em cima ---- */
+@media (min-width: 900px) {
+  body.com-casca:not(.com-nav) { padding: 0 24px 24px; }
+  body.com-casca:not(.com-nav) #topo { position: static; inset: auto; width: auto; flex: none; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 12px; overflow: visible; }
+  body.com-casca:not(.com-nav) #topo .lat-topo { padding: 0; }
+  body.com-casca:not(.com-nav) #topo .lat-pe { margin-top: 0; padding: 0; display: flex; align-items: center; gap: 8px; }
+}
+@media (max-width: 899px) { body.com-casca:not(.com-nav) { padding-bottom: 12px; } }

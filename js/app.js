@@ -1139,15 +1139,17 @@ function telaConta() {
   f.querySelectorAll('input[type=password]').forEach((i) => i.setAttribute('autocomplete', 'new-password'));
 }
 
+// Sem cadastro: mesma casca do Entrar (logo + foto), sem barra lateral, porque ainda não há nada para navegar
 function telaPendente() {
-  poe(limpa($app), h('div', { class: 'onb' },
-    h('div', { class: 'mudo eyebrow' }, 'Quase lá'),
-    h('h1', null, 'Acesso em liberação'),
-    h('p', { class: 'onb-sub' }, 'A equipe Aprumo precisa liberar o seu acesso. Se você já é atleta ou profissional da Aprumo, confirme com a Daiane qual e-mail foi cadastrado.'),
+  limpa($topo); document.getElementById('barra-baixo')?.remove(); document.querySelector('.aviso-instalar')?.remove();
+  document.body.classList.remove('com-casca', 'com-nav');
+  const sair = async (e) => { e.preventDefault(); await sb.auth.signOut(); location.hash = '#/'; };
+  cascaLogin('Acesso em liberação', 'A equipe Aprumo precisa liberar o seu acesso. Se você já é atleta ou profissional da Aprumo, confirme com a Daiane qual e-mail foi cadastrado.',
     h('div', { class: 'pend-email' }, h('span', { class: 'mudo' }, 'Seu login foi criado com'), h('strong', null, S.session.user.email)),
-    h('div', { class: 'linha', style: 'gap:12px;margin-top:24px' },
-      h('button', { onclick: () => { S.perfil = null; S.atleta = null; render(); } }, 'Já fui liberado, atualizar'),
-      h('a', { class: 'botao sec', href: `https://wa.me/${WHATS}`, target: '_blank', rel: 'noopener' }, 'Falar com a Daiane'))));
+    h('div', { class: 'pend-acoes' },
+      h('button', { class: 'login-bt', onclick: () => { S.perfil = null; S.atleta = null; render(); } }, 'Já fui liberado, atualizar'),
+      h('a', { class: 'botao sec login-bt', href: `https://wa.me/${WHATS}`, target: '_blank', rel: 'noopener' }, 'Falar com a Daiane')),
+    h('p', { class: 'login-rodape' }, 'Entrou com o e-mail errado? ', h('a', { href: '#', class: 'acao', onclick: sair }, 'Sair e usar outro')));
 }
 
 // =====================================================================
