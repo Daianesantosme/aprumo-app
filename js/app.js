@@ -2529,11 +2529,13 @@ async function secaoCatalogoProvas() {
     formulario(campos, { ativo: true }, async (v) => { await q(sb.from('provas_catalogo').insert(v)); toast('Prova adicionada ao catálogo.'); adminCalendario(); }, 'Adicionar'));
 }
 
-// ---- Avaliação física (7 dobras)
-const DOBRAS = [['triceps', 'Tríceps'], ['subescapular', 'Subescapular'], ['peitoral', 'Peitoral'], ['axilar_media', 'Axilar média'], ['suprailiaca', 'Suprailíaca'], ['abdominal', 'Abdominal'], ['coxa', 'Coxa']];
-// Estimativa Jackson-Pollock 7 dobras + Siri. É estimativa; a interpretação é do nutricionista.
+// ---- Avaliação física (protocolo de 9 dobras da Aprumo: as 7 de Jackson-Pollock + bíceps e panturrilha)
+const DOBRAS = [['triceps', 'Tríceps'], ['biceps', 'Bíceps'], ['subescapular', 'Subescapular'], ['peitoral', 'Peitoral'], ['axilar_media', 'Axilar média'], ['suprailiaca', 'Suprailíaca'], ['abdominal', 'Abdominal'], ['coxa', 'Coxa'], ['panturrilha', 'Panturrilha medial']];
+const DOBRAS_JP7 = ['triceps', 'subescapular', 'peitoral', 'axilar_media', 'suprailiaca', 'abdominal', 'coxa'];
+const soma9 = (av) => { const v = DOBRAS.map(([k]) => Number(av[k])); return v.every((x) => x > 0) ? v.reduce((x, y) => x + y, 0) : null; };
+// Estimativa Jackson-Pollock 7 dobras + Siri, usando as 7 dobras do protocolo. É estimativa; a interpretação é do nutricionista.
 function gorduraJP7(av, a) {
-  const vals = DOBRAS.map(([k]) => Number(av[k]));
+  const vals = DOBRAS_JP7.map((k) => Number(av[k]));
   if (vals.some((v) => !(v > 0)) || !a?.nascimento || !a?.sexo) return null;
   const S = vals.reduce((x, y) => x + y, 0);
   const idade = Math.floor((new Date(av.data) - new Date(a.nascimento)) / (365.25 * 864e5));
@@ -2689,7 +2691,7 @@ async function secaoAvaliacoes(a, corpo, podeLancar) {
   limpa(corpo);
   if (lista.length) poe(corpo, botaoImprimir(a, 'Avaliação física'));
   if (podeLancar) poe(corpo, h('div', { class: 'card' }, h('h2', null, 'Nova avaliação'),
-    h('p', { class: 'mudo' }, 'Dobras em milímetros (protocolo de 7 dobras). Quem lança fica registrado. O nutricionista vê e interpreta; o percentual de gordura é estimado pela fórmula de Jackson-Pollock 7 dobras (Siri).'),
+    h('p', { class: 'mudo' }, 'Dobras em milímetros (protocolo de 9 dobras). Quem lança fica registrado. O nutricionista vê e interpreta. O percentual de gordura é uma estimativa provisória, pela fórmula de Jackson-Pollock com 7 das 9 dobras (Siri).'),
     formulario([
       { k: 'data', label: 'Data', tipo: 'date', req: true }, { k: 'peso_kg', label: 'Peso (kg)', tipo: 'number' }, { k: 'altura_cm', label: 'Altura (cm)', tipo: 'number' },
       ...DOBRAS.map(([k, l]) => ({ k, label: `${l} (mm)`, tipo: 'number' })),
@@ -2701,9 +2703,9 @@ async function secaoAvaliacoes(a, corpo, podeLancar) {
   if (!lista.length) return poe(corpo, vazio('Nenhuma avaliação física registrada.'));
   poe(corpo, h('div', { class: 'card rolar' }, h('h2', null, 'Histórico'),
     h('table', { class: 'tabela' },
-      h('thead', null, h('tr', null, ['Data', 'Peso', 'Σ 7 dobras', '% gordura (est.)', ...DOBRAS.map(([, l]) => l), 'Avaliador', ''].map((t) => h('th', null, t)))),
+      h('thead', null, h('tr', null, ['Data', 'Peso', 'Σ 9 dobras', '% gordura (est.)', ...DOBRAS.map(([, l]) => l), 'Avaliador', ''].map((t) => h('th', null, t)))),
       h('tbody', null, lista.map((av) => { const g = gorduraJP7(av, a); return h('tr', null,
-        h('td', null, fmtData(av.data)), h('td', null, av.peso_kg ? av.peso_kg + ' kg' : '—'), h('td', null, g ? g.soma.toFixed(1) + ' mm' : '—'), h('td', null, g ? h('strong', null, g.pct.toFixed(1) + '%') : '—'),
+        h('td', null, fmtData(av.data)), h('td', null, av.peso_kg ? av.peso_kg + ' kg' : '—'), h('td', null, soma9(av) != null ? soma9(av).toFixed(1) + ' mm' : '—'), h('td', null, g ? h('strong', null, g.pct.toFixed(1) + '%') : '—'),
         DOBRAS.map(([k]) => h('td', { class: 'mudo' }, av[k] ?? '—')), h('td', { class: 'mudo' }, av.avaliador_nome || ''),
         h('td', null, (S.perfil.papel === 'admin' || av.avaliador_id === S.perfil.id) && h('button', { class: 'leve mini', onclick: async () => { if (!confirm('Apagar esta avaliação?')) return; await q(sb.from('avaliacoes_fisicas').delete().eq('id', av.id)); secaoAvaliacoes(a, corpo, podeLancar); } }, 'Apagar'))); })))),
     lista.some((x) => x.observacoes) && h('div', { class: 'card' }, h('h3', null, 'Observações'), lista.filter((x) => x.observacoes).map((x) => h('p', { class: 'pre' }, h('strong', null, fmtData(x.data) + ': '), x.observacoes))));
