@@ -2336,6 +2336,9 @@ async function adminBriefings(a, corpo) {
   poe(limpa(corpo), await slotPdf(a, 'ficha_tecnica'), h('div', { class: 'card' }, h('h2', null, 'Perfil para a equipe'),
     h('p', { class: 'mudo' }, 'A leitura comportamental compartilhada com todos os profissionais vinculados (a Ficha Técnica). O atleta e os parceiros externos não veem. Sem termos do Eneagrama.'),
     formulario([
+      { k: 'como_funciona', label: 'Resumo · Como este atleta funciona', tipo: 'textarea', linhas: 2, ph: 'Ex.: Decide rápido e pelo impulso. Rende mais com estrutura combinada antes; mudança de última hora vira ansiedade.', ajuda: 'Abre a Visão geral de todos os profissionais. Duas ou três frases.' },
+      { k: 'como_trabalhar', label: 'Resumo · Como trabalhar com ele', tipo: 'textarea', linhas: 2, ph: 'Ex.: Explique o porquê de cada ajuste e combine o plano com antecedência. Feedback direto, sem rodeio.' },
+      { k: 'como_lidar', label: 'Resumo · Como lidar quando aperta', tipo: 'textarea', linhas: 2, ph: 'Ex.: Sob pressão tende a esconder dor e acelerar. Pergunte de forma objetiva (0 a 10) e traga para o plano.' },
       { k: 'foco_predominante', label: 'Foco predominante' },
       { k: 'estagio_consciencia', label: 'Estágio de consciência dos padrões' },
       { k: 'pacote_recomendado', label: 'Pacote recomendado' },
@@ -3397,17 +3400,19 @@ async function profAtleta(id, aba) {
           b.conteudo && h('div', { class: 'briefing-box pre', style: 'margin-top:8px' }, b.conteudo),
           h('div', { class: 'mudo', style: 'font-size:.8rem;margin-top:.4rem' }, `Atualizado em ${fmtDataHora(b.atualizado_em)}`)))
         : vazio('A Daiane ainda não publicou o direcionamento para a sua área.')),
-    pe && h('div', { class: 'card' }, h('h2', null, 'Perfil do atleta para a equipe'),
+    pe && h('div', { class: 'card' }, h('h2', null, 'Como este atleta funciona'),
       h('div', { class: 'linha', style: 'margin-bottom:.6rem' }, pe.foco_predominante && h('span', { class: 'chip' }, 'Foco: ' + pe.foco_predominante), pe.estagio_consciencia && h('span', { class: 'chip' }, 'Estágio: ' + pe.estagio_consciencia)),
-      info('Contexto e histórico', pe.contexto), info('Perfil comportamental', pe.perfil_comportamental),
-      pe.pontos_atencao && h('div', { class: 'alerta-box pre' }, h('strong', null, 'Pontos de atenção\n'), pe.pontos_atencao),
-      info('Próximos passos', pe.proximos_passos)),
+      (pe.como_funciona || pe.como_trabalhar || pe.como_lidar)
+        ? h('div', { class: 'brief-grade tres' }, [['como_funciona', 'Como funciona'], ['como_trabalhar', 'Como trabalhar com ele'], ['como_lidar', 'Como lidar quando aperta']].filter(([k]) => pe[k]).map(([k, rot]) => h('div', { class: 'brief-item' + (k === 'como_lidar' ? ' brief-avisar' : '') }, h('div', { class: 'brief-rot' }, rot), h('div', { class: 'pre' }, pe[k]))))
+        : (pe.perfil_comportamental && h('div', { class: 'pre texto-leitura' }, pe.perfil_comportamental)),
+      pe.pontos_atencao && h('div', { class: 'alerta-box pre', style: 'margin-top:12px' }, h('strong', null, 'Pontos de atenção\n'), pe.pontos_atencao),
+      (pe.contexto || pe.proximos_passos || (pe.perfil_comportamental && (pe.como_funciona || pe.como_trabalhar || pe.como_lidar))) && h('details', { class: 'guia', style: 'margin-top:12px' }, h('summary', null, 'Leitura completa'),
+        h('div', { class: 'texto-leitura' }, info('Contexto e histórico', pe.contexto), (pe.como_funciona || pe.como_trabalhar || pe.como_lidar) && info('Perfil comportamental', pe.perfil_comportamental), info('Próximos passos', pe.proximos_passos)))),
     resumoMarcas(a.marcas, undefined, a.marcas_cadastro),
-    h('div', { class: 'grade' },
-      h('div', { class: 'card' }, h('h3', null, 'Atleta'),
-        info('Modalidade', MODALIDADES[a.modalidade]), info('Categoria CBAT', textoCategoria(a)), info('Tempo de corrida', tempoCorrida(a.inicio_corrida)), info('Plano', PLANOS[a.plano]),
-        info('Objetivo', a.objetivo), info('Provas-alvo', a.provas_alvo), info('Histórico', a.historico), info('Como treina hoje', a.treino_atual), info('Saúde', a.saude), info('Rotina', a.rotina)),
-      await cartaoEquipe(a)));
+    h('div', { class: 'card' }, h('h3', null, 'Atleta'),
+      h('div', { class: 'ficha-curta' }, info('Modalidade', MODALIDADES[a.modalidade]), info('Categoria CBAT', textoCategoria(a)), info('Tempo de corrida', tempoCorrida(a.inicio_corrida)), info('Plano', PLANOS[a.plano])),
+      h('div', { class: 'ficha-longa' }, info('Objetivo', a.objetivo), info('Provas-alvo', a.provas_alvo), info('Histórico', a.historico), info('Como treina hoje', a.treino_atual), info('Saúde', a.saude), info('Rotina', a.rotina))),
+    await cartaoEquipe(a));
 }
 
 // =====================================================================
