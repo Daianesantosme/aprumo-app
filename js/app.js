@@ -3807,7 +3807,7 @@ async function secaoPrescricoes(a, corpo, filtro = null) {
     const encerrar = (p) => async () => { if (!await confirma('Encerrar? Sai das vigentes e fica no histórico.', { ok: 'Encerrar' })) return; await q(sb.from('prescricoes').update({ ativa: false, fim: p.fim || hoje() }).eq('id', p.id)); toast('Encerrado.'); recarrega(); };
     const render = (p, antiga, primeiro) => filtro === 'fisio'
       ? semanaExercicios(a, p, { regs, doc: docDe(p), ehDono: ehAtleta, podeEditar: !antiga && podeEd(p), editar: editar(p), encerrar: encerrar(p), antiga, recarregar: () => recarrega(), lancar: primeiro ? botaoNovo : null })
-      : cartaoAlimentacao(a, p, { doc: docDe(p), podeEditar: !antiga && podeEd(p), editar: editar(p), encerrar: encerrar(p), antiga, lancar: primeiro ? botaoNovo : null });
+      : cartaoAlimentacao(a, p, { regs, ehDono: ehAtleta, recarregar: () => recarrega(), doc: docDe(p), podeEditar: !antiga && podeEd(p), editar: editar(p), encerrar: encerrar(p), antiga, lancar: primeiro ? botaoNovo : null });
     poe(corpo, ativas.map((p, i) => render(p, false, i === 0)));
     if (!ativas.length) poe(corpo, vazio(ehAtleta ? T.vazioA : T.vazioE));
     if (antigas.length) poe(corpo, h('details', { class: 'guia' }, h('summary', null, `Encerradas (${antigas.length})`), antigas.map((p) => render(p, true, false))));
@@ -3843,6 +3843,27 @@ function cabecaPresc(p, { doc, linhaExtra, podeEditar, editar, encerrar, nav, ti
     nav || null);
 }
 
+// Lista dos 7 dias com o deslize de "Feito" (mesmo componente da planilha de treino).
+function listaDiasAdesao(a, p, { dias, reg, ehDono, recarregar, titulo, sub }) {
+  return h('div', { class: 'lista' }, dias.map((d) => {
+    const dt = new Date(d + 'T12:00:00'), r = reg(d), futuro = d > hoje();
+    let direita;
+    if (ehDono && !futuro) {
+      const chk = h('input', { type: 'checkbox', checked: !!r, 'aria-label': `Marcar ${titulo.toLowerCase()} de ${fmtData(d)} como feito` });
+      chk.addEventListener('change', async () => {
+        if (chk.checked) await q(sb.from('prescricao_registros').insert({ prescricao_id: p.id, atleta_id: a.id, data: d }));
+        else { const x = reg(d); if (x) await q(sb.from('prescricao_registros').delete().eq('id', x.id)); }
+        recarregar();
+      });
+      direita = h('div', { class: 'sessao-dono' }, deslize(chk, { aoDesfazer: true }));
+    } else direita = h('span', { class: 'sessao-status' + (r ? '' : ' fraco') }, pontoTexto(r ? ['var(--verde)', 'Feito'] : futuro ? ['#E4DED6', '—'] : ['#E4DED6', 'Não marcado']));
+    return h('div', { class: 'item rel-item sessao' + (futuro ? ' presc-futuro' : '') },
+      h('span', { class: 'data' }, h('b', null, String(dt.getDate()).padStart(2, '0')), DIAS[(dt.getDay() + 6) % 7].toLowerCase()),
+      h('div', { class: 'item-txt' }, h('strong', null, titulo), sub && h('div', { class: 'mudo', style: 'font-size:13px;margin-top:2px' }, sub)),
+      direita);
+  }));
+}
+
 function semanaExercicios(a, p, { regs, doc, ehDono, podeEditar, editar, encerrar, antiga, recarregar, semOff = 0, lancar }) {
   const card = h('div', { class: 'semana presc-semana-card' });
   const desenha = (off) => {
@@ -3860,24 +3881,7 @@ function semanaExercicios(a, p, { regs, doc, ehDono, podeEditar, editar, encerra
       cabecaPresc(p, { doc, podeEditar, editar, encerrar, nav, titulo: antiga ? null : `Semana de ${fmtSemana(seg)}`,
         linhaExtra: antiga ? `${fmtData(p.inicio)} a ${fmtData(p.fim)}` : `${n} de ${alvo || '—'} feitos` }),
       p.texto && h('div', { class: 'comentario', style: 'margin:0 0 16px' }, p.texto),
-      !antiga && itens.length > 0 && h('div', { class: 'lista' }, dias.map((d) => {
-        const dt = new Date(d + 'T12:00:00'), r = reg(d), futuro = d > hoje();
-        let direita;
-        if (ehDono && !futuro) {
-          const chk = h('input', { type: 'checkbox', checked: !!r, 'aria-label': `Marcar exercícios de ${fmtData(d)} como feitos` });
-          chk.addEventListener('change', async () => {
-            if (chk.checked) await q(sb.from('prescricao_registros').insert({ prescricao_id: p.id, atleta_id: a.id, data: d }));
-            else { const x = reg(d); if (x) await q(sb.from('prescricao_registros').delete().eq('id', x.id)); }
-            recarregar(off);
-          });
-          direita = h('div', { class: 'sessao-dono' }, deslize(chk, { aoDesfazer: true }));
-        } else direita = h('span', { class: 'sessao-status' + (r ? '' : ' fraco') }, pontoTexto(r ? ['var(--verde)', 'Feito'] : futuro ? ['#E4DED6', '—'] : ['#E4DED6', 'Não marcado']));
-        return h('div', { class: 'item rel-item sessao' + (futuro ? ' presc-futuro' : '') },
-          h('span', { class: 'data' }, h('b', null, String(dt.getDate()).padStart(2, '0')), DIAS[(dt.getDay() + 6) % 7].toLowerCase()),
-          h('div', { class: 'item-txt' }, h('strong', null, 'Exercícios'),
-            h('div', { class: 'mudo', style: 'font-size:13px;margin-top:2px' }, `${itens.length} exercício${itens.length === 1 ? '' : 's'}${alvo ? ` · meta de ${alvo}× na semana` : ''}`)),
-          direita);
-      })),
+      !antiga && itens.length > 0 && listaDiasAdesao(a, p, { dias, reg, ehDono, recarregar: () => recarregar(off), titulo: 'Exercícios', sub: `${itens.length} exercício${itens.length === 1 ? '' : 's'}${alvo ? ` · meta de ${alvo}× na semana` : ''}` }),
       itens.length > 0 && [h('h3', { class: 'presc-sub' }, 'O que fazer em cada sessão'),
         h('div', { class: 'lista' }, itens.map((x, i) => h('div', { class: 'item rel-item sessao' },
           h('span', { class: 'data' }, h('b', null, String(i + 1)), 'ex.'),
@@ -3893,22 +3897,39 @@ function semanaExercicios(a, p, { regs, doc, ehDono, podeEditar, editar, encerra
   return card;
 }
 
-function cartaoAlimentacao(a, p, { doc, podeEditar, editar, encerrar, antiga, lancar }) {
+function cartaoAlimentacao(a, p, { regs, doc, ehDono, podeEditar, editar, encerrar, antiga, recarregar, lancar }) {
   const it = p.itens || {};
   const ref = (it.refeicoes || []).filter((x) => x.nome || x.conteudo);
   const sup = (it.suplementos || []).filter((x) => x.nome);
   const tr = it.treino || {};
   const ROT = [['pre', 'Antes', 'Pré-treino'], ['durante', 'Durante', 'Treino longo e prova'], ['pos', 'Depois', 'Pós-treino'], ['hidratacao', 'Água', 'Hidratação']];
-  const linha = (rot, titulo, texto, direita) => h('div', { class: 'item rel-item sessao' },
-    h('span', { class: 'data larga' }, h('b', null, rot)), h('div', { class: 'item-txt' }, h('strong', null, titulo), texto && h('div', { class: 'mudo pre', style: 'font-size:13px;margin-top:2px' }, texto)), direita || h('span'));
-  return h('div', { class: 'semana presc-semana-card' },
-    cabecaPresc(p, { doc, podeEditar, editar, encerrar, nav: h('div', { class: 'linha', style: 'gap:16px' }, !antiga && botaoImprimir(a, 'Alimentação'), lancar || null),
-      linhaExtra: antiga ? `${fmtData(p.inicio)} a ${fmtData(p.fim)}` : `vigente desde ${fmtCurta(p.inicio)}` }),
-    p.texto && h('div', { class: 'comentario', style: 'margin:0 0 16px' }, p.texto),
-    ref.length > 0 && [h('h3', { class: 'presc-sub' }, 'Refeições do dia'), h('div', { class: 'lista' }, ref.map((x) => linha(x.horario || '—', x.nome || 'Refeição', x.conteudo)))],
-    ROT.some(([k]) => tr[k]) && [h('h3', { class: 'presc-sub' }, 'Treino e prova'), h('div', { class: 'lista' }, ROT.filter(([k]) => tr[k]).map(([k, r, t]) => linha(r, t, tr[k])))],
-    sup.length > 0 && [h('h3', { class: 'presc-sub' }, 'Suplementação'), h('div', { class: 'lista' }, sup.map((x) => linha(x.dose || '—', x.nome, x.quando)))],
-    !ref.length && !sup.length && !ROT.some(([k]) => tr[k]) && !p.texto && (doc ? h('p', { class: 'mudo' }, 'A orientação está no arquivo original (link acima).') : vazio('Sem orientações listadas.')));
+  const linha = (rot, titulo, texto) => h('div', { class: 'item rel-item sessao' },
+    h('span', { class: 'data larga' }, h('b', null, rot)), h('div', { class: 'item-txt' }, h('strong', null, titulo), texto && h('div', { class: 'mudo pre', style: 'font-size:13px;margin-top:2px' }, texto)), h('span'));
+  const card = h('div', { class: 'semana presc-semana-card' });
+  const desenha = (off) => {
+    const seg = somaDias(segundaDe(hoje()), -7 * off);
+    const dias = [...Array(7)].map((_, i) => somaDias(seg, i));
+    const meus = (regs || []).filter((r) => r.prescricao_id === p.id);
+    const reg = (d) => meus.find((r) => r.data === d);
+    const n = dias.filter(reg).length, passados = dias.filter((d) => d <= hoje()).length;
+    const nav = h('div', { class: 'linha', style: 'gap:16px' },
+      !antiga && off < 4 && h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); desenha(off + 1); } }, 'Semana anterior'),
+      !antiga && off > 0 && h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); desenha(off - 1); } }, 'Próxima semana'),
+      !antiga && botaoImprimir(a, 'Alimentação'), lancar || null);
+    poe(limpa(card),
+      cabecaPresc(p, { doc, podeEditar, editar, encerrar, nav, titulo: antiga ? null : `Semana de ${fmtSemana(seg)}`,
+        linhaExtra: antiga ? `${fmtData(p.inicio)} a ${fmtData(p.fim)}` : `${n} de ${passados} dia${passados === 1 ? '' : 's'} no plano` }),
+      p.texto && h('div', { class: 'comentario', style: 'margin:0 0 16px' }, p.texto),
+      !antiga && listaDiasAdesao(a, p, { dias, reg, ehDono, recarregar: () => recarregar(off), titulo: 'Alimentação do dia', sub: 'Seguir o plano do dia' }),
+      ref.length > 0 && [h('h3', { class: 'presc-sub' }, 'Refeições do dia'), h('div', { class: 'lista' }, ref.map((x) => linha(x.horario || '—', x.nome || 'Refeição', x.conteudo)))],
+      ROT.some(([k]) => tr[k]) && [h('h3', { class: 'presc-sub' }, 'Treino e prova'), h('div', { class: 'lista' }, ROT.filter(([k]) => tr[k]).map(([k, r, t]) => linha(r, t, tr[k])))],
+      sup.length > 0 && [h('h3', { class: 'presc-sub' }, 'Suplementação'), h('div', { class: 'lista' }, sup.map((x) => linha(x.dose || '—', x.nome, x.quando)))],
+      !ref.length && !sup.length && !ROT.some(([k]) => tr[k]) && !p.texto && (doc ? h('p', { class: 'mudo' }, 'A orientação está no arquivo original (link acima).') : vazio('Sem orientações listadas.')),
+      !antiga && h('div', { class: 'mudo', style: 'font-size:12px;margin-top:12px' }, 'Semanas anteriores: ',
+        [4, 3, 2, 1].map((k) => { const s0 = somaDias(segundaDe(hoje()), -7 * k); return `${fmtCurta(s0)} ${meus.filter((r) => r.data >= s0 && r.data < somaDias(s0, 7)).length}/7`; }).join(' · ')));
+  };
+  desenha(0);
+  return card;
 }
 
 function cartaoPrescricao(a, p, { docs, regs, ehAtleta, podeEditar, antiga, caixa, podeAreas, recarrega }) {
