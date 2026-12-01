@@ -2936,6 +2936,7 @@ async function secaoDocumentos(a, corpo, { podeEnviar, admin = S.perfil.papel ==
   }
   if (ehAtleta && S.cabAtleta) S.cabAtleta.eyebrow.textContent = `${lista.length} documento${lista.length === 1 ? '' : 's'}`;
   if (!lista.length) return poe(corpo, vazio('Nenhum documento.'));
+  const notasD = await carregaNotas(a.id);
   const quemVe = (d) => (d.visivel_atleta && d.visivel_equipe ? (ehAtleta ? 'Equipe e você' : 'Equipe e atleta') : d.visivel_equipe ? 'Só a equipe' : d.visivel_atleta ? (ehAtleta ? 'Você' : 'Só o atleta') : 'Só a admin');
   const abrirDoc = async (d) => {
     if (d.link) { const u = seguroHttps(d.link); if (u) window.open(u, '_blank', 'noopener'); return; }
@@ -2945,7 +2946,7 @@ async function secaoDocumentos(a, corpo, { podeEnviar, admin = S.perfil.papel ==
   };
   poe(corpo, h('table', { class: 'tabela docs' },
     h('thead', null, h('tr', null, ['Documento', 'Enviado por', 'Data', 'Quem vê', ''].map((t) => h('th', null, t)))),
-    h('tbody', null, lista.map((d) => h('tr', null,
+    h('tbody', null, lista.flatMap((d) => [h('tr', null,
       h('td', null, h('span', { class: 'quem-linha' }, h('span', { class: 'mural-ic' }, icone(d.link ? 'abrir' : 'file', 18)),
         h('span', null, h('strong', { style: 'display:block;font-size:14px' }, d.titulo), h('span', { class: 'mudo', style: 'font-size:12px' }, [TIPOS_DOC[d.tipo] || d.tipo, d.area && AREAS[d.area], d.link && 'link'].filter(Boolean).join(' · '))))),
       h('td', null, d.enviado_por === S.perfil.id ? 'Você' : d.enviado_por_nome || '—'), h('td', { class: 'mudo' }, fmtCurta((d.criado_em || '').slice(0, 10) || hoje())), h('td', { class: 'mudo' }, quemVe(d)),
@@ -2956,7 +2957,9 @@ async function secaoDocumentos(a, corpo, { podeEnviar, admin = S.perfil.papel ==
           await q(sb.from('documentos').delete().eq('id', d.id));
           if (d.caminho) await sb.storage.from('documentos').remove([d.caminho]);
           recarregar();
-        } }, icone('trash', 16))))))));
+        } }, icone('trash', 16)))),
+      (['laudo', 'exame'].includes(d.tipo) && (!ehAtleta || notasD[`documento:${d.id}:atleta`])) && h('tr', { class: 'doc-notas' }, h('td', { colspan: 5 },
+        blocoNotas(a, 'documento', d.id, notasD, { podeEditar: !ehAtleta && (admin || S.perfil.papel === 'profissional'), ehAtleta, aoSalvar: recarregar })))]))));
 }
 
 async function secaoCheckins(a, corpo, podeEnviar) {
@@ -3222,14 +3225,52 @@ function cartaoIndicadores(ex, { anterior, so = null } = {}) {
   }));
 }
 
+// ---- Comentários do profissional (para o atleta / para a equipe) sobre um laudo, exame ou documento.
+// O atleta só recebe a nota "para o atleta" (RLS). podeEditar: admin ou profissional vinculado.
+async function carregaNotas(atletaId) {
+  const ns = await q(sb.from('notas_profissionais').select('*').eq('atleta_id', atletaId));
+  const mapa = {}; for (const n of ns) mapa[`${n.alvo_tipo}:${n.alvo_id}:${n.para}`] = n; return mapa;
+}
+function blocoNotas(a, alvoTipo, alvoId, notas, { podeEditar, ehAtleta, padraoAtleta = '', aoSalvar } = {}) {
+  const caixa = h('div', { class: 'notas-prof' });
+  const nA = notas[`${alvoTipo}:${alvoId}:atleta`], nE = notas[`${alvoTipo}:${alvoId}:equipe`];
+  const txtA = nA?.texto || padraoAtleta || '', txtE = nE?.texto || '';
+  const ver = () => poe(limpa(caixa),
+    h('div', { class: 'brief-grade' + (ehAtleta ? ' um' : '') },
+      (txtA || !ehAtleta) && h('div', { class: 'brief-item' }, h('div', { class: 'brief-rot' }, ehAtleta ? 'O que o profissional comentou' : 'Para o atleta'), h('div', { class: 'pre' }, txtA || h('span', { class: 'mudo' }, 'Sem comentário para o atleta.'))),
+      !ehAtleta && h('div', { class: 'brief-item equipe' }, h('div', { class: 'brief-rot' }, 'Para a equipe'), h('div', { class: 'pre' }, txtE || h('span', { class: 'mudo' }, 'Sem comentário para a equipe.')))),
+    podeEditar && h('a', { href: '#', class: 'acao', style: 'display:inline-block;margin-top:8px', onclick: (e) => { e.preventDefault(); editar(); } }, txtA || txtE ? 'Editar comentários' : 'Escrever comentários'));
+  const editar = () => {
+    const ta = h('textarea', { rows: 3, placeholder: 'Para o atleta: o que o resultado significa e o que ele deve fazer, em linguagem simples.' }); ta.value = txtA;
+    const te = h('textarea', { rows: 3, placeholder: 'Para a equipe: o que treinador, fisio e nutri precisam saber ou ajustar.' }); te.value = txtE;
+    const bt = h('button', { class: 'mini', onclick: async () => {
+      bt.disabled = true;
+      try {
+        if (ta.value.trim() && !(await liberaTexto('o atleta', ta.value))) return;
+        if (te.value.trim() && !(await liberaTextoEquipe(te.value))) return;
+        for (const [para, el, atual] of [['atleta', ta, nA], ['equipe', te, nE]]) {
+          const t = el.value.trim();
+          if (t) await q(sb.from('notas_profissionais').upsert({ atleta_id: a.id, alvo_tipo: alvoTipo, alvo_id: alvoId, para, texto: t }, { onConflict: 'alvo_tipo,alvo_id,para' }));
+          else if (atual) await q(sb.from('notas_profissionais').delete().eq('id', atual.id));
+        }
+        toast('Comentários salvos.'); aoSalvar?.();
+      } finally { bt.disabled = false; }
+    } }, 'Salvar comentários');
+    poe(limpa(caixa), h('div', { class: 'grade' }, h('label', null, 'Para o atleta', ta), h('label', null, 'Para a equipe', te)),
+      h('div', { class: 'linha', style: 'margin-top:8px' }, bt, h('button', { type: 'button', class: 'leve mini', onclick: ver }, 'Cancelar')));
+  };
+  ver(); return caixa;
+}
+
 // Painel de um exame do sono: o mesmo para o atleta (Avaliação física) e para o profissional (Laudos e análise).
-function painelExameSono(ex, { anterior, doc, total = 1, acoes = null, profissional = false } = {}) {
+function painelExameSono(ex, { anterior, doc, total = 1, acoes = null, profissional = false, notas = {}, a = null, podeEditar = false, aoSalvar = null } = {}) {
+  const ehAtleta = S.perfil?.papel === 'atleta';
   return h('div', { class: 'card sono-bloco' },
     h('div', { class: 'linha entre', style: 'align-items:flex-start' },
       h('div', null, h('h2', { style: 'margin:0' }, 'Sono'), h('div', { class: 'mudo', style: 'font-size:13px;margin-top:4px' }, [TIPOS_EXAME_SONO[ex.tipo] || ex.tipo, fmtData(ex.data), ex.autor_nome && `por ${ex.autor_nome}`].filter(Boolean).join(' · '))),
-      h('div', { class: 'linha', style: 'gap:16px' }, doc && h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); abrirDocPresc(doc)(); } }, 'Ver laudo'), acoes)),
-    ex.leitura ? h('div', { class: 'comentario', style: 'margin:12px 0' }, h('strong', { style: 'display:block;margin-bottom:4px' }, profissional ? 'Sua leitura para o atleta' : 'O que o resultado quer dizer'), h('div', { class: 'pre' }, ex.leitura))
-      : profissional ? h('p', { class: 'alerta-box', style: 'margin:12px 0' }, 'Falta a sua leitura para o atleta. Sem ela, ele vê só os números.') : null,
+      h('div', { class: 'linha', style: 'gap:16px;align-items:center' }, acoes, doc && h('button', { class: 'sec mini', onclick: () => abrirDocPresc(doc)() }, icone('file', 16), ' Abrir laudo (PDF)'))),
+    a && blocoNotas(a, 'exame_sono', ex.id, notas, { podeEditar, ehAtleta, padraoAtleta: ex.leitura || '', aoSalvar }),
+    profissional && !notas[`exame_sono:${ex.id}:atleta`] && !ex.leitura && h('p', { class: 'alerta-box', style: 'margin:12px 0' }, 'Falta o seu comentário para o atleta. Sem ele, o atleta vê só os números.'),
     ex.conclusao && (profissional || !ex.leitura) && h('p', { style: 'margin:12px 0' }, h('strong', null, 'Conclusão do exame: '), ex.conclusao),
     cartaoIndicadores(ex, { anterior, so: (d) => d.principal }),
     graficosSono(ex),
@@ -3243,7 +3284,8 @@ async function blocoSono(a, box) {
   if (!exs.length) return;
   const docIds = exs.map((e) => e.documento_id).filter(Boolean);
   const docs = docIds.length ? await q(sb.from('documentos').select('id,caminho,link').in('id', docIds)) : [];
-  poe(limpa(box), painelExameSono(exs[0], { anterior: exs[1], doc: docs.find((d) => d.id === exs[0].documento_id), total: exs.length }));
+  const notas = await carregaNotas(a.id);
+  poe(limpa(box), painelExameSono(exs[0], { anterior: exs[1], doc: docs.find((d) => d.id === exs[0].documento_id), total: exs.length, notas, a, podeEditar: S.perfil.papel === 'admin' || minhasAreas().includes('sono'), aoSalvar: () => blocoSono(a, box) }));
 }
 
 // Formulário e lista de exames na aba Laudos e análise do profissional de sono.
@@ -3251,6 +3293,7 @@ async function secaoExamesSono(a, box, recarregar) {
   const exs = await q(sb.from('exames_sono').select('*').eq('atleta_id', a.id).order('data', { ascending: false }));
   const docIds = exs.map((e) => e.documento_id).filter(Boolean);
   const docs = docIds.length ? await q(sb.from('documentos').select('id,caminho,link').in('id', docIds)) : [];
+  const notas = await carregaNotas(a.id);
   const form = h('div');
   const abrirForm = (ex = null) => {
     const data = h('input', { type: 'date', value: ex?.data || hoje() });
@@ -3297,7 +3340,7 @@ async function secaoExamesSono(a, box, recarregar) {
       h('div', { class: 'grade' }, h('label', null, 'Data do exame', data), h('label', null, 'Tipo', tipo)),
       grupos, grupoFc,
       h('label', { style: 'display:block;margin-top:16px' }, 'Conclusão do laboratório', conclusao),
-      h('label', { style: 'display:block;margin-top:12px' }, 'Sua leitura para o atleta', leitura),
+      h('p', { class: 'mudo', style: 'margin-top:12px' }, 'Os comentários para o atleta e para a equipe ficam logo abaixo do painel do exame, depois de registrar.'),
       h('label', { style: 'display:block;margin-top:12px' }, ex?.documento_id ? 'Trocar o PDF do laudo (opcional)' : 'PDF do laudo', arq),
       h('div', { class: 'acoes' }, bt, h('button', { type: 'button', class: 'leve', onclick: () => limpa(form) }, 'Cancelar'))));
     form.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
@@ -3306,7 +3349,7 @@ async function secaoExamesSono(a, box, recarregar) {
     h('div', { class: 'linha entre bloco-tit' }, h('h2', { style: 'margin:0' }, 'Exames do sono'),
       h('button', { class: 'criar mini-criar', onclick: () => abrirForm() }, icone('plus', 16), h('span', { class: 'rot' }, 'Registrar exame'))),
     form,
-    exs.length ? exs.map((ex, i) => painelExameSono(ex, { anterior: exs[i + 1], doc: docs.find((d) => d.id === ex.documento_id), total: exs.length, profissional: true,
+    exs.length ? exs.map((ex, i) => painelExameSono(ex, { anterior: exs[i + 1], doc: docs.find((d) => d.id === ex.documento_id), total: exs.length, profissional: true, notas, a, podeEditar: true, aoSalvar: recarregar,
       acoes: h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); abrirForm(ex); } }, 'Editar') }))
  : h('p', { class: 'mudo' }, 'Nenhum exame registrado ainda.'));
 }
@@ -3315,6 +3358,7 @@ async function secaoExamesSono(a, box, recarregar) {
 async function secaoLaudos(a, corpo, area) {
   const [docsArea, exDocs] = await Promise.all([q(sb.from('documentos').select('*').eq('atleta_id', a.id).eq('area', area).order('criado_em', { ascending: false })), q(sb.from('exames_sono').select('documento_id').eq('atleta_id', a.id))]);
   const usados = new Set(exDocs.map((e) => e.documento_id).filter(Boolean));
+  const notasL = await carregaNotas(a.id);
   const docs = docsArea.filter((d) => ['laudo', 'exame'].includes(d.tipo) && !usados.has(d.id));
   const recarregar = () => secaoLaudos(a, corpo, area);
   const titulo = h('input', { value: '', placeholder: 'Ex.: Avaliação miofuncional, exame de imagem' });
@@ -3338,10 +3382,11 @@ async function secaoLaudos(a, corpo, area) {
       h('h2', { style: 'margin:0 0 4px' }, 'Outros arquivos'),
       h('p', { class: 'mudo', style: 'margin:0 0 16px' }, 'Laudos e exames em PDF que não têm indicadores para registrar. O atleta e a equipe vinculada podem abrir.'),
       docs.length ? h('div', { class: 'lista' }, docs.map((d) => { const dt = new Date(d.criado_em);
-        return h('div', { class: 'item rel-item sessao' },
+        return h('div', { class: 'item rel-item sessao com-notas' },
           h('span', { class: 'data' }, h('b', null, String(dt.getDate()).padStart(2, '0')), MESES[dt.getMonth()].slice(0, 3)),
           h('div', { class: 'item-txt' }, h('strong', null, d.titulo), h('div', { class: 'mudo', style: 'font-size:13px;margin-top:2px' }, [TIPOS_DOC[d.tipo], d.enviado_por_nome && `enviado por ${d.enviado_por_nome}`].filter(Boolean).join(' · '))),
-          h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); abrirDocPresc(d)(); } }, 'Abrir'));
+          h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); abrirDocPresc(d)(); } }, 'Abrir'),
+          h('div', { class: 'cheio' }, blocoNotas(a, 'documento', d.id, notasL, { podeEditar: true, ehAtleta: false, aoSalvar: recarregar })));
       })) : h('p', { class: 'mudo' }, 'Nenhum laudo enviado ainda.'),
       h('div', { class: 'comentario coment-form', style: 'margin-top:16px' }, h('strong', { style: 'display:block;margin-bottom:8px' }, 'Enviar arquivo'),
         h('div', { class: 'linha', style: 'gap:8px;flex-wrap:wrap' }, h('div', { style: 'flex:1 1 240px' }, titulo), h('div', { style: 'flex:0 0 140px' }, tipo)),

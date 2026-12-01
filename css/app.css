@@ -1814,3 +1814,10 @@ button.presc-dia { cursor: pointer; }
 .ficha-longa { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 32px; }
 .ficha-longa .pre { line-height: 1.55; }
 @media (max-width: 800px) { .ficha-longa { grid-template-columns: 1fr; } }
+.notas-prof { margin: 12px 0; }
+.brief-grade.um { grid-template-columns: 1fr; }
+.brief-item.equipe { background: rgba(44, 115, 81, .08); }
+.brief-item.equipe .brief-rot { color: var(--verde, #2C7351); }
+.lista .item .cheio { flex-basis: 100%; }
+tr.doc-notas td { padding-top: 0; border-top: none; }
+.item.com-notas { flex-wrap: wrap; } .item.com-notas > .cheio { flex: 1 0 100%; }
