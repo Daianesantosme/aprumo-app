@@ -2779,8 +2779,18 @@ async function secaoProvas(a, corpo, admin) {
 }
 
 const visibilidade = (r) => (r.compartilhar_equipe && r.visivel_atleta ? 'Equipe e atleta veem' : r.compartilhar_equipe ? 'Só a equipe vê' : r.visivel_atleta ? 'Só o atleta vê' : 'Privado');
+// Registro de atendimento do profissional: três respostas, na língua da área.
+const AREAS_REGISTRO_SIMPLES = ['treino', 'fisio', 'nutri', 'sono', 'recuperacao'];
+const REGISTRO_EXEMPLOS = {
+  sono: ['Ex.: Revisei a polissonografia. Índice de apneia leve; orientei posição e rotina de 30 min antes de dormir.', 'Ex.: Pode haver mais cansaço de manhã nas próximas 2 semanas. Evitar treino forte antes das 7h.', 'Ex.: Retorno em 30 dias com novo registro de sono.'],
+  nutri: ['Ex.: Ajustei o carboidrato dos treinos longos e incluí gel a cada 40 min acima de 90 min.', 'Ex.: Testar a estratégia no longão de sábado e me contar como o estômago reagiu.', 'Ex.: Reavaliar em 3 semanas, depois da prova-treino.'],
+  fisio: ['Ex.: Liberação de panturrilha e teste de força. Tornozelo esquerdo com 80% da força do direito.', 'Ex.: Liberado para subida leve; evitar descida técnica até o próximo atendimento.', 'Ex.: Retorno em 10 dias; seguir os exercícios 3× na semana.'],
+  treino: ['Ex.: Fechou o bloco de base com 85% dos treinos. Subida rendeu bem; ritmo de plano ainda instável.', 'Ex.: Semana que vem é de descarga. Pode ter mais fome e sono.', 'Ex.: Entra o bloco de construção com treino de subida na quarta.'],
+  recuperacao: ['Ex.: Liberação de posterior e panturrilha depois do longão.', 'Ex.: Panturrilha direita mais tensa; observar no próximo treino forte.', 'Ex.: Nova sessão depois do próximo longão.'],
+};
+
 function cartaoRelatorio(r, { admin, aoMudar }) {
-  const campos = (CAMPOS_RELATORIO[r.area] || []).filter(([k]) => r.campos?.[k]);
+  const campos = (CAMPOS_RELATORIO[r.area] || []).filter(([k]) => r.campos?.[k] && !(AREAS_REGISTRO_SIMPLES.includes(r.area) && ['equipe', 'proximo'].includes(k)));
   const [d, m] = diaMes(r.data_atendimento || (r.criado_em || '').slice(0, 10) || hoje());
   const podeVer = admin || r.autor_id === S.perfil.id;
   return h('div', { class: 'item rel-item' },
@@ -2789,6 +2799,8 @@ function cartaoRelatorio(r, { admin, aoMudar }) {
       h('div', { class: 'rel-tit' }, h('i', { class: 'ponto', style: `background:${COR_AREA[r.area] || 'var(--cinza)'}` }), h('strong', null, AREAS[r.area] || r.area), h('span', { class: 'mudo' }, r.autor_nome || ''),
         admin && !r.lido_admin_em && h('span', { class: 'novo-txt' }, 'novo')),
       r.resumo && h('div', { class: 'rel-txt pre' }, r.resumo),
+      r.campos?.equipe && h('div', { class: 'pre', style: 'font-size:14px;margin-top:8px' }, h('strong', null, 'Para a equipe: '), r.campos.equipe),
+      r.campos?.proximo && AREAS_REGISTRO_SIMPLES.includes(r.area) && h('div', { class: 'pre mudo', style: 'font-size:14px;margin-top:4px' }, h('strong', null, 'Próximo passo: '), r.campos.proximo),
       r.alertas && h('div', { class: 'alerta-box', style: 'margin-top:12px' }, h('strong', null, 'Alerta para a equipe: '), r.alertas),
       campos.length > 0 && h('details', { class: 'rel-det' }, h('summary', null, 'Ver detalhes'),
         campos.map(([k, l]) => h('div', { style: 'margin-top:12px' }, h('div', { class: 'mudo', style: 'font-size:12px;font-weight:500' }, l), h('div', { class: 'pre', style: 'font-size:14px' }, r.campos[k])))),
@@ -2806,8 +2818,29 @@ async function secaoRelatorios(a, corpo, { podeEscrever, areas, admin = S.perfil
   const recarregar = (extra = {}) => secaoRelatorios(a, corpo, { podeEscrever, areas, admin, soVisiveis, area: filtroArea, ...extra });
   const caixa = h('div', { class: 'card novo-rel' });
   const montar = (area) => {
-    poe(limpa(caixa), h('div', { class: 'linha entre', style: 'margin-bottom:16px' }, h('h2', { style: 'margin:0' }, 'Novo relatório'),
+    poe(limpa(caixa), h('div', { class: 'linha entre', style: 'margin-bottom:16px' }, h('h2', { style: 'margin:0' }, AREAS_REGISTRO_SIMPLES.includes(area) ? 'Registrar atendimento' : 'Novo relatório'),
       areas.length > 1 ? dropdown(areas.map((x) => [x, AREAS[x]]), area, (v) => montar(v), { direita: true }) : chipArea(area)));
+    if (AREAS_REGISTRO_SIMPLES.includes(area)) {
+      const ex = REGISTRO_EXEMPLOS[area] || [];
+      poe(caixa, h('p', { class: 'mudo', style: 'margin:-8px 0 16px' }, 'Três respostas curtas. A Daiane e a equipe usam para ajustar treino, alimentação e planejamento.'),
+        formulario([
+          { k: 'data_atendimento', label: 'Data do atendimento', tipo: 'date', req: true },
+          { k: 'resumo', label: 'O que você fez e o que encontrou', tipo: 'textarea', linhas: 3, req: true, ph: ex[0] },
+          { k: 'equipe', label: 'O que a equipe precisa saber ou ajustar', tipo: 'textarea', linhas: 2, ph: ex[1] },
+          { k: 'proximo', label: 'Próximo passo', tipo: 'textarea', linhas: 2, ph: ex[2] },
+          { k: 'alertas', label: 'Alerta urgente (opcional)', tipo: 'textarea', linhas: 2, ph: 'Só se for algo que a equipe precisa saber hoje. Aparece em vermelho e avisa a Daiane.' },
+          { k: 'quem', label: 'Quem vê', tipo: 'select', vazio: false, opcoes: [['equipe', 'A Daiane e a equipe do atleta'], ['todos', 'A Daiane, a equipe e o atleta'], ['daiane', 'Só a Daiane']] },
+        ], { data_atendimento: hoje(), quem: 'equipe' }, async (v) => {
+          const extra = {}; if (v.equipe) extra.equipe = v.equipe; if (v.proximo) extra.proximo = v.proximo;
+          const compartilhar_equipe = v.quem !== 'daiane', visivel_atleta = v.quem === 'todos';
+          if ((visivel_atleta || compartilhar_equipe) && !(await liberaTexto(visivel_atleta ? 'o atleta' : 'a equipe', v.resumo, v.alertas, ...Object.values(extra)))) return;
+          await q(sb.from('relatorios').insert({ atleta_id: a.id, area, data_atendimento: v.data_atendimento, resumo: v.resumo, campos: extra, alertas: v.alertas, compartilhar_equipe, visivel_atleta }));
+          toast('Atendimento registrado.');
+          if (rota()[3] === 'novo') history.replaceState(null, '', location.href.replace(/\/novo$/, ''));
+          recarregar();
+        }, 'Registrar atendimento', h('button', { type: 'button', class: 'leve', onclick: () => { caixa.remove(); } }, 'Cancelar')));
+      return;
+    }
     const campos = [
       { k: 'data_atendimento', label: 'Data do atendimento', tipo: 'date', req: true },
       { k: 'resumo', label: 'Resumo do atendimento', tipo: 'textarea', linhas: 3, req: true },
@@ -2829,16 +2862,25 @@ async function secaoRelatorios(a, corpo, { podeEscrever, areas, admin = S.perfil
       recarregar();
     }, 'Enviar relatório', h('button', { type: 'button', class: 'leve', onclick: () => { caixa.remove(); } }, 'Cancelar')));
   };
-  const abrirNovo = () => { if (!caixa.isConnected) corpo.prepend(caixa); montar(areas[0]); caixa.scrollIntoView({ block: 'nearest' }); };
+  let cabRel = null;
+  const abrirNovo = () => { if (!caixa.isConnected) { if (cabRel) cabRel.after(caixa); else corpo.prepend(caixa); } montar(areas[0]); caixa.scrollIntoView({ block: 'nearest' }); };
   const areasPresentes = [...new Set(todos.map((r) => r.area))];
-  poe(corpo, h('div', { class: 'linha entre bloco-tit' },
+  const ehProfRel = S.perfil.papel === 'profissional';
+  if (ehProfRel && podeEscrever) poe(corpo, h('p', { class: 'mudo', style: 'margin:0 0 12px' }, 'Depois de cada atendimento, registre aqui o que fez, o que a equipe precisa saber e o próximo passo. A Daiane recebe o aviso e a equipe do atleta lê. Leva dois minutos.'));
+  poe(corpo, cabRel = h('div', { class: 'linha entre bloco-tit' },
     h('h2', null, `${lista.length} relatório${lista.length === 1 ? '' : 's'}`),
     h('div', { class: 'linha', style: 'gap:12px' },
       todos.length > 0 && botaoImprimir(a, 'Relatórios'),
       areasPresentes.length > 1 && dropdown([['', 'Todas as áreas'], ...areasPresentes.map((x) => [x, AREAS[x] || x])], filtroArea, (v) => recarregar({ area: v }), { rotulo: 'Todas as áreas', direita: true }),
-      podeEscrever && !admin && h('button', { class: 'criar mini-criar', onclick: abrirNovo }, icone('plus', 16), h('span', { class: 'rot' }, 'Novo relatório')))));
+      podeEscrever && !admin && h('button', { class: 'criar mini-criar', onclick: abrirNovo }, icone('plus', 16), h('span', { class: 'rot' }, ehProfRel ? 'Registrar atendimento' : 'Novo relatório')))));
   if (podeEscrever && rota()[3] === 'novo') abrirNovo();
   if (!lista.length) return poe(corpo, vazio(todos.length ? 'Nenhum relatório dessa área.' : 'Nenhum relatório ainda.'));
+  if (ehProfRel && !filtroArea) {
+    const meus = lista.filter((r) => r.autor_id === S.perfil.id), outros = lista.filter((r) => r.autor_id !== S.perfil.id);
+    if (meus.length) poe(corpo, h('h3', { class: 'presc-sub' }, 'Seus atendimentos'), h('div', { class: 'lista' }, meus.map((r) => cartaoRelatorio(r, { admin, aoMudar: () => recarregar() }))));
+    if (outros.length) poe(corpo, h('h3', { class: 'presc-sub' }, 'Da equipe'), h('div', { class: 'lista' }, outros.map((r) => cartaoRelatorio(r, { admin, aoMudar: () => recarregar() }))));
+    return;
+  }
   poe(corpo, h('div', { class: 'lista' }, lista.map((r) => cartaoRelatorio(r, { admin, aoMudar: () => recarregar() }))));
 }
 
