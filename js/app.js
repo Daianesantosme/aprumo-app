@@ -2930,14 +2930,79 @@ async function rotasProfissional() {
 }
 
 async function profInicio() {
+  poe(limpa($app), h('p', { class: 'carregando' }, 'Carregando o seu painel…'));
   const vinculos = await q(sb.from('vinculos').select('area,inicio,atleta_id,atletas(id,nome,modalidade,plano,status)').eq('profissional_id', S.perfil.id).eq('ativo', true));
-  poe(limpa($app), h('h1', null, 'Meus atletas'),
-    h('p', { class: 'mudo' }, minhasAreas().map((x) => AREAS[x]).join(' · ')),
-    vinculos.length ? h('div', { class: 'grade' }, vinculos.filter((v) => v.atletas).map((v) => h('a', { class: 'card', href: `#/a/${v.atleta_id}/visao`, style: 'text-decoration:none;color:inherit;display:block' },
-      h('h3', null, v.atletas.nome),
-      h('div', { class: 'mudo' }, [MODALIDADES[v.atletas.modalidade], PLANOS[v.atletas.plano]].filter(Boolean).join(' · ') || '—'),
-      h('div', { class: 'mudo', style: 'font-size:.8rem;margin-top:.4rem' }, `Na sua equipe desde ${fmtData(v.inicio)}`))))
-      : h('div', { class: 'card' }, vazio('Nenhum atleta vinculado a você ainda. A Daiane faz o vínculo pelo painel.')));
+  const meus = [...new Map(vinculos.filter((v) => v.atletas).map((v) => [v.atleta_id, v])).values()];
+  const areas = minhasAreas();
+  const cab = h('div', { class: 'cabeca', style: 'margin-bottom:24px' },
+    h('div', null, h('div', { class: 'mudo eyebrow' }, areas.map((x) => AREAS[x]).join(' · ')), h('h1', null, 'Meus atletas'),
+      h('p', { class: 'mudo', style: 'margin:8px 0 0' }, 'Quem precisa de você aparece primeiro. Os números vêm dos check-ins, da planilha, das provas e dos relatórios.')));
+  if (!meus.length) return poe(limpa($app), cab, h('div', { class: 'card' }, vazio('Nenhum atleta vinculado a você ainda. A Daiane faz o vínculo pelo painel.')));
+  const atletas = meus.map((v) => v.atletas), ids = atletas.map((a) => a.id);
+  const d14 = somaDias(hoje(), -13), seg = segundaDe(hoje()), d30 = new Date(Date.now() - 30 * 864e5).toISOString();
+  const [dados, chk14, presc, regs, meusRels] = await Promise.all([
+    dadosEvolucao(atletas),
+    q(sb.from('checkins').select('atleta_id,data,sono').in('atleta_id', ids).gte('data', d14)),
+    areas.some((x) => x === 'fisio' || x === 'nutri') ? q(sb.from('prescricoes').select('id,atleta_id,area,itens').in('atleta_id', ids).eq('ativa', true)) : [],
+    areas.some((x) => x === 'fisio' || x === 'nutri') ? q(sb.from('prescricao_registros').select('prescricao_id,atleta_id,data,item').in('atleta_id', ids).gte('data', d14)) : [],
+    q(sb.from('relatorios').select('atleta_id,criado_em').in('atleta_id', ids).eq('autor_id', S.perfil.id).gte('criado_em', d30)),
+  ]);
+  const passados14 = [...Array(14)].map((_, k) => somaDias(d14, k)).filter((d) => d <= hoje()).length;
+  // Sinais da área de cada profissional, somados aos sinais gerais do atleta.
+  for (const x of dados) {
+    const extra = [];
+    if (areas.includes('fisio')) {
+      const p = presc.find((r) => r.atleta_id === x.a.id && r.area === 'fisio' && (r.itens || []).some((e) => e.nome));
+      if (p) { const alvo = freqAlvo(p), n = regs.filter((r) => r.prescricao_id === p.id && r.item == null && r.data >= seg).length; x.exerc = { n, alvo };
+        const n14 = regs.filter((r) => r.prescricao_id === p.id && r.item == null).length; if (alvo && n14 < alvo) extra.push(['alerta', `exercícios: ${n14} em 14 dias`]); }
+    }
+    if (areas.includes('nutri')) {
+      const p = presc.find((r) => r.atleta_id === x.a.id && r.area === 'nutri');
+      const nRef = p ? ((p.itens?.refeicoes) || []).filter((e) => e.nome || e.conteudo).length : 0;
+      if (p && nRef) { const feitas = regs.filter((r) => r.prescricao_id === p.id && r.item != null).length; x.alim = Math.round(feitas / (nRef * passados14) * 100); if (x.alim < 50) extra.push(['alerta', `refeições feitas ${x.alim}%`]); }
+    }
+    if (areas.includes('sono')) {
+      const v = chk14.filter((r) => r.atleta_id === x.a.id && r.sono != null).map((r) => r.sono);
+      if (v.length) { x.sono = v.reduce((a1, b1) => a1 + b1, 0) / v.length; if (x.sono <= 2.5) extra.push(['alerta', `sono médio ${x.sono.toFixed(1).replace('.', ',')}`]); }
+    }
+    if (!meusRels.some((r) => r.atleta_id === x.a.id)) extra.push(['info', 'sem relatório seu em 30 dias']);
+    x.sinais = [...x.sinais, ...extra];
+  }
+  const peso = (x) => x.sinais.filter((s2) => s2[0] === 'critico').length * 10 + x.sinais.filter((s2) => s2[0] === 'alerta').length;
+  dados.sort((x, y) => peso(y) - peso(x) || x.a.nome.localeCompare(y.a.nome));
+  const precisam = dados.filter((x) => peso(x) > 0);
+  const corSinal = (x) => x.sinais.some((s2) => s2[0] === 'critico') ? 'var(--alerta)' : x.sinais.some((s2) => s2[0] === 'alerta') ? 'var(--dourado)' : 'var(--verde)';
+  const textoSinais = (x) => { const t = x.sinais.filter((s2) => s2[0] !== 'info').map((s2) => s2[1]); return t.length ? t.join(' · ').replace(/^./, (c) => c.toUpperCase()) : 'No eixo'; };
+  const tile = (rot, n, suf, alerta) => h('div', { class: 'tile' }, h('div', { class: 'tile-rot' }, rot), h('div', { class: 'tile-num' }, n ?? '—', suf && h('span', { class: 'suf' }, suf), alerta && h('i', { class: 'ponto' })));
+  const media = (arr) => (arr.length ? arr.reduce((a1, b1) => a1 + b1, 0) / arr.length : null);
+  const dor = dados.filter((x) => x.dorMax >= 5).length;
+  const prova30 = dados.filter((x) => x.prox && (new Date(x.prox.data + 'T12:00:00') - Date.now()) / 864e5 <= 30).length;
+  const semRel = dados.filter((x) => x.sinais.some((s2) => s2[1] === 'sem relatório seu em 30 dias')).length;
+  const tileArea = areas.includes('fisio') ? (() => { const c = dados.filter((x) => x.exerc && x.exerc.alvo); return tile('Exercícios em dia', c.filter((x) => x.exerc.n >= x.exerc.alvo).length, `/${c.length}`); })()
+    : areas.includes('nutri') ? (() => { const m = media(dados.map((x) => x.alim).filter((v) => v != null)); return tile('Refeições (14 d)', m != null ? `${Math.round(m)}%` : null); })()
+    : areas.includes('sono') ? (() => { const m = media(dados.map((x) => x.sono).filter((v) => v != null)); return tile('Sono médio (14 d)', m != null ? m.toFixed(1).replace('.', ',') : null, m != null ? '/5' : null, m != null && m <= 2.5); })()
+    : (() => { const m = media(dados.map((x) => x.ader).filter((v) => v != null)); return tile('Treinos (4 sem.)', m != null ? `${Math.round(m)}%` : null); })();
+  const linhaAtleta = (x, compacta) => {
+    const dias = x.prox ? Math.round((new Date(x.prox.data + 'T12:00:00') - new Date(hoje() + 'T12:00:00')) / 864e5) : null;
+    const v = meus.find((m) => m.atleta_id === x.a.id);
+    return h('tr', { class: 'click', onclick: () => (location.hash = `#/a/${x.a.id}/visao`) },
+      h('td', null, h('span', { class: 'quem-linha' }, h('span', { class: 'avatar g36' }, iniciais(x.a.nome)),
+        h('span', null, h('strong', null, x.a.nome), h('span', { class: 'sinal-txt' }, h('i', { class: 'ponto', style: `background:${corSinal(x)}` }), textoSinais(x))))),
+      !compacta && h('td', { class: 'mudo', style: 'font-size:13px' }, [MODALIDADES[x.a.modalidade], v && `desde ${fmtCurta(v.inicio)}`].filter(Boolean).join(' · ') || '—'),
+      h('td', null, x.bem.some((n) => n != null) ? miniLinha(x.bem, '#7A3326') : h('span', { class: 'mudo' }, '—')),
+      h('td', { class: x.diasSem == null ? 'mudo' : '' }, x.diasSem == null ? 'nunca' : x.diasSem === 0 ? 'hoje' : `há ${x.diasSem} dia${x.diasSem === 1 ? '' : 's'}`),
+      h('td', null, x.prox ? h('span', null, h('span', { style: 'display:block;font-size:14px' }, x.prox.nome), h('span', { class: 'mudo', style: 'font-size:12px' }, `${dias} dias`)) : h('span', { class: 'mudo' }, '—')));
+  };
+  poe(limpa($app), cab,
+    h('div', { class: 'tiles tiles5' }, tile('Precisam de você', precisam.length, `/${dados.length}`, precisam.some((x) => x.sinais.some((s2) => s2[0] === 'critico'))),
+      tile('Dor 5+ (14 d)', dor, null, dor > 0), tile('Prova em 30 d', prova30), tileArea, tile('Sem relatório seu', semRel)),
+    precisam.length ? h('div', { class: 'card', style: 'margin-top:24px' }, h('h2', null, 'Precisa de você'),
+      h('table', { class: 'tabela evol' }, h('thead', null, h('tr', null, ['Atleta', 'Bem-estar', 'Check-in', 'Próxima prova'].map((t) => h('th', null, t)))), h('tbody', null, precisam.map((x) => linhaAtleta(x, true)))))
+      : h('div', { class: 'card', style: 'margin-top:24px' }, h('p', { style: 'margin:0' }, 'Nenhum atleta com sinal de atenção agora. Todos no eixo.')),
+    h('h2', { style: 'margin-top:32px' }, 'Todos os seus atletas'),
+    h('table', { class: 'tabela evol' }, h('thead', null, h('tr', null, ['Atleta', 'Modalidade', 'Bem-estar', 'Check-in', 'Próxima prova'].map((t) => h('th', null, t)))), h('tbody', null, [...dados].sort((x, y) => x.a.nome.localeCompare(y.a.nome)).map((x) => linhaAtleta(x, false)))),
+    h('p', { class: 'nota' }, 'Vermelho: dor 5 ou mais em 14 dias, ou relatório com alerta. Dourado: 8 dias sem check-in, treinos ou orientações da sua área abaixo do combinado, ou motivação caindo.'));
+  contaNumeros();
 }
 
 async function profAtleta(id, aba) {

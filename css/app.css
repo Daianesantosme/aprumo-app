@@ -1765,3 +1765,4 @@ button.presc-dia { cursor: pointer; }
   .tabela.docs th:last-child, .tabela.docs td:last-child { display: none; }
   .tabela th { color: var(--cinza); font-weight: 500; }
 }
+@media (min-width: 900px) { .tiles.tiles5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
