@@ -1693,3 +1693,23 @@ svg.grafico .g-vazio { fill: #E6DFD6; }
 .rl-salvo { flex-basis: 100%; margin: 4px 0 0; font-size: 14px; color: var(--verde); }
 /* primeira abertura (sem barra lateral salva): spinner no centro da tela */
 body:not(.com-casca) .carregando { position: fixed; inset: 0; }
+
+/* Prescrições */
+.presc-area { display: flex; align-items: center; gap: .5rem; margin: 1.2rem 0 .5rem; font-size: 1rem; }
+.presc .presc-tit { font-size: 16px; }
+.presc.antiga { opacity: .8; }
+.presc h4, .presc-editor h4 { font-size: .9rem; margin: 1rem 0 .4rem; }
+.presc-tab td { vertical-align: top; }
+.presc-texto { margin-top: .8rem; padding: .7rem .9rem; border-radius: 10px; background: var(--areia, #F5F1E8); }
+.presc-adesao { margin: .8rem 0; padding: .8rem .9rem; border: 1px solid var(--linha); border-radius: 12px; }
+.presc-semana { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .35rem; margin-top: .5rem; }
+.presc-dia { display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: .45rem 0; border: 1px solid var(--linha); border-radius: 10px; background: transparent; font-size: 12px; color: inherit; min-height: 52px; }
+button.presc-dia { cursor: pointer; }
+.presc-dia .presc-mk { font-weight: 700; color: var(--verde, #2C7351); min-height: 1em; }
+.presc-dia.feito { background: rgba(44, 115, 81, .12); border-color: var(--verde, #2C7351); }
+.presc-dia.hoje { outline: 2px solid var(--dourado, #A17936); outline-offset: -2px; }
+.presc-dia.futuro { opacity: .45; }
+.presc-linhas { display: flex; flex-direction: column; gap: .4rem; margin-bottom: .4rem; }
+.presc-linha { display: flex; gap: .4rem; align-items: flex-start; }
+.presc-linha input, .presc-linha textarea { flex: 1; min-width: 0; }
+@media (max-width: 700px) { .presc-linha { flex-wrap: wrap; } .presc-linha input, .presc-linha textarea { flex: 1 1 45% !important; } }

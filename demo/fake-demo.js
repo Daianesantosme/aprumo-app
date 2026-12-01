@@ -2,6 +2,7 @@
 const DEMO = (() => {
 const hojeISO = new Date().toISOString().slice(0, 10);
 const dia = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+const segundaDeDemo = (n) => { const x = new Date(); x.setDate(x.getDate() - ((x.getDay() + 6) % 7) + n); return x.toISOString().slice(0, 10); };
 const DB = {
   perfis: [
     { id: 'u-adm', nome: 'Daiane Santos', email: 'falecom@daianesantos.com.br', papel: 'admin', area: 'planejamento', areas: ['planejamento', 'mentoria', 'perfil'], ativo: true },
@@ -31,6 +32,17 @@ const DB = {
   historia_marcos: [{ id: 'hm1', atleta_id: 'a1', tipo: 'marco', quando: '2025', titulo: 'Quebra no último terço de uma prova longa', descricao: 'Saiu com o grupo da frente.', impacto: 'negativo', intensidade: 5, importancia: 'Ainda teme repetir; largada forte é gatilho.', areas: ['fisio', 'treino'], ordem: 0 }, { id: 'hm2', atleta_id: 'a1', tipo: 'fase', quando: '2017–2023', titulo: 'Corrida recreativa', descricao: '', impacto: 'positivo', intensidade: 3, importancia: '', areas: [], ordem: 0 }],
   avisos: [{ id: 'av1', destinatario: 'u-adm', atleta_id: 'a1', tabela: 'recados', operacao: 'INSERT', titulo: 'Novo recado no mural — Carolina Mendes', detalhe: 'Joelho esquerdo respondeu bem.', link: '#/a/a1/mural', autor_nome: 'Linaldo Nascimento', lido_em: null, criado_em: '2026-11-28T14:00:00Z' }],
   provas_distancias: [{ id: 'pd1', catalogo_id: 'pc2', nome: 'PTR 55', km: 53, dplus: 3200, fonte: 'site oficial, edição 2027', ordem: 2 }, { id: 'pd2', catalogo_id: 'pc2', nome: 'PTR 25', km: 25, dplus: 750, fonte: 'site oficial, edição 2027', ordem: 4 }],
+  prescricoes: [
+    { id: 'pr-f1', atleta_id: 'a1', area: 'fisio', titulo: 'Protocolo excêntrico — tibial posterior', inicio: '2026-11-28', fim: null, ativa: true, autor_id: 'u-fis', autor_nome: 'Linaldo Nascimento', documento_id: null,
+      texto: 'Fazer depois do treino leve ou em dia de descanso. Dor até 3 de 10 é aceitável; acima disso, pare e me avise.',
+      itens: [{ nome: 'Elevação de panturrilha excêntrica (unilateral, degrau)', series: '3', reps: '15', carga: 'peso do corpo', frequencia: 3, obs: 'Descida em 3 segundos', video: 'https://exemplo.com' },
+        { nome: 'Ponte unilateral', series: '3', reps: '12 cada lado', carga: '', frequencia: 3, obs: 'Lado esquerdo primeiro' },
+        { nome: 'Equilíbrio unipodal em superfície instável', series: '3', reps: '40 s', carga: '', frequencia: 3, obs: '' }] },
+    { id: 'pr-n1', atleta_id: 'a1', area: 'nutri', titulo: 'Plano alimentar — fase de base', inicio: '2026-11-22', fim: null, ativa: true, autor_id: 'u-nut', autor_nome: 'Moacir Almeida', documento_id: 'd2', texto: null,
+      itens: { refeicoes: [{ horario: '5h30', nome: 'Pré-treino', conteudo: '1 banana + 1 fatia de pão com mel' }, { horario: '8h', nome: 'Café da manhã', conteudo: '2 ovos, pão integral, fruta, café' }, { horario: '12h30', nome: 'Almoço', conteudo: 'Prato: metade legumes, 1/4 proteína, 1/4 carboidrato' }],
+        treino: { pre: 'Carboidrato simples 30 a 60 min antes.', durante: 'Acima de 75 min: 30 a 60 g de carboidrato por hora (gel ou bebida).', pos: 'Proteína + carboidrato em até 1 h.', hidratacao: '500 ml por hora de treino; mais no calor.' },
+        suplementos: [{ nome: 'Creatina', dose: '3 g', quando: 'Diário, qualquer horário' }] } }],
+  prescricao_registros: [{ id: 'prr1', prescricao_id: 'pr-f1', atleta_id: 'a1', data: segundaDeDemo(0) }, { id: 'prr2', prescricao_id: 'pr-f1', atleta_id: 'a1', data: segundaDeDemo(-5) }, { id: 'prr3', prescricao_id: 'pr-f1', atleta_id: 'a1', data: segundaDeDemo(-3) }],
   avaliacao_fotos: [
     { id: 'fo1', atleta_id: 'a1', data: '2026-11-20', angulo: 'frente', caminho: 'a1/f1.jpg' }, { id: 'fo2', atleta_id: 'a1', data: '2026-11-20', angulo: 'costas', caminho: 'a1/f2.jpg' },
     { id: 'fo3', atleta_id: 'a1', data: '2026-11-20', angulo: 'perfil_direito', caminho: 'a1/f3.jpg' }, { id: 'fo4', atleta_id: 'a1', data: '2026-11-20', angulo: 'perfil_esquerdo', caminho: 'a1/f4.jpg' }],
@@ -196,6 +208,7 @@ function builder(tabela) {
         if (tabela === 'documentos') Object.assign(n, { enviado_por: uid, enviado_por_nome: eu().nome });
         if (tabela === 'semanas_treino') Object.assign(n, { lancado_por: uid, lancado_por_nome: eu().nome });
         if (tabela === 'avaliacoes_fisicas') Object.assign(n, { avaliador_id: uid, avaliador_nome: eu().nome });
+        if (tabela === 'prescricoes') Object.assign(n, { autor_id: uid, autor_nome: eu().nome, ativa: n.ativa ?? true });
         if (tabela === 'atualizacoes_parceiro') Object.assign(n, { parceiro_id: uid, parceiro_nome: eu().nome, lido_em: null });
         if (tabela === 'inscricoes') { n.status = n.status || 'confirmado'; delete n.id; }
         if (tabela === 'recados') Object.assign(n, { autor_id: uid, autor_nome: eu().nome, autor_area: eu().papel === 'admin' ? 'admin' : eu().area });
