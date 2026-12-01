@@ -426,7 +426,8 @@ nav.lateral a.ativo, #topo nav.lateral a.ativo { background: var(--terra-claro);
   body.com-casca #topo nav.lateral, body.com-casca #topo .lat-pe { display: none; }
   body.com-casca .lat-topo { width: 100%; }
   body.com-casca main#app { margin: 0 12px 12px; max-width: none; min-height: calc(100vh - 200px); background: var(--papel); border-radius: 24px; padding: 24px 16px; }
-  body.com-nav { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  body.com-nav { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+  body.com-casca.com-nav main#app { margin-bottom: 0; } /* o cartão encosta na barra: o respiro acima e abaixo dos ícones fica igual (12px) */
   body.com-casca .aviso-instalar { margin: 0 12px 12px; border-radius: 16px; }
   #barra-baixo { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--fundo); padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); }
   #barra-baixo > a, #barra-baixo > button { height: auto; padding: 0; background: transparent; border-radius: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--cinza); text-decoration: none; font-size: 11px; font-weight: 500; }
@@ -616,7 +617,7 @@ button.imprimir { height: 44px; border-radius: 12px; padding: 0 16px; }
 .sessao-dono input.coment-atleta { height: 40px; width: 200px; font-size: 14px; }
 .lista-provas-full .prova-linha { border-bottom: 1px solid var(--linha); }
 .lista-provas-full .prova-linha:last-child { border-bottom: 0; }
-.prova-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) 240px 110px auto; gap: 16px; align-items: center; padding: 14px 0; }
+.prova-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) 240px 110px 168px; gap: 16px; align-items: center; padding: 14px 0; }
 .prova-row .item-txt .mudo { font-size: 13px; margin-top: 2px; }
 .prova-funcao { font-size: 13px; } .prova-funcao strong { font-size: 14px; display: block; } .prova-funcao strong.alvo { color: var(--terra); }
 .prova-data { font-size: 14px; white-space: nowrap; }
@@ -888,7 +889,7 @@ html, body { overflow-x: clip; }
 .sel-bt:active { transform: none; }
 .sel-bt.com-rotulo { padding-top: 20px; }
 .sel-bt.com-rotulo .ic { margin-top: -20px; }
-.sel-bt .sel-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sel-bt .sel-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.5; }
 .sel-bt.vazio .sel-txt { color: var(--cinza); }
 .sel-bt .ic { color: var(--cinza); transition: transform .3s var(--suave); }
 .sel.aberto .sel-bt { background: #EFE8DF; }
@@ -1730,8 +1731,8 @@ button.presc-dia { cursor: pointer; }
 .exec-lista { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .exec-bt { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 10px; border: 0; border-radius: 999px; background: var(--fundo); color: var(--terra); font-size: 13px; font-weight: 600; cursor: pointer; }
 .exec-bt:hover { background: rgba(122, 51, 38, .1); }
-.exec-bt .ic { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--terra); color: #fff; }
-.exec-bt .ic svg { margin-left: 1px; }
+.exec-bt .ic { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--terra); color: #fff; }
+.exec-bt .ic svg { fill: currentColor; stroke: currentColor; stroke-width: 1; display: block; }
 .modal-video { width: min(720px, 100%); }
 .video-quadro { position: relative; aspect-ratio: 16 / 9; margin-top: 8px; border-radius: 16px; overflow: hidden; background: #1E1A17; }
 .video-quadro iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
@@ -1765,3 +1766,100 @@ button.presc-dia { cursor: pointer; }
   .tabela.docs th:last-child, .tabela.docs td:last-child { display: none; }
   .tabela th { color: var(--cinza); font-weight: 500; }
 }
+
+/* calendário do atleta: levar para a agenda */
+.ag-bt { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.pop-google { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; font-weight: 600; color: var(--terra); text-decoration: none; }
+.ag-ops { display: grid; gap: 8px; margin: 16px 0; }
+.ag-op { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border-radius: 12px; background: var(--fundo); cursor: pointer; font-weight: 400; }
+.ag-op input { margin-top: 2px; flex: none; }
+.ag-op > span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.ag-op .mudo { font-size: 13px; }
+.ag-passos { margin: 0 0 8px; padding-left: 20px; font-size: 13px; line-height: 1.5; }
+.ag-passos li + li { margin-top: 4px; }
+@media (max-width: 640px) { .ag-bt .rot { display: none; } }
+
+/* prescrição de exercícios: lista com vídeo + "Outro" */
+.presc-linha .ex-campo { display: flex; flex-direction: column; gap: 8px; flex: 3 1 220px !important; min-width: 200px; }
+.ex-campo select, .ex-campo input { width: 100%; }
+.presc-linha [hidden] { display: none !important; }
+
+/* página vazia: ícone no centro, título e descrição */
+.vazio-tela { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 64px 24px; }
+.vazio-ic { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--fundo); color: var(--terra); margin-bottom: 16px; }
+.vazio-tela h3 { margin: 0; font-family: inherit; font-size: 16px; font-weight: 600; }
+.vazio-tela p { margin: 4px 0 0; max-width: 360px; font-size: 14px; line-height: 1.5; color: var(--cinza); }
+.vazio-tela > .botao, .vazio-tela > button { margin-top: 20px; }
+@media (max-width: 640px) { .vazio-tela { padding: 48px 20px; } }
+
+.nav-mes button:disabled { opacity: .35; cursor: default; background: transparent; }
+.nav-mes button.hoje-bt:disabled { opacity: 1; color: var(--tinta); }
+
+/* próximas provas em linhas */
+.provas-rot { font-size: 13px; font-weight: 500; margin-bottom: 8px; }
+.provas-editor { margin: 8px 0 16px; }
+.provas-linhas input { height: 48px; font-size: 15px; }
+/* "Ver original": botão pequeno, sem contorno */
+.ver-original { display: inline-flex; align-items: center; gap: 6px; }
+.acao:focus, .ver-original:focus { outline: none; }
+.acao:focus-visible, .ver-original:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(201, 161, 59, .35); border-radius: 6px; }
+
+/* fisio, nutri e equipe: Meus atletas */
+.prof-atleta { align-items: center; }
+.prof-atleta .item-txt strong { font-size: 15px; }
+.prof-sinais { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; font-size: 13px; }
+.prof-sinais .ponto-txt { font-size: 13px; }
+.prof-atrasado { color: var(--alerta) !important; }
+.prof-prova { display: flex; align-items: center; gap: 12px; width: 200px; flex: none; font-size: 13px; }
+.prof-prova strong { display: block; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 148px; }
+.prof-rel { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+@media (max-width: 900px) { .prof-prova { display: none; } }
+@media (max-width: 640px) { .prof-rel .rot { display: none; } .prof-rel { width: 40px; padding: 0; justify-content: center; } }
+/* parceiro externo */
+.parc-intro { margin: -16px 0 32px; }
+.parc-atleta { padding: 32px 0; border-top: 1px solid var(--linha); }
+.parc-atleta:first-of-type { border-top: 0; padding-top: 0; }
+.parc-topo { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }
+.parc-topo h2 { margin: 0; }
+.parc-sub { font-family: inherit; font-size: 14px; font-weight: 600; margin: 24px 0 12px; }
+.parc-atleta .colunas > section > .parc-sub:first-child, .parc-atleta .colunas > aside > .parc-sub:first-child { margin-top: 0; }
+.avatar.g44 { width: 44px; height: 44px; font-size: 15px; }
+
+/* dias da semana (Alimentação e Exercícios): hover discreto, nunca a cor cheia do botão */
+button.presc-dia:hover { background: var(--fundo); color: inherit; transform: none; }
+button.presc-dia.feito:hover { background: rgba(44, 115, 81, .18); }
+/* comentário da estratégia: mais compacto */
+.coment-form { padding: 16px; }
+.coment-form strong { font-size: 14px; }
+.coment-form input, .coment-form .sel-bt { height: 40px; font-size: 14px; border-radius: 10px; }
+.coment-form textarea { min-height: 80px; padding: 10px 12px; font-size: 14px; border-radius: 10px; }
+.coment-form .acoes button { height: 36px; padding: 0 16px; font-size: 13px; }
+
+/* ---- escala única de tamanhos no computador: campo 48 · texto do campo 15 · botão 44 · caixa de texto 104
+   (no celular os campos seguem com 16px para o iPhone não dar zoom) */
+@media (min-width: 641px) {
+  input, select, textarea, .sel-bt { font-size: 15px; }
+  input, select, .sel-bt { height: 48px; }
+  .campos > div > .campo > input:not([type=checkbox]):not([type=radio]):not([type=file]), .campos > div > .campo .sel-bt { height: 48px; }
+  textarea { min-height: 104px; padding: 12px 16px; }
+  .campo input, .campo select { padding-top: 18px; }
+  .campo textarea { padding-top: 26px; }
+  .campo label { top: 14px; font-size: 15px; }
+  .campo input:focus + label, .campo input:not(:placeholder-shown) + label, .campo.fixo label, .campo .sel + label, .campo .data-campo + label, .campo .hora-campo + label {
+    top: 14px; font-size: 15px; transform: translateY(-8px) scale(.75); }
+  button, .botao { height: 44px; padding: 0 20px; }
+  label.arquivo { min-height: 56px; padding: 8px 12px; }
+  .linha:has(> label.arquivo) > label.arquivo { min-height: 48px; }
+}
+
+/* ação de linha que abre detalhe (Estratégia, Resultado): pílula pequena, gira a seta quando aberta */
+.chip-acao { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px 0 12px; border-radius: 999px; background: var(--terra-claro); color: var(--terra); font-size: 13px; font-weight: 600; }
+.chip-acao:hover { background: #EBD6CE; transform: none; }
+.chip-acao > .ic:last-child { transition: transform .25s var(--suave); }
+.chip-acao.aberto > .ic:last-child { transform: rotate(180deg); }
+.prova-acoes { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+
+.rel-meta { gap: 8px 12px; }
+.rel-meta .icone-bt { width: 32px; height: 32px; }
+
+.ver-mais { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px 0 14px; flex: none; }
