@@ -3786,6 +3786,7 @@ async function secaoPrescricoes(a, corpo, filtro = null) {
     q(sb.from('prescricao_registros').select('*').eq('atleta_id', a.id).gte('data', somaDias(segundaDe(hoje()), -28))),
   ]);
   const docIds = todas.map((p) => p.documento_id).filter(Boolean);
+  const coments = filtro === 'nutri' && todas.length ? await q(sb.from('prescricao_comentarios').select('*').in('prescricao_id', todas.map((p) => p.id)).order('data', { ascending: false }).order('criado_em', { ascending: false })) : [];
   const docs = docIds.length ? await q(sb.from('documentos').select('id,caminho,link,titulo').in('id', docIds)) : [];
   const lista = filtro ? todas.filter((p) => p.area === filtro) : todas;
   const ehAtleta = S.perfil.papel === 'atleta';
@@ -3807,7 +3808,7 @@ async function secaoPrescricoes(a, corpo, filtro = null) {
     const encerrar = (p) => async () => { if (!await confirma('Encerrar? Sai das vigentes e fica no histórico.', { ok: 'Encerrar' })) return; await q(sb.from('prescricoes').update({ ativa: false, fim: p.fim || hoje() }).eq('id', p.id)); toast('Encerrado.'); recarrega(); };
     const render = (p, antiga, primeiro) => filtro === 'fisio'
       ? semanaExercicios(a, p, { regs, doc: docDe(p), ehDono: ehAtleta, podeEditar: !antiga && podeEd(p), editar: editar(p), encerrar: encerrar(p), antiga, recarregar: () => recarrega(), lancar: primeiro ? botaoNovo : null })
-      : cartaoAlimentacao(a, p, { regs, ehDono: ehAtleta, recarregar: () => recarrega(), doc: docDe(p), podeEditar: !antiga && podeEd(p), editar: editar(p), encerrar: encerrar(p), antiga, lancar: primeiro ? botaoNovo : null });
+      : cartaoAlimentacao(a, p, { regs, coments, ehDono: ehAtleta, recarregar: () => recarrega(), doc: docDe(p), podeEditar: !antiga && podeEd(p), editar: editar(p), encerrar: encerrar(p), antiga, lancar: primeiro ? botaoNovo : null });
     poe(corpo, ativas.map((p, i) => render(p, false, i === 0)));
     if (!ativas.length) poe(corpo, vazio(ehAtleta ? T.vazioA : T.vazioE));
     if (antigas.length) poe(corpo, h('details', { class: 'guia' }, h('summary', null, `Encerradas (${antigas.length})`), antigas.map((p) => render(p, true, false))));
@@ -3903,7 +3904,7 @@ function semanaExercicios(a, p, { regs, doc, ehDono, podeEditar, editar, encerra
   return card;
 }
 
-function cartaoAlimentacao(a, p, { regs, doc, ehDono, podeEditar, editar, encerrar, antiga, recarregar, lancar }) {
+function cartaoAlimentacao(a, p, { regs, coments = [], doc, ehDono, podeEditar, editar, encerrar, antiga, recarregar, lancar }) {
   const it = p.itens || {};
   const ref = (it.refeicoes || []).map((x, idx) => ({ ...x, idx })).filter((x) => x.nome || x.conteudo);
   const sup = (it.suplementos || []).filter((x) => x.nome);
@@ -3962,7 +3963,9 @@ function cartaoAlimentacao(a, p, { regs, doc, ehDono, podeEditar, editar, encerr
         })),
         h('h3', { class: 'presc-sub' }, antiga ? 'Refeições do dia' : `Refeições de ${d2txt(dia)}`),
         h('div', { class: 'lista' }, ref.map((x) => linha(x.horario || '—', x.nome || 'Refeição', x.conteudo, antiga ? null : direitaRef(x))))],
-      ROT.some(([k]) => tr[k]) && [h('h3', { class: 'presc-sub' }, 'Treino e prova'), h('div', { class: 'lista' }, ROT.filter(([k]) => tr[k]).map(([k, r, t]) => linha(r, t, tr[k])))],
+      (ROT.some(([k]) => tr[k]) || !antiga) && [h('h3', { class: 'presc-sub' }, 'Treino e prova'),
+        ROT.some(([k]) => tr[k]) && h('div', { class: 'lista' }, ROT.filter(([k]) => tr[k]).map(([k, r, t]) => linha(r, t, tr[k]))),
+        comentariosProva(a, p, coments.filter((c) => c.prescricao_id === p.id), { ehDono, antiga, recarregar: () => recarregar(off) })],
       sup.length > 0 && [h('h3', { class: 'presc-sub' }, 'Suplementação'), h('div', { class: 'lista' }, sup.map((x) => linha(x.dose || '—', x.nome, x.quando)))],
       !ref.length && !sup.length && !ROT.some(([k]) => tr[k]) && !p.texto && (doc ? h('p', { class: 'mudo' }, 'A orientação está no arquivo original (link acima).') : vazio('Sem orientações listadas.')),
       !antiga && h('div', { class: 'mudo', style: 'font-size:12px;margin-top:12px' }, 'Semanas anteriores: ',
@@ -3972,6 +3975,29 @@ function cartaoAlimentacao(a, p, { regs, doc, ehDono, podeEditar, editar, encerr
   };
   desenha(0);
   return card;
+}
+// Comentários do atleta sobre como a estratégia funcionou na prova ou no treino longo.
+function comentariosProva(a, p, lista, { ehDono, antiga, recarregar }) {
+  const caixa = h('div', { class: 'coment-prova' });
+  if (ehDono && !antiga) {
+    const data = h('input', { type: 'date', value: hoje(), max: hoje() });
+    const evento = h('input', { placeholder: 'Qual prova ou treino? (ex.: Longão 25 km, WTR Tijuca)' });
+    const texto = h('textarea', { rows: 3, placeholder: 'Como foi? O que comeu e bebeu, como o estômago reagiu, se faltou energia em algum momento.' });
+    const bt = h('button', { type: 'button', class: 'sec', onclick: async () => {
+      if (!texto.value.trim()) return toast('Escreva como foi.', true);
+      bt.disabled = true;
+      try { await q(sb.from('prescricao_comentarios').insert({ prescricao_id: p.id, atleta_id: a.id, data: data.value || hoje(), evento: evento.value.trim() || null, texto: texto.value.trim() })); toast('Comentário enviado ao nutricionista.'); recarregar(); }
+      finally { bt.disabled = false; }
+    } }, 'Enviar comentário');
+    poe(caixa, h('div', { class: 'comentario coment-form' }, h('strong', { style: 'display:block;margin-bottom:8px' }, 'Como foi a estratégia na prova ou no treino longo?'),
+      h('div', { class: 'linha', style: 'gap:8px;flex-wrap:wrap' }, h('div', { style: 'flex:0 0 170px' }, data), h('div', { style: 'flex:1 1 240px' }, evento)), texto, h('div', { class: 'acoes', style: 'margin-top:8px' }, bt)));
+  }
+  if (lista.length) poe(caixa, h('div', { class: 'lista' }, lista.map((c) => h('div', { class: 'item rel-item sessao' },
+    h('span', { class: 'data' }, h('b', null, String(new Date(c.data + 'T12:00:00').getDate()).padStart(2, '0')), MESES[new Date(c.data + 'T12:00:00').getMonth()].slice(0, 3).toLowerCase()),
+    h('div', { class: 'item-txt' }, h('strong', null, c.evento || (ehDono ? 'Seu comentário' : 'Comentário do atleta')), h('div', { class: 'pre', style: 'font-size:14px;margin-top:4px' }, c.texto)),
+    (S.perfil.papel === 'admin' || c.autor_id === S.perfil.id) ? h('button', { type: 'button', class: 'icone-bt perigo-ic', title: 'Apagar comentário', 'aria-label': 'Apagar comentário', onclick: async () => { if (!await confirma('Apagar este comentário?', { ok: 'Apagar' })) return; await q(sb.from('prescricao_comentarios').delete().eq('id', c.id)); recarregar(); } }, icone('trash', 16)) : h('span')))));
+  else if (!ehDono) poe(caixa, h('p', { class: 'mudo', style: 'font-size:13px' }, 'O atleta ainda não comentou como a estratégia funcionou em prova ou treino longo.'));
+  return caixa;
 }
 const d2txt = (d) => d === hoje() ? 'hoje' : (() => { const dt = new Date(d + 'T12:00:00'); return `${DIAS[(dt.getDay() + 6) % 7].toLowerCase()}, ${dt.getDate()}`; })();
 

@@ -43,6 +43,7 @@ const DB = {
         treino: { pre: 'Carboidrato simples 30 a 60 min antes.', durante: 'Acima de 75 min: 30 a 60 g de carboidrato por hora (gel ou bebida).', pos: 'Proteína + carboidrato em até 1 h.', hidratacao: '500 ml por hora de treino; mais no calor.' },
         suplementos: [{ nome: 'Creatina', dose: '3 g', quando: 'Diário, qualquer horário' }] } }],
   prescricao_registros: [{ id: 'prr1', prescricao_id: 'pr-f1', atleta_id: 'a1', data: segundaDeDemo(0) }, { id: 'prr2', prescricao_id: 'pr-f1', atleta_id: 'a1', data: segundaDeDemo(-5) }, { id: 'prr3', prescricao_id: 'pr-f1', atleta_id: 'a1', data: segundaDeDemo(-3) }],
+  prescricao_comentarios: [{ id: 'pc1', prescricao_id: 'pr-n1', atleta_id: 'a1', data: '2026-11-29', evento: 'Longão 22 km na Tijuca', texto: 'Gel a cada 40 min funcionou bem. Faltou água no último terço e o estômago pesou no final.', autor_id: 'u-at1', criado_em: '2026-11-29T15:00:00Z' }],
   avaliacao_fotos: [
     { id: 'fo1', atleta_id: 'a1', data: '2026-11-20', angulo: 'frente', caminho: 'a1/f1.jpg' }, { id: 'fo2', atleta_id: 'a1', data: '2026-11-20', angulo: 'costas', caminho: 'a1/f2.jpg' },
     { id: 'fo3', atleta_id: 'a1', data: '2026-11-20', angulo: 'perfil_direito', caminho: 'a1/f3.jpg' }, { id: 'fo4', atleta_id: 'a1', data: '2026-11-20', angulo: 'perfil_esquerdo', caminho: 'a1/f4.jpg' }],

@@ -62,3 +62,12 @@ select 'refeições marcadas hoje', count(*)::text from prescricao_registros r j
 insert into prescricao_registros(prescricao_id,atleta_id,data,item) select id,atleta_id,current_date,0 from prescricoes where area='nutri';
 \set ON_ERROR_STOP 1
 reset role;
+set role authenticated; set request.jwt.claim.sub = :at1;
+insert into prescricao_comentarios(prescricao_id,atleta_id,evento,texto) select id,atleta_id,'Longão 25 km','Gel a cada 40 min funcionou; enjoei no fim.' from prescricoes where area='nutri';
+reset role;
+set role authenticated; set request.jwt.claim.sub = :nut; select 'nutri lê comentário', count(*)::text from prescricao_comentarios;
+\set ON_ERROR_STOP 0
+\echo 'nutri tenta comentar pelo atleta (deve falhar):'
+insert into prescricao_comentarios(prescricao_id,atleta_id,texto) select id,atleta_id,'x' from prescricoes where area='nutri';
+\set ON_ERROR_STOP 1
+reset role;

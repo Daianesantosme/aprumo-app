@@ -1723,3 +1723,6 @@ button.presc-dia { cursor: pointer; }
 .dias-alim { margin: 4px 0 4px; }
 .dias-alim .presc-dia.sel { border-color: var(--terra, #3B1410); box-shadow: inset 0 0 0 1px var(--terra, #3B1410); font-weight: 600; }
 .dias-alim .presc-mk { font-size: 11px; font-weight: 600; }
+.coment-prova { margin-top: 12px; }
+.coment-form textarea, .coment-form input { width: 100%; background: #fff; }
+.coment-form textarea { margin-top: 8px; }
