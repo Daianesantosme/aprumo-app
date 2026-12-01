@@ -1766,3 +1766,9 @@ button.presc-dia { cursor: pointer; }
   .tabela th { color: var(--cinza); font-weight: 500; }
 }
 @media (min-width: 900px) { .tiles.tiles5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.brief-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.brief-item { background: var(--areia, #F5F1E8); border-radius: 12px; padding: 12px 14px; }
+.brief-rot { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--terra, #7A3326); margin-bottom: 4px; }
+.brief-avisar { background: rgba(168, 18, 24, .07); }
+.brief-avisar .brief-rot { color: var(--alerta, #A81218); }
+@media (max-width: 700px) { .brief-grade { grid-template-columns: 1fr; } }

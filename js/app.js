@@ -2283,6 +2283,46 @@ async function cartaoPdf(a, tipo, texto) {
     h('button', { class: 'botao', onclick: () => abrirArquivo(docs[0]) }, 'Abrir PDF'));
 }
 
+// Direcionamento de cada profissional: quatro respostas curtas, com exemplos na linguagem da área.
+const BRIEF_PERGUNTAS = [
+  ['prioridade', 'O que priorizar agora', 'O foco do seu trabalho com este atleta nesta fase, ligado à prova-alvo.'],
+  ['comunicacao', 'Como falar com este atleta', 'O jeito de orientar que funciona com ele.'],
+  ['evitar', 'O que evitar', 'O que costuma gerar resistência, abandono ou piora.'],
+  ['avisar', 'Me avise se…', 'Os sinais que pedem contato com a Daiane.'],
+];
+const BRIEF_EXEMPLOS = {
+  sono: {
+    prioridade: 'Ex.: Avaliar a qualidade do sono nas semanas de maior volume e na véspera de prova. Investigar ronco e despertares relatados.',
+    comunicacao: 'Ex.: Explique em duas frases como o sono interfere na recuperação e no rendimento. Ele segue quando entende o porquê.',
+    evitar: 'Ex.: Muitas mudanças de rotina ao mesmo tempo. Uma orientação por vez, com prazo para testar.',
+    avisar: 'Ex.: Menos de 6 h de sono por 3 noites seguidas, suspeita de apneia ou sono ruim na semana da prova.',
+  },
+  nutri: {
+    prioridade: 'Ex.: Estratégia de carboidrato e hidratação para treinos longos acima de 2 h, pensando na prova-alvo.',
+    comunicacao: 'Ex.: Plano simples e prático, com opções. Ele desiste de planos rígidos.',
+    evitar: 'Ex.: Restrição calórica na fase de construção. Linguagem de "dieta".',
+    avisar: 'Ex.: Perda de peso rápida, energia baixa recorrente no check-in ou desconforto gástrico em treino longo.',
+  },
+  fisio: {
+    prioridade: 'Ex.: Fortalecimento de tornozelo e posterior de coxa, preparando as descidas técnicas da prova-alvo.',
+    comunicacao: 'Ex.: Mostre a progressão e o critério para avançar. Ele responde bem a metas claras.',
+    evitar: 'Ex.: Muitos exercícios por sessão. Ele faz menos quando a lista é longa.',
+    avisar: 'Ex.: Dor acima de 4, dor que altera a passada ou que volta em dois treinos seguidos.',
+  },
+  treino: {
+    prioridade: 'Ex.: Construção de volume em subida até março, sem pular a semana de descarga.',
+    comunicacao: 'Ex.: Explique o objetivo de cada treino-chave. Ajuste sem explicação gera resistência.',
+    evitar: 'Ex.: Aumentar volume e intensidade na mesma semana. Treino forte em sequência.',
+    avisar: 'Ex.: Duas semanas abaixo de 60% dos treinos feitos, queda de motivação ou dor relatada.',
+  },
+  recuperacao: {
+    prioridade: 'Ex.: Liberação de panturrilha e posterior depois dos treinos longos de fim de semana.',
+    comunicacao: 'Ex.: Diga o que sentiu na sessão e o que ele pode fazer em casa.',
+    evitar: 'Ex.: Sessão intensa nas 48 h antes de prova.',
+    avisar: 'Ex.: Dor localizada que não melhora entre sessões.',
+  },
+};
+
 async function adminBriefings(a, corpo) {
   const [lista, dir] = await Promise.all([q(sb.from('briefings').select('*').eq('atleta_id', a.id)), q(sb.rpc('direitos', { p_atleta: a.id }))]);
   const areasB = AREAS_EQUIPE;
@@ -2302,18 +2342,21 @@ async function adminBriefings(a, corpo) {
       if (!(await liberaTextoEquipe(...Object.values(v).filter((x) => typeof x === 'string')))) return;
       await q(sb.from('perfil_equipe').upsert({ atleta_id: a.id, ...v }, { onConflict: 'atleta_id' })); toast('Perfil para a equipe salvo.');
     }, 'Salvar perfil para a equipe')),
-    h('h2', { style: 'margin-top:1.4rem' }, 'Instruções específicas por profissional'),
-    h('p', { class: 'mudo' }, 'Direcionamento que cada profissional vê antes de atender. Escreva a conduta (o que fazer e como lidar com o atleta), sem tipo, número ou termos do Eneagrama. O atleta não vê esta aba. Parceiros externos recebem o resumo na aba Equipe.'));
+    h('h2', { style: 'margin-top:1.4rem' }, 'Direcionamento por profissional'),
+    h('p', { class: 'mudo' }, 'Quatro respostas curtas para cada profissional, na língua dele: o que priorizar, como falar com o atleta, o que evitar e quando te avisar. Os exemplos em cinza mostram o tom. Sem tipo, número ou termos do Eneagrama. O atleta não vê esta aba.'));
   for (const area of areasB) {
     const b = lista.find((x) => x.area === area);
     const contratado = (dir || []).includes(area);
     poe(corpo, h('div', { class: 'card' }, h('div', { class: 'linha entre', style: 'margin-bottom:16px' }, h('div', { class: 'linha' }, chipArea(area), !contratado && h('span', { class: 'chip' }, 'serviço ainda não contratado')), b && h('span', { class: 'mudo' }, `Atualizado em ${fmtDataHora(b.atualizado_em)}`)),
-      formulario([{ k: 'conteudo', label: 'Briefing', tipo: 'textarea', linhas: 6, ph: 'Ex.: Treinos de alta exigência rendem mais em grupo. Explique o porquê de cada ajuste; ordem sem motivo gera resistência.' }],
-        b || {}, async (v) => {
-          if (!(await liberaTextoEquipe(v.conteudo))) return;
-          await q(sb.from('briefings').upsert({ atleta_id: a.id, area, conteudo: v.conteudo || '' }, { onConflict: 'atleta_id,area' }));
-          toast('Briefing salvo.');
-        }, 'Salvar briefing')));
+      formulario([
+        ...BRIEF_PERGUNTAS.map(([k, rot, ajuda]) => ({ k, label: rot, tipo: 'textarea', linhas: 2, ajuda, ph: (BRIEF_EXEMPLOS[area] || {})[k] || '' })),
+        { k: 'conteudo', label: 'Observações (opcional)', tipo: 'textarea', linhas: 3, ajuda: 'O que não coube nas quatro respostas.' },
+      ], { ...(b?.campos || {}), conteudo: b?.conteudo || '' }, async (v) => {
+          if (!(await liberaTextoEquipe(...Object.values(v).filter((x) => typeof x === 'string')))) return;
+          const campos = Object.fromEntries(BRIEF_PERGUNTAS.map(([k]) => [k, (v[k] || '').trim()]).filter(([, x]) => x));
+          await q(sb.from('briefings').upsert({ atleta_id: a.id, area, campos, conteudo: (v.conteudo || '').trim() }, { onConflict: 'atleta_id,area' }));
+          toast('Direcionamento salvo.');
+        }, 'Salvar direcionamento')));
   }
 }
 
@@ -3089,13 +3132,22 @@ async function profAtleta(id, aba) {
     q(sb.from('perfil_equipe').select('*').eq('atleta_id', a.id).maybeSingle()),
   ]);
   const fichaPdf = await cartaoPdf(a, 'ficha_tecnica', 'A leitura completa da atleta para a equipe, em PDF.');
+  const provasF = await q(sb.from('provas').select('nome,data,prioridade,funcao,distancia_km').eq('atleta_id', a.id).gte('data', hoje()).order('data'));
+  const alvo = provasF.find((p) => funcaoDe(p) === 'alvo'), prox = provasF[0];
+  const dias = (d) => Math.round((new Date(d + 'T12:00:00') - new Date(hoje() + 'T12:00:00')) / 864e5);
+  const contextoTemporada = (alvo || prox) && h('p', { class: 'mudo', style: 'margin:0 0 12px' },
+    alvo ? `Prova-alvo: ${alvo.nome} em ${fmtData(alvo.data)} (${dias(alvo.data)} dias).` : '',
+    prox && prox !== alvo ? ` Próxima prova: ${prox.nome} em ${dias(prox.data)} dias.` : '');
   const info = (rot, val) => val && h('div', { style: 'margin-bottom:.6rem' }, h('div', { class: 'mudo', style: 'font-size:.8rem;font-weight:600' }, rot), h('div', { class: 'pre' }, val));
   poe(limpa(corpo), fichaPdf,
     h('div', { class: 'card' }, h('h2', null, 'Direcionamento para o seu atendimento'),
-      bs.filter((b) => b.conteudo).length ? bs.filter((b) => b.conteudo).map((b) => h('div', { style: 'margin-bottom:.6rem' },
-        minhasAreas().length > 1 && chipArea(b.area),
-        h('div', { class: 'briefing-box pre' }, b.conteudo),
-        h('div', { class: 'mudo', style: 'font-size:.8rem;margin-top:.4rem' }, `Atualizado em ${fmtDataHora(b.atualizado_em)}`)))
+      contextoTemporada,
+      bs.filter((b) => b.conteudo || (b.campos && Object.keys(b.campos).length)).length
+        ? bs.filter((b) => b.conteudo || (b.campos && Object.keys(b.campos).length)).map((b) => h('div', { style: 'margin-bottom:.6rem' },
+          minhasAreas().length > 1 && chipArea(b.area),
+          h('div', { class: 'brief-grade' }, BRIEF_PERGUNTAS.filter(([k]) => b.campos?.[k]).map(([k, rot]) => h('div', { class: 'brief-item' + (k === 'avisar' ? ' brief-avisar' : '') }, h('div', { class: 'brief-rot' }, rot), h('div', { class: 'pre' }, b.campos[k])))),
+          b.conteudo && h('div', { class: 'briefing-box pre', style: 'margin-top:8px' }, b.conteudo),
+          h('div', { class: 'mudo', style: 'font-size:.8rem;margin-top:.4rem' }, `Atualizado em ${fmtDataHora(b.atualizado_em)}`)))
         : vazio('A Daiane ainda não publicou o direcionamento para a sua área.')),
     pe && h('div', { class: 'card' }, h('h2', null, 'Perfil do atleta para a equipe'),
       h('div', { class: 'linha', style: 'margin-bottom:.6rem' }, pe.foco_predominante && h('span', { class: 'chip' }, 'Foco: ' + pe.foco_predominante), pe.estagio_consciencia && h('span', { class: 'chip' }, 'Estágio: ' + pe.estagio_consciencia)),
