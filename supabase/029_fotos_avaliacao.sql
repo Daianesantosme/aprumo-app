@@ -176,3 +176,5 @@ begin
 exception when others then
   return null;   -- aviso nunca pode impedir o trabalho
 end $$;
+
+grant select, insert, delete on public.avaliacao_fotos to authenticated;
