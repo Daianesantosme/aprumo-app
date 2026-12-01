@@ -3127,8 +3127,8 @@ const IND_SONO = [
   { g: 'Respiração e oxigênio', k: 'ido', rot: 'Índice de dessaturação (IDO)', un: '/h', ref: 'Normal abaixo de 5',
     faixa: (v) => v < 5 ? ['ok', 'Normal'] : v < 15 ? ['atencao', 'Apneia leve'] : v < 30 ? ['alerta', 'Apneia moderada'] : ['alerta', 'Apneia acentuada'], principal: true },
   { g: 'Respiração e oxigênio', k: 'spo2_90', rot: 'Tempo com oxigênio abaixo de 90%', un: '%', ref: 'Quanto mais perto de 0, melhor' },
-  { g: 'Respiração e oxigênio', k: 'spo2_min', rot: 'Saturação mínima', un: '%', principal: true },
-  { g: 'Respiração e oxigênio', k: 'spo2_media', rot: 'Saturação média', un: '%' },
+  { g: 'Respiração e oxigênio', k: 'spo2_min', rot: 'Saturação mínima', un: '%' },
+  { g: 'Respiração e oxigênio', k: 'spo2_media', rot: 'Saturação média', un: '%', principal: true },
   { g: 'Respiração e oxigênio', k: 'dessaturacoes', rot: 'Número de dessaturações', un: '' },
   { g: 'Respiração e oxigênio', k: 'carga_hipoxica', rot: 'Carga hipóxica', un: '%.min/h', ref: 'Escala do laudo: 0 (menor risco) a 300+ (maior risco)' },
   { g: 'Sono', k: 'sono_total', rot: 'Tempo total de sono', un: 'min', principal: true, fmt: (v) => `${Math.floor(v / 60)}h${String(Math.round(v % 60)).padStart(2, '0')}` },
@@ -3197,6 +3197,9 @@ function graficosSono(ex) {
     h('div', { class: 'graf-pizza' }, rosca(fatiasFc, { tam: 130, esp: 26, centro: num('fc_media') != null ? String(num('fc_media')) : '', sub: num('fc_media') != null ? 'bpm médio' : '' }),
       h('div', { class: 'legenda-pizza' }, fatiasFc.map((f) => h('div', null, h('i', { style: `background:${f.cor}` }), `${f.rot}`, h('b', null, ` ${String(f.v).replace('.', ',')}%`))),
         (num('fc_min') != null || num('fc_max') != null) && h('div', { class: 'mudo', style: 'margin-top:4px' }, `Mín. ${num('fc_min') ?? '—'} · máx. ${num('fc_max') ?? '—'} bpm`)))));
+  else if (num('fc_media') != null) cards.push(h('div', { class: 'graf-sono' }, h('div', { class: 'graf-tit' }, 'Frequência cardíaca durante a noite'),
+    h('div', { class: 'graf-pizza' }, rosca([{ v: 100, cor: '#2C7351', rot: 'média' }], { tam: 110, esp: 14, centro: String(num('fc_media')), sub: 'bpm médio' }),
+      h('div', { class: 'legenda-pizza' }, h('div', null, 'Mínima ', h('b', null, `${num('fc_min') ?? '—'} bpm`)), h('div', null, 'Máxima ', h('b', null, `${num('fc_max') ?? '—'} bpm`))))));
   return cards.length ? h('div', { class: 'graf-sono-grade' }, cards) : null;
 }
 const TIPOS_EXAME_SONO = { polissonografia: 'Polissonografia', miofuncional: 'Avaliação miofuncional', outro: 'Outro exame' };
