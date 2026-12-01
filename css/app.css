@@ -1614,3 +1614,6 @@ svg.grafico .g-vazio { fill: #E6DFD6; }
 
 /* ---- v0.20 · escala: número e fundo mudam juntos (o hover só transicionava o fundo, e o texto virava branco antes) ---- */
 .escala span, .escala label:hover span { transition: background-color .2s ease, color .2s ease; }
+
+/* ---- v0.20 · treino: data e título centralizados na vertical com o deslizar (e o comentário, quando aparece) ---- */
+@media (min-width: 900px) { .lista .item.rel-item.sessao { align-items: center; } }
