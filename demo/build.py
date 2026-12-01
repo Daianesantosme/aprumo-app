@@ -8,7 +8,7 @@ fake = (R/'demo/fake-demo.js').read_text()
 css = (R/'css/app.css').read_text()
 barra = r"""
 // ===== Barra da prévia (só no computador; recolhida num botão) =====
-const PERFIS_DEMO = [['u-adm','Admin (Daiane)'],['u-fis','Fisio (Linaldo)'],['u-tre','Treinador (assessoria)'],['u-par','Parceiro externo (nutri)'],['u-at1','Atleta (Carolina)'],['u-at4','Atleta novo (convite)'],['u-pen','Sem cadastro'],[null,'Deslogado']];
+const PERFIS_DEMO = [['u-adm','Admin (Daiane)'],['u-fis','Fisio (Linaldo)'],['u-tre','Treinador (assessoria)'],['u-nut','Nutri (Moacir)'],['u-son','Sono (Ernesto)'],['u-par','Parceiro externo (nutri)'],['u-at1','Atleta (Carolina)'],['u-at4','Atleta novo (convite)'],['u-pen','Sem cadastro'],[null,'Deslogado']];
 const barra = document.getElementById('demo-barra');
 const lista = document.createElement('div'); lista.className = 'demo-lista';
 const toggle = document.createElement('span'); toggle.className = 'demo-toggle'; toggle.setAttribute('role', 'button'); toggle.tabIndex = 0;

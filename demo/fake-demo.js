@@ -79,6 +79,8 @@ const DB = {
   vinculos: [
     { id: 'v1', atleta_id: 'a1', profissional_id: 'u-tre', area: 'treino', ativo: true, inicio: '2026-12-01' },
     { id: 'v2', atleta_id: 'a1', profissional_id: 'u-fis', area: 'fisio', ativo: true, inicio: '2026-12-01' },
+    { id: 'v3', atleta_id: 'a1', profissional_id: 'u-nut', area: 'nutri', ativo: true, inicio: '2026-12-01' },
+    { id: 'v4', atleta_id: 'a1', profissional_id: 'u-son', area: 'sono', ativo: true, inicio: '2026-12-01' },
 
     { id: 'v5', atleta_id: 'a2', profissional_id: 'u-fis', area: 'fisio', ativo: true, inicio: '2026-12-02' },
 
