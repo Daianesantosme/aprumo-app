@@ -1720,3 +1720,6 @@ button.presc-dia { cursor: pointer; }
 .rel-item .data.larga b { font-size: 17px; line-height: 1.3; }
 .presc-futuro { opacity: .55; }
 .presc-semana-card + .presc-semana-card { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--linha); }
+.dias-alim { margin: 4px 0 4px; }
+.dias-alim .presc-dia.sel { border-color: var(--terra, #3B1410); box-shadow: inset 0 0 0 1px var(--terra, #3B1410); font-weight: 600; }
+.dias-alim .presc-mk { font-size: 11px; font-weight: 600; }

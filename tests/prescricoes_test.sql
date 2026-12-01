@@ -53,3 +53,12 @@ reset role;
 set role authenticated; set request.jwt.claim.sub = :adm;
 select 'avisos de prescrição', count(*)::text, string_agg(titulo, ' | ') from avisos where tabela='prescricoes';
 reset role;
+set role authenticated; set request.jwt.claim.sub = :at1;
+insert into prescricao_registros(prescricao_id,atleta_id,data,item) select id,atleta_id,current_date,0 from prescricoes where area='nutri';
+insert into prescricao_registros(prescricao_id,atleta_id,data,item) select id,atleta_id,current_date,1 from prescricoes where area='nutri';
+select 'refeições marcadas hoje', count(*)::text from prescricao_registros r join prescricoes p on p.id=r.prescricao_id where p.area='nutri';
+\set ON_ERROR_STOP 0
+\echo 'marcar a mesma refeição duas vezes (deve falhar):'
+insert into prescricao_registros(prescricao_id,atleta_id,data,item) select id,atleta_id,current_date,0 from prescricoes where area='nutri';
+\set ON_ERROR_STOP 1
+reset role;
