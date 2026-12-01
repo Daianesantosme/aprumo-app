@@ -3442,7 +3442,9 @@ async function profAtleta(id, aba) {
         ? bs.filter((b) => b.conteudo || (b.campos && Object.keys(b.campos).length)).map((b) => h('div', { style: 'margin-bottom:.6rem' },
           minhasAreas().length > 1 && chipArea(b.area),
           h('div', { class: 'brief-grade' }, BRIEF_PERGUNTAS.filter(([k]) => b.campos?.[k]).map(([k, rot]) => h('div', { class: 'brief-item' + (k === 'avisar' ? ' brief-avisar' : '') }, h('div', { class: 'brief-rot' }, rot), h('div', { class: 'pre' }, b.campos[k])))),
-          b.conteudo && h('div', { class: 'briefing-box pre', style: 'margin-top:8px' }, b.conteudo),
+          b.conteudo && (b.campos && Object.keys(b.campos).length
+            ? h('details', { style: 'margin-top:8px' }, h('summary', { class: 'mudo', style: 'cursor:pointer;font-size:.85rem' }, 'Texto completo'), h('div', { class: 'briefing-box pre', style: 'margin-top:6px' }, b.conteudo))
+            : h('div', { class: 'briefing-box pre', style: 'margin-top:8px' }, b.conteudo)),
           h('div', { class: 'mudo', style: 'font-size:.8rem;margin-top:.4rem' }, `Atualizado em ${fmtDataHora(b.atualizado_em)}`)))
         : vazio('A Daiane ainda não publicou o direcionamento para a sua área.')),
     pe && h('div', { class: 'card' }, h('h2', null, 'Como este atleta funciona'),
