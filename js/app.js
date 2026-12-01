@@ -3111,11 +3111,139 @@ function abasProfissional() {
 }
 
 
+// ---- Exames do sono (polissonografia domiciliar e afins): indicadores do laudo + leitura do profissional.
+// Faixas: IDO segue a referência do próprio laudo (Biologix); eficiência e tempo para dormir seguem cortes clínicos usuais.
+// Os demais indicadores aparecem sem classificação (valor + referência de leitura).
+const IND_SONO = [
+  { g: 'Respiração e oxigênio', k: 'ido', rot: 'Índice de dessaturação (IDO)', un: '/h', ref: 'Normal abaixo de 5',
+    faixa: (v) => v < 5 ? ['ok', 'Normal'] : v < 15 ? ['atencao', 'Apneia leve'] : v < 30 ? ['alerta', 'Apneia moderada'] : ['alerta', 'Apneia acentuada'], principal: true },
+  { g: 'Respiração e oxigênio', k: 'spo2_90', rot: 'Tempo com oxigênio abaixo de 90%', un: '%', ref: 'Quanto mais perto de 0, melhor' },
+  { g: 'Respiração e oxigênio', k: 'spo2_min', rot: 'Saturação mínima', un: '%', principal: true },
+  { g: 'Respiração e oxigênio', k: 'spo2_media', rot: 'Saturação média', un: '%' },
+  { g: 'Respiração e oxigênio', k: 'dessaturacoes', rot: 'Número de dessaturações', un: '' },
+  { g: 'Respiração e oxigênio', k: 'carga_hipoxica', rot: 'Carga hipóxica', un: '%.min/h', ref: 'Escala do laudo: 0 (menor risco) a 300+ (maior risco)' },
+  { g: 'Sono', k: 'sono_total', rot: 'Tempo total de sono', un: 'min', principal: true, fmt: (v) => `${Math.floor(v / 60)}h${String(Math.round(v % 60)).padStart(2, '0')}` },
+  { g: 'Sono', k: 'latencia', rot: 'Tempo para dormir', un: 'min', ref: 'Até 30 min', faixa: (v) => v <= 30 ? ['ok', 'Adequado'] : ['atencao', 'Demorado'] },
+  { g: 'Sono', k: 'acordado', rot: 'Tempo acordado depois de dormir', un: 'min' },
+  { g: 'Sono', k: 'eficiencia', rot: 'Eficiência do sono', un: '%', ref: '85% ou mais', faixa: (v) => v >= 85 ? ['ok', 'Adequada'] : ['atencao', 'Abaixo de 85%'], principal: true },
+  { g: 'Coração', k: 'fc_min', rot: 'Frequência cardíaca mínima', un: 'bpm' },
+  { g: 'Coração', k: 'fc_media', rot: 'Frequência cardíaca média', un: 'bpm' },
+  { g: 'Coração', k: 'fc_max', rot: 'Frequência cardíaca máxima', un: 'bpm' },
+  { g: 'Coração', k: 'risco_fa', rot: 'Risco de fibrilação atrial', tipo: 'texto', opcoes: ['Baixo', 'Alto'] },
+  { g: 'Ronco', k: 'ronco', rot: 'Tempo com ronco', un: '%', principal: true },
+];
+const TIPOS_EXAME_SONO = { polissonografia: 'Polissonografia', miofuncional: 'Avaliação miofuncional', outro: 'Outro exame' };
+const fmtInd = (d, v) => v == null || v === '' ? '—' : d.tipo === 'texto' ? String(v) : d.fmt ? d.fmt(Number(v)) : `${String(v).replace('.', ',')}${d.un ? (d.un === '%' ? '%' : ' ' + d.un) : ''}`;
+
+function cartaoIndicadores(ex, { anterior, so = null } = {}) {
+  const ind = ex.indicadores || {};
+  const lista = IND_SONO.filter((d) => ind[d.k] != null && ind[d.k] !== '' && (!so || so(d)));
+  if (!lista.length) return null;
+  return h('div', { class: 'ind-grade' }, lista.map((d) => {
+    const v = ind[d.k], f = d.faixa && d.tipo !== 'texto' ? d.faixa(Number(v)) : null;
+    const ant = anterior?.indicadores?.[d.k];
+    const delta = ant != null && ant !== '' && d.tipo !== 'texto' && Number(ant) !== Number(v) ? Number(v) - Number(ant) : null;
+    return h('div', { class: 'ind' + (f ? ' ind-' + f[0] : '') },
+      h('div', { class: 'ind-rot' }, d.rot),
+      h('div', { class: 'ind-val' }, fmtInd(d, v)),
+      f && h('div', { class: 'ind-faixa' }, f[1]),
+      d.ref && h('div', { class: 'ind-ref' }, d.ref),
+      delta != null && h('div', { class: 'ind-ref' }, `${delta > 0 ? '+' : ''}${String(Math.round(delta * 10) / 10).replace('.', ',')} desde ${fmtCurta(anterior.data)}`));
+  }));
+}
+
+// Bloco do sono na Avaliação física (atleta, equipe e admin): último exame em destaque.
+async function blocoSono(a, box) {
+  const exs = await q(sb.from('exames_sono').select('*').eq('atleta_id', a.id).order('data', { ascending: false }));
+  if (!exs.length) return;
+  const docIds = exs.map((e) => e.documento_id).filter(Boolean);
+  const docs = docIds.length ? await q(sb.from('documentos').select('id,caminho,link').in('id', docIds)) : [];
+  const [ult, ant] = exs;
+  const doc = docs.find((d) => d.id === ult.documento_id);
+  poe(limpa(box), h('div', { class: 'card sono-bloco' },
+    h('div', { class: 'linha entre', style: 'align-items:flex-start' },
+      h('div', null, h('h2', { style: 'margin:0' }, 'Sono'), h('div', { class: 'mudo', style: 'font-size:13px;margin-top:4px' }, [TIPOS_EXAME_SONO[ult.tipo] || ult.tipo, fmtData(ult.data), ult.autor_nome && `por ${ult.autor_nome}`].filter(Boolean).join(' · '))),
+      doc && h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); abrirDocPresc(doc)(); } }, 'Ver laudo')),
+    ult.leitura && h('div', { class: 'comentario', style: 'margin:12px 0' }, h('strong', { style: 'display:block;margin-bottom:4px' }, 'O que o resultado quer dizer'), h('div', { class: 'pre' }, ult.leitura)),
+    !ult.leitura && ult.conclusao && h('p', { style: 'margin:12px 0' }, h('strong', null, 'Conclusão do exame: '), ult.conclusao),
+    cartaoIndicadores(ult, { anterior: ant, so: (d) => d.principal }),
+    h('details', { class: 'guia', style: 'margin-top:12px' }, h('summary', null, 'Todos os indicadores'), cartaoIndicadores(ult, { anterior: ant })),
+    exs.length > 1 && h('p', { class: 'mudo', style: 'font-size:12px;margin:8px 0 0' }, `${exs.length} exames registrados. A comparação mostra a diferença para o exame de ${fmtData(ant.data)}.`)));
+}
+
+// Formulário e lista de exames na aba Laudos e análise do profissional de sono.
+async function secaoExamesSono(a, box, recarregar) {
+  const exs = await q(sb.from('exames_sono').select('*').eq('atleta_id', a.id).order('data', { ascending: false }));
+  const docIds = exs.map((e) => e.documento_id).filter(Boolean);
+  const docs = docIds.length ? await q(sb.from('documentos').select('id,caminho,link').in('id', docIds)) : [];
+  const form = h('div');
+  const abrirForm = (ex = null) => {
+    const data = h('input', { type: 'date', value: ex?.data || hoje() });
+    const tipo = h('select', null, Object.entries(TIPOS_EXAME_SONO).map(([k, l]) => h('option', { value: k }, l))); tipo.value = ex?.tipo || 'polissonografia';
+    const campos = {};
+    const grupos = [...new Set(IND_SONO.map((d) => d.g))].map((g) => h('div', { class: 'ind-form-grupo' }, h('h4', null, g), h('div', { class: 'ind-form' },
+      IND_SONO.filter((d) => d.g === g).map((d) => {
+        const el = d.tipo === 'texto' ? h('select', null, h('option', { value: '' }, '—'), d.opcoes.map((o) => h('option', { value: o }, o))) : h('input', { type: 'number', step: 'any', inputmode: 'decimal', placeholder: d.un || '' });
+        el.value = ex?.indicadores?.[d.k] ?? ''; campos[d.k] = el;
+        return h('label', null, `${d.rot}${d.un ? ` (${d.un})` : ''}`, el);
+      }))));
+    const conclusao = h('textarea', { rows: 2, placeholder: 'Ex.: Exame normal (IDO 3,1/hora), nas condições descritas.' }); conclusao.value = ex?.conclusao || '';
+    const leitura = h('textarea', { rows: 4, placeholder: 'Escreva para o atleta, em linguagem simples: o que o resultado significa para o sono, a recuperação e os treinos, e o que ele deve fazer.' }); leitura.value = ex?.leitura || '';
+    const arq = h('input', { type: 'file', accept: 'application/pdf,.pdf,image/*' });
+    const bt = h('button', { onclick: async () => {
+      bt.disabled = true;
+      try {
+        const indicadores = {};
+        for (const d of IND_SONO) { const v = campos[d.k].value; if (v !== '') indicadores[d.k] = d.tipo === 'texto' ? v : Number(v); }
+        let documento_id = ex?.documento_id || null;
+        const file = arq.files[0];
+        if (file) {
+          const caminho = await enviarArquivo(a.id, file); if (!caminho) return;
+          const { data: dd, error } = await sb.from('documentos').insert({ atleta_id: a.id, titulo: `${TIPOS_EXAME_SONO[tipo.value]} — ${fmtData(data.value)}`, tipo: 'laudo', area: 'sono', caminho, visivel_atleta: true, visivel_equipe: true }).select('id').single();
+          if (error) { await sb.storage.from('documentos').remove([caminho]); return toast(traduzErro(error.message), true); }
+          documento_id = dd.id;
+        }
+        if (leitura.value.trim() && !(await liberaTexto('o atleta', leitura.value, conclusao.value))) return;
+        const reg = { data: data.value || hoje(), tipo: tipo.value, indicadores, conclusao: conclusao.value.trim() || null, leitura: leitura.value.trim() || null, documento_id };
+        const r = ex ? await sb.from('exames_sono').update(reg).eq('id', ex.id) : await sb.from('exames_sono').insert({ atleta_id: a.id, ...reg });
+        if (r.error) return toast(traduzErro(r.error.message), true);
+        toast(ex ? 'Exame atualizado.' : 'Exame registrado. O atleta já vê em Avaliação física.'); recarregar();
+      } finally { bt.disabled = false; }
+    } }, ex ? 'Salvar alterações' : 'Registrar exame');
+    poe(limpa(form), h('div', { class: 'card novo-rel' },
+      h('h2', null, ex ? 'Editar exame' : 'Registrar exame do sono'),
+      h('p', { class: 'mudo' }, 'Copie os indicadores do laudo. Deixe em branco o que o exame não traz. O atleta vê os principais em Avaliação física, com a sua leitura.'),
+      h('div', { class: 'grade' }, h('label', null, 'Data do exame', data), h('label', null, 'Tipo', tipo)),
+      grupos,
+      h('label', { style: 'display:block;margin-top:16px' }, 'Conclusão do laboratório', conclusao),
+      h('label', { style: 'display:block;margin-top:12px' }, 'Sua leitura para o atleta', leitura),
+      h('label', { style: 'display:block;margin-top:12px' }, ex?.documento_id ? 'Trocar o PDF do laudo (opcional)' : 'PDF do laudo', arq),
+      h('div', { class: 'acoes' }, bt, h('button', { type: 'button', class: 'leve', onclick: () => limpa(form) }, 'Cancelar'))));
+    form.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  };
+  poe(limpa(box),
+    h('div', { class: 'linha entre bloco-tit' }, h('h2', { style: 'margin:0' }, 'Exames do sono'),
+      h('button', { class: 'criar mini-criar', onclick: () => abrirForm() }, icone('plus', 16), h('span', { class: 'rot' }, 'Registrar exame'))),
+    form,
+    exs.length ? exs.map((ex, i) => { const doc = docs.find((d) => d.id === ex.documento_id);
+      return h('div', { class: 'card', style: 'margin-top:12px' },
+        h('div', { class: 'linha entre', style: 'align-items:flex-start' },
+          h('div', null, h('strong', null, `${TIPOS_EXAME_SONO[ex.tipo] || ex.tipo} · ${fmtData(ex.data)}`), ex.conclusao && h('div', { class: 'mudo', style: 'font-size:13px;margin-top:2px' }, ex.conclusao)),
+          h('div', { class: 'linha', style: 'gap:16px' }, doc && h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); abrirDocPresc(doc)(); } }, 'Ver laudo'),
+            h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); abrirForm(ex); } }, 'Editar'))),
+        ex.leitura ? h('div', { class: 'comentario', style: 'margin:12px 0' }, h('strong', { style: 'display:block;margin-bottom:4px' }, 'Sua leitura para o atleta'), h('div', { class: 'pre' }, ex.leitura))
+          : h('p', { class: 'alerta-box', style: 'margin:12px 0' }, 'Falta a sua leitura para o atleta. Sem ela, ele vê só os números.'),
+        cartaoIndicadores(ex, { anterior: exs[i + 1] }));
+    }) : h('p', { class: 'mudo' }, 'Nenhum exame registrado ainda.'));
+}
+
 // Área de trabalho do profissional (hoje: sono): laudos e exames em PDF em cima, análise e acompanhamento embaixo.
 async function secaoLaudos(a, corpo, area) {
-  const docs = (await q(sb.from('documentos').select('*').eq('atleta_id', a.id).eq('area', area).order('criado_em', { ascending: false }))).filter((d) => ['laudo', 'exame'].includes(d.tipo));
+  const [docsArea, exDocs] = await Promise.all([q(sb.from('documentos').select('*').eq('atleta_id', a.id).eq('area', area).order('criado_em', { ascending: false })), q(sb.from('exames_sono').select('documento_id').eq('atleta_id', a.id))]);
+  const usados = new Set(exDocs.map((e) => e.documento_id).filter(Boolean));
+  const docs = docsArea.filter((d) => ['laudo', 'exame'].includes(d.tipo) && !usados.has(d.id));
   const recarregar = () => secaoLaudos(a, corpo, area);
-  const titulo = h('input', { value: 'Polissonografia', placeholder: 'Ex.: Polissonografia, avaliação miofuncional' });
+  const titulo = h('input', { value: '', placeholder: 'Ex.: Avaliação miofuncional, exame de imagem' });
   const tipo = h('select', null, h('option', { value: 'laudo' }, 'Laudo'), h('option', { value: 'exame' }, 'Exame'));
   const arq = h('input', { type: 'file', accept: 'application/pdf,.pdf,image/*' });
   const bt = h('button', { class: 'sec', onclick: async () => {
@@ -3129,24 +3257,25 @@ async function secaoLaudos(a, corpo, area) {
       if (error) { await sb.storage.from('documentos').remove([caminho]); return toast(traduzErro(error.message), true); }
       toast('Laudo enviado.'); recarregar();
     } finally { bt.disabled = false; }
-  } }, 'Enviar laudo');
-  const cRel = h('div');
-  poe(limpa(corpo),
-    h('div', { class: 'semana' },
-      h('h2', { style: 'margin:0 0 4px' }, 'Laudos e exames'),
-      h('p', { class: 'mudo', style: 'margin:0 0 16px' }, 'Polissonografia e outros exames em PDF. O atleta e a equipe vinculada podem abrir.'),
+  } }, 'Enviar arquivo');
+  const cRel = h('div'), cEx = h('div');
+  poe(limpa(corpo), cEx,
+    h('div', { class: 'semana', style: 'margin-top:32px' },
+      h('h2', { style: 'margin:0 0 4px' }, 'Outros arquivos'),
+      h('p', { class: 'mudo', style: 'margin:0 0 16px' }, 'Laudos e exames em PDF que não têm indicadores para registrar. O atleta e a equipe vinculada podem abrir.'),
       docs.length ? h('div', { class: 'lista' }, docs.map((d) => { const dt = new Date(d.criado_em);
         return h('div', { class: 'item rel-item sessao' },
           h('span', { class: 'data' }, h('b', null, String(dt.getDate()).padStart(2, '0')), MESES[dt.getMonth()].slice(0, 3)),
           h('div', { class: 'item-txt' }, h('strong', null, d.titulo), h('div', { class: 'mudo', style: 'font-size:13px;margin-top:2px' }, [TIPOS_DOC[d.tipo], d.enviado_por_nome && `enviado por ${d.enviado_por_nome}`].filter(Boolean).join(' · '))),
           h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); abrirDocPresc(d)(); } }, 'Abrir'));
       })) : h('p', { class: 'mudo' }, 'Nenhum laudo enviado ainda.'),
-      h('div', { class: 'comentario coment-form', style: 'margin-top:16px' }, h('strong', { style: 'display:block;margin-bottom:8px' }, 'Enviar laudo ou exame'),
+      h('div', { class: 'comentario coment-form', style: 'margin-top:16px' }, h('strong', { style: 'display:block;margin-bottom:8px' }, 'Enviar arquivo'),
         h('div', { class: 'linha', style: 'gap:8px;flex-wrap:wrap' }, h('div', { style: 'flex:1 1 240px' }, titulo), h('div', { style: 'flex:0 0 140px' }, tipo)),
         h('div', { style: 'margin-top:8px' }, arq), h('div', { class: 'acoes', style: 'margin-top:8px' }, bt))),
     h('h2', { style: 'margin:32px 0 4px' }, 'Análise e acompanhamento'),
     h('p', { class: 'mudo', style: 'margin:0 0 8px' }, 'A sua leitura do laudo, a conduta e a evolução do atleta. Fica registrado nos relatórios da equipe.'),
     cRel);
+  secaoExamesSono(a, cEx, recarregar);
   return secaoRelatorios(a, cRel, { podeEscrever: true, areas: [area], admin: false, area });
 }
 
@@ -4544,6 +4673,8 @@ async function secaoAvaliacoes(a, corpo, podeLancar) {
       { k: 'cintura_cm', label: 'Cintura (cm)', tipo: 'number' }, { k: 'quadril_cm', label: 'Quadril (cm)', tipo: 'number' },
       { k: 'observacoes', label: 'Observações', tipo: 'textarea', linhas: 2 },
     ], { data: hoje() }, async (v) => { await q(sb.from('avaliacoes_fisicas').insert({ atleta_id: a.id, ...v })); toast('Avaliação registrada.'); secaoAvaliacoes(a, corpo, podeLancar); }, 'Registrar avaliação')));
+  const boxSono = h('div');
+  poe(corpo, boxSono); blocoSono(a, boxSono);
   const boxFotos = h('div');
   if (modoFotos(a)) { poe(corpo, boxFotos); secaoFotos(a, boxFotos); }
   if (!lista.length) return poe(corpo, vazio('Nenhuma avaliação física registrada.'));

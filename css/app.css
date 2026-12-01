@@ -1772,3 +1772,19 @@ button.presc-dia { cursor: pointer; }
 .brief-avisar { background: rgba(168, 18, 24, .07); }
 .brief-avisar .brief-rot { color: var(--alerta, #A81218); }
 @media (max-width: 700px) { .brief-grade { grid-template-columns: 1fr; } }
+
+/* Exames do sono */
+.ind-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-top: 12px; }
+.ind { background: var(--areia, #F5F1E8); border-radius: 12px; padding: 12px 14px; border-left: 4px solid transparent; }
+.ind-ok { border-left-color: var(--verde, #2C7351); }
+.ind-atencao { border-left-color: var(--dourado, #A17936); }
+.ind-alerta { border-left-color: var(--alerta, #A81218); }
+.ind-rot { font-size: 12px; color: var(--mudo, #6b6255); }
+.ind-val { font-family: Fraunces, Georgia, serif; font-size: 22px; font-weight: 600; margin-top: 2px; }
+.ind-faixa { font-size: 12px; font-weight: 700; margin-top: 2px; }
+.ind-ok .ind-faixa { color: var(--verde, #2C7351); } .ind-atencao .ind-faixa { color: var(--dourado, #A17936); } .ind-alerta .ind-faixa { color: var(--alerta, #A81218); }
+.ind-ref { font-size: 11px; color: var(--mudo, #6b6255); margin-top: 2px; }
+.ind-form-grupo h4 { font-size: .9rem; margin: 16px 0 8px; }
+.ind-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.ind-form label { font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+.sono-bloco { margin-bottom: 24px; }

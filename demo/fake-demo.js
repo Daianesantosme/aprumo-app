@@ -44,6 +44,9 @@ const DB = {
         suplementos: [{ nome: 'Creatina', dose: '3 g', quando: 'Diário, qualquer horário' }] } }],
   prescricao_registros: [{ id: 'prr1', prescricao_id: 'pr-f1', atleta_id: 'a1', data: segundaDeDemo(0) }, { id: 'prr2', prescricao_id: 'pr-f1', atleta_id: 'a1', data: segundaDeDemo(-5) }, { id: 'prr3', prescricao_id: 'pr-f1', atleta_id: 'a1', data: segundaDeDemo(-3) }],
   prescricao_comentarios: [{ id: 'pc1', prescricao_id: 'pr-n1', atleta_id: 'a1', data: '2026-11-29', evento: 'Longão 22 km na Tijuca', texto: 'Gel a cada 40 min funcionou bem. Faltou água no último terço e o estômago pesou no final.', autor_id: 'u-at1', criado_em: '2026-11-29T15:00:00Z' }],
+  exames_sono: [{ id: 'es1', atleta_id: 'a1', data: '2026-11-10', tipo: 'polissonografia', autor_id: 'u-son', autor_nome: 'Ernesto Loureiro', documento_id: null,
+    indicadores: { ido: 3.1, spo2_90: 0, spo2_min: 91, spo2_media: 95, dessaturacoes: 22, carga_hipoxica: 17, sono_total: 388.5, latencia: 14.5, acordado: 29.5, eficiencia: 89, fc_min: 41, fc_media: 64, fc_max: 116, risco_fa: 'Baixo', ronco: 0 },
+    conclusao: 'Exame normal (IDO 3,1/hora), nas condições descritas.', leitura: 'Seu sono não tem apneia: a respiração e o oxigênio ficaram normais a noite toda. Você dorme cerca de 6h30 e acorda pouco. Para a fase de volume, o ponto a ganhar é dormir mais 30 a 45 minutos por noite.' }],
   avaliacao_fotos: [
     { id: 'fo1', atleta_id: 'a1', data: '2026-11-20', angulo: 'frente', caminho: 'a1/f1.jpg' }, { id: 'fo2', atleta_id: 'a1', data: '2026-11-20', angulo: 'costas', caminho: 'a1/f2.jpg' },
     { id: 'fo3', atleta_id: 'a1', data: '2026-11-20', angulo: 'perfil_direito', caminho: 'a1/f3.jpg' }, { id: 'fo4', atleta_id: 'a1', data: '2026-11-20', angulo: 'perfil_esquerdo', caminho: 'a1/f4.jpg' }],
