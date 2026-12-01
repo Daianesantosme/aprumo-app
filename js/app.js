@@ -129,7 +129,7 @@ function tempoCorrida(d) {
 }
 const textoCategoria = (a) => { const c = categoriaCBAT(a.nascimento, a.sexo); return c ? `${c.cat} (${c.idade} anos em ${c.ano})` : null; };
 
-const TIPOS_DOC = { planilha: 'Planilha de treino', dieta: 'Dieta', laudo: 'Laudo', exame: 'Exame', relatorio: 'Relatório', plano_prova: 'Plano de prova', diagnostico: 'Diagnóstico Estratégico de Performance', ficha_tecnica: 'Ficha Técnica', outro: 'Outro' };
+const TIPOS_DOC = { planilha: 'Planilha de treino', dieta: 'Dieta', exercicios: 'Exercícios', laudo: 'Laudo', exame: 'Exame', relatorio: 'Relatório', plano_prova: 'Plano de prova', diagnostico: 'Diagnóstico Estratégico de Performance', ficha_tecnica: 'Ficha Técnica', outro: 'Outro' };
 
 const TEXTO_LGPD = `Autorizo a Aprumo Endurance a tratar os meus dados pessoais, inclusive dados de saúde, com a finalidade de planejar e acompanhar a minha preparação esportiva.
 
@@ -3005,12 +3005,68 @@ async function profInicio() {
   contaNumeros();
 }
 
+// Abas que cada área de profissional vê na ficha do atleta (o que não serve à área fica de fora).
+// Áreas sem lista ainda veem todas; a Daiane vai revisar profissional por profissional.
+const TODAS_ABAS_PROF = [['visao', 'Visão geral'], ['laudos', 'Laudos e análise'], ['evolucao', 'Evolução'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['treino', 'Planilha de treino'], ['relatorios', 'Relatórios'], ['plano', 'Planejamento'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']];
+const ABAS_POR_AREA = {
+  sono: ['visao', 'laudos', 'mural', 'historia', 'relatorios', 'provas', 'avaliacao', 'checkins'],
+};
+function abasProfissional() {
+  const areas = minhasAreas();
+  const semLaudos = TODAS_ABAS_PROF.filter(([k]) => k !== 'laudos' || areas.includes('sono'));
+  if (!areas.length || areas.some((x) => !ABAS_POR_AREA[x])) return semLaudos;
+  const ok = new Set(areas.flatMap((x) => ABAS_POR_AREA[x]));
+  return TODAS_ABAS_PROF.filter(([k]) => ok.has(k));
+}
+
+
+// Área de trabalho do profissional (hoje: sono): laudos e exames em PDF em cima, análise e acompanhamento embaixo.
+async function secaoLaudos(a, corpo, area) {
+  const docs = (await q(sb.from('documentos').select('*').eq('atleta_id', a.id).eq('area', area).order('criado_em', { ascending: false }))).filter((d) => ['laudo', 'exame'].includes(d.tipo));
+  const recarregar = () => secaoLaudos(a, corpo, area);
+  const titulo = h('input', { value: 'Polissonografia', placeholder: 'Ex.: Polissonografia, avaliação miofuncional' });
+  const tipo = h('select', null, h('option', { value: 'laudo' }, 'Laudo'), h('option', { value: 'exame' }, 'Exame'));
+  const arq = h('input', { type: 'file', accept: 'application/pdf,.pdf,image/*' });
+  const bt = h('button', { class: 'sec', onclick: async () => {
+    const file = arq.files[0];
+    if (!file) return toast('Escolha o arquivo do laudo.', true);
+    if (!titulo.value.trim()) return toast('Dê um título.', true);
+    bt.disabled = true;
+    try {
+      const caminho = await enviarArquivo(a.id, file); if (!caminho) return;
+      const { error } = await sb.from('documentos').insert({ atleta_id: a.id, titulo: titulo.value.trim(), tipo: tipo.value, area, caminho, visivel_atleta: true, visivel_equipe: true });
+      if (error) { await sb.storage.from('documentos').remove([caminho]); return toast(traduzErro(error.message), true); }
+      toast('Laudo enviado.'); recarregar();
+    } finally { bt.disabled = false; }
+  } }, 'Enviar laudo');
+  const cRel = h('div');
+  poe(limpa(corpo),
+    h('div', { class: 'semana' },
+      h('h2', { style: 'margin:0 0 4px' }, 'Laudos e exames'),
+      h('p', { class: 'mudo', style: 'margin:0 0 16px' }, 'Polissonografia e outros exames em PDF. O atleta e a equipe vinculada podem abrir.'),
+      docs.length ? h('div', { class: 'lista' }, docs.map((d) => { const dt = new Date(d.criado_em);
+        return h('div', { class: 'item rel-item sessao' },
+          h('span', { class: 'data' }, h('b', null, String(dt.getDate()).padStart(2, '0')), MESES[dt.getMonth()].slice(0, 3)),
+          h('div', { class: 'item-txt' }, h('strong', null, d.titulo), h('div', { class: 'mudo', style: 'font-size:13px;margin-top:2px' }, [TIPOS_DOC[d.tipo], d.enviado_por_nome && `enviado por ${d.enviado_por_nome}`].filter(Boolean).join(' · '))),
+          h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); abrirDocPresc(d)(); } }, 'Abrir'));
+      })) : h('p', { class: 'mudo' }, 'Nenhum laudo enviado ainda.'),
+      h('div', { class: 'comentario coment-form', style: 'margin-top:16px' }, h('strong', { style: 'display:block;margin-bottom:8px' }, 'Enviar laudo ou exame'),
+        h('div', { class: 'linha', style: 'gap:8px;flex-wrap:wrap' }, h('div', { style: 'flex:1 1 240px' }, titulo), h('div', { style: 'flex:0 0 140px' }, tipo)),
+        h('div', { style: 'margin-top:8px' }, arq), h('div', { class: 'acoes', style: 'margin-top:8px' }, bt))),
+    h('h2', { style: 'margin:32px 0 4px' }, 'Análise e acompanhamento'),
+    h('p', { class: 'mudo', style: 'margin:0 0 8px' }, 'A sua leitura do laudo, a conduta e a evolução do atleta. Fica registrado nos relatórios da equipe.'),
+    cRel);
+  return secaoRelatorios(a, cRel, { podeEscrever: true, areas: [area], admin: false, area });
+}
+
 async function profAtleta(id, aba) {
   const a = await q(sb.from('atletas').select('*').eq('id', id).maybeSingle());
   if (!a) { poe(limpa($app), vazio('Atleta não encontrado ou sem vínculo com você.')); return; }
   const corpo = h('div');
   poe(limpa($app), h('a', { href: '#/', class: 'acao voltar' }, 'Meus atletas'), h('h1', { style: 'margin-top:.4rem' }, a.nome),
-    abas([['visao', 'Visão geral'], ['evolucao', 'Evolução'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['treino', 'Planilha de treino'], ['relatorios', 'Relatórios'], ['plano', 'Planejamento'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`), corpo);
+    abas(abasProfissional(), aba, `#/a/${id}`), corpo);
+  if (!abasProfissional().some(([k]) => k === aba)) aba = 'visao';
+  if (aba === 'laudos') return secaoLaudos(a, corpo, 'sono');
   if (aba === 'prescricoes') return secaoPrescricoes(a, corpo);
   if (aba === 'alimentacao') return secaoPrescricoes(a, corpo, 'nutri');
   if (aba === 'exercicios') return secaoPrescricoes(a, corpo, 'fisio');
