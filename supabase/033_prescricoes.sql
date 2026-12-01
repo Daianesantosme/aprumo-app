@@ -1,4 +1,4 @@
--- 032 — Prescrições de nutrição e fisioterapia (pedido da Daiane, 01/12/2026).
+-- 033 — Prescrições de nutrição e fisioterapia (pedido da Daiane, 01/12/2026).
 -- Cada profissional escolhe como prescrever: estruturado (itens), texto livre e/ou PDF (em documentos).
 -- Veem: o atleta, a administração e toda a equipe vinculada. Escrevem: a admin e o profissional da área vinculado.
 -- O atleta marca na semana os dias em que fez os exercícios do fisio (adesão).
