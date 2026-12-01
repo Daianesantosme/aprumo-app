@@ -617,7 +617,7 @@ function deslize(checkbox, { rotulo = 'Deslize para marcar', feito = 'Feito', ao
   const track = h('span', { class: 'dz-track' }, wash, say, grip);
   const el = h('label', { class: 'deslize', style: `width:${largura}px` }, checkbox, track);
   checkbox.classList.add('dz-input');
-  let x = 0, anchor = 0, quente = false, preso = false, feitoAgora = checkbox.checked, para = null, g = null;
+  let x = 0, anchor = 0, quente = false, preso = false, feitoAgora = checkbox.checked, para = null, g = null, soltouEm = 0;
   if (feitoAgora) anchor = TRAVEL;              // já feito: a alça ocupa o trilho inteiro
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   // everything else is read off x: the wash, the label giving up its ink and the arrow fading are three readings of one number
@@ -651,7 +651,7 @@ function deslize(checkbox, { rotulo = 'Deslize para marcar', feito = 'Feito', ao
   const move = (e) => { if (!g || g.id !== e.pointerId) return; const at = local(e.clientX);
     if (g.grab === null) { g.grab = at - x; return; }      // NO OFFSET YET at the press: taken at the first move, so nothing teleports
     x = clamp(at - g.grab, 0, TRAVEL); pinta(); };
-  const up = (e) => { if (!g) return; g = null; preso = false; el.classList.remove('arrastando');
+  const up = (e) => { if (!g) return; g = null; preso = false; soltouEm = Date.now(); el.classList.remove('arrastando');
     window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
     try { track.releasePointerCapture?.(e.pointerId); } catch { /* never captured */ }
     if (x >= TRAVEL - 0.5) finish();                       // the end IS the commit: a slide that fires at 60% can be knocked
@@ -667,7 +667,8 @@ function deslize(checkbox, { rotulo = 'Deslize para marcar', feito = 'Feito', ao
   el.addEventListener('click', async (e) => {
     if (e.target === checkbox) return;
     e.preventDefault();
-    if (feitoAgora && aoDesfazer && await confirma('Desmarcar este treino?', { titulo: 'Desmarcar este treino?', ok: 'Desmarcar' })) desfaz();
+    if (Date.now() - soltouEm < 500) return;               // o clique que o próprio arrasto gera ao soltar não conta: só um clique novo desmarca
+    if (feitoAgora && aoDesfazer && await confirma('O treino volta a ficar como não feito.', { titulo: 'Desmarcar este treino?', ok: 'Desmarcar' })) desfaz();
   });
   // teclado: espaço no checkbox escondido confirma ou desfaz sem arrastar
   checkbox.addEventListener('change', () => { if (checkbox.checked !== feitoAgora) { if (checkbox.checked) { x = TRAVEL; finish(); } else desfaz(); } });

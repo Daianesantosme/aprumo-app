@@ -1591,3 +1591,9 @@ fieldset.qz-q legend { padding: 0; margin-bottom: 12px; display: flex; flex-dire
 .editor-marcas { margin-top: 16px; padding-top: 24px; border-top: 1px solid var(--linha); }
 .editor-marcas > h2 { margin: 0 0 4px; font-size: 16px; }
 .editor-marcas > p.mudo { margin: 0 0 8px; }
+
+/* ---- v0.20 · guia do relógio: mesmo respiro em cima e embaixo da linha ---- */
+.guia { margin-top: 20px; padding-top: 16px; }
+.card:has(> .guia:last-child) { padding-bottom: 16px; }
+.guia summary { font-size: 14px; }
+.guia[open] ol { margin: 12px 0 8px 20px; }
