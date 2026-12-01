@@ -793,9 +793,13 @@ async function telaQuestionarios(a) {
   const desenha = () => {
     limpa(corpo);
     const ambos = R.riso.concluido_em && R.investigando.concluido_em;
-    if (ambos) poe(corpo, h('div', { class: 'card briefing-box', style: 'text-align:center' }, h('h2', { style: 'margin-top:0' }, 'Pronto, questionários concluídos'),
-      h('p', null, 'Agora escolha um horário para a sua entrevista de perfil com a Daiane.'),
-      h('a', { class: 'botao', href: LINK_AGENDA, target: '_blank', rel: 'noopener' }, 'Agendar minha entrevista de perfil')));
+    if (ambos) poe(corpo, a.entrevista_em
+      ? h('div', { class: 'card briefing-box', style: 'text-align:center' }, h('h2', { style: 'margin-top:0' }, 'Pronto, questionários concluídos'),
+        h('p', null, 'Obrigado. As suas respostas já estão com a Daiane.'),
+        h('a', { class: 'botao', href: '#/eu' }, 'Voltar ao início'))
+      : h('div', { class: 'card briefing-box', style: 'text-align:center' }, h('h2', { style: 'margin-top:0' }, 'Pronto, questionários concluídos'),
+        h('p', null, 'Agora escolha um horário para a sua entrevista de perfil com a Daiane.'),
+        h('a', { class: 'botao', href: LINK_AGENDA, target: '_blank', rel: 'noopener' }, 'Agendar minha entrevista de perfil')));
 
     // Investigando a Personalidade
     const inv = itens.filter((i) => i.questionario === 'investigando');
@@ -1957,7 +1961,7 @@ async function rotasAtleta() {
   }
   if (!a.consentimento_lgpd_em) return atletaConsentimento(a);
   if (a.status === 'pre_cadastro') return atletaCadastro(a);
-  if (rota()[1] === 'questionarios' && !a.entrevista_em) return telaQuestionarios(a);
+  if (rota()[1] === 'questionarios') return telaQuestionarios(a);
   if (a.status === 'em_analise') {
     const qok = await questionariosConcluidos(a);
     poe(limpa($app), h('div', { class: 'card login' }, h('h2', null, 'Cadastro recebido'),
@@ -1996,8 +2000,11 @@ async function rotasAtleta() {
   ]);
   const dias = ultimo[0] ? Math.floor((Date.now() - new Date(ultimo[0].data + 'T12:00:00')) / 864e5) : null;
   const diag = await cartaoPdf(a, 'diagnostico', 'O seu perfil de performance e as orientações para este ciclo.');
-  const qok = a.entrevista_em ? true : await questionariosConcluidos(a);
+  const qok = await questionariosConcluidos(a);
   poe(limpa(corpo), diag,
+    a.entrevista_em && !qok && h('div', { class: 'card briefing-box', style: 'display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap' },
+      h('div', null, h('strong', null, 'Questionários de perfil'), h('div', { class: 'mudo' }, 'Faltam os dois questionários de perfil. Eles completam a leitura da sua entrevista.')),
+      h('a', { class: 'botao', href: '#/eu/questionarios' }, 'Responder questionários')),
     !a.entrevista_em && h('div', { class: 'card briefing-box', style: 'display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap' },
       h('div', null, h('strong', null, 'Sua entrevista de perfil'), h('div', { class: 'mudo' }, qok ? 'É nela que o seu planejamento começa. Escolha um horário com a Daiane.' : 'Antes de agendar, responda os dois questionários de perfil.')),
       qok ? h('a', { class: 'botao', href: LINK_AGENDA, target: '_blank', rel: 'noopener' }, 'Agendar entrevista') : h('a', { class: 'botao', href: '#/eu/questionarios' }, 'Responder questionários')),
