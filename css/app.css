@@ -1788,3 +1788,22 @@ button.presc-dia { cursor: pointer; }
 .ind-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
 .ind-form label { font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
 .sono-bloco { margin-bottom: 24px; }
+.graf-sono-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
+.graf-sono { background: var(--areia, #F5F1E8); border-radius: 12px; padding: 14px 16px; }
+.graf-tit { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+.graf-num { font-family: Fraunces, Georgia, serif; font-size: 22px; font-weight: 600; margin-bottom: 8px; }
+.barra-risco { position: relative; height: 10px; border-radius: 999px; background: linear-gradient(90deg, #2C7351 0%, #7FA650 20%, #E3B505 45%, #E8822A 70%, #C62828 100%); margin: 6px 0 4px; }
+.barra-risco .marcador { position: absolute; top: 50%; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 3px solid #1E1A17; transform: translate(-50%, -50%); }
+.barra-fa { display: flex; gap: 4px; }
+.barra-fa .seg { flex: 1; text-align: center; padding: 6px 0; border-radius: 999px; background: #E8E2D6; font-size: 12px; color: #8A817A; }
+.barra-fa .seg.ativo.baixo { background: #2C7351; color: #fff; font-weight: 700; }
+.barra-fa .seg.ativo.alto { background: #C62828; color: #fff; font-weight: 700; }
+.graf-pizza { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.legenda-pizza { font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
+.legenda-pizza i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.aneis { display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
+.anel { display: flex; flex-direction: column; align-items: center; font-size: 12px; gap: 2px; }
+.graf-sono-grade { align-items: start; }
+.barra-fa .seg { display: flex; justify-content: center; align-items: center; }
+.aneis { flex-wrap: nowrap; gap: 4px; }
+@media (min-width: 700px) { .graf-sono.largo { grid-column: span 2; } .graf-sono.largo .legenda-pizza { columns: 2; display: block; } .graf-sono.largo .legenda-pizza > div { margin-bottom: 4px; } }

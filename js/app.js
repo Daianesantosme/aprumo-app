@@ -3136,14 +3136,72 @@ const IND_SONO = [
   { g: 'Coração', k: 'fc_media', rot: 'Frequência cardíaca média', un: 'bpm' },
   { g: 'Coração', k: 'fc_max', rot: 'Frequência cardíaca máxima', un: 'bpm' },
   { g: 'Coração', k: 'risco_fa', rot: 'Risco de fibrilação atrial', tipo: 'texto', opcoes: ['Baixo', 'Alto'] },
-  { g: 'Ronco', k: 'ronco', rot: 'Tempo com ronco', un: '%', principal: true },
+  { g: 'Ronco', k: 'ronco', rot: 'Tempo com ronco (total)', un: '%' },
+  { g: 'Ronco', k: 'ronco_baixo', rot: 'Ronco baixo', un: '%', so_form: true },
+  { g: 'Ronco', k: 'ronco_medio', rot: 'Ronco médio', un: '%', so_form: true },
+  { g: 'Ronco', k: 'ronco_alto', rot: 'Ronco alto', un: '%', so_form: true },
 ];
+// Faixas de frequência cardíaca do histograma do laudo (% do tempo de registro em cada faixa).
+const FC_FAIXAS = [['lt50', '< 50', '#3B6EA8'], ['f50', '50–59', '#4F9AB8'], ['f60', '60–69', '#2C7351'], ['f70', '70–79', '#7FA650'], ['f80', '80–89', '#D9B23A'], ['f90', '90–99', '#E08A2E'], ['f100', '100–109', '#D0592A'], ['gt109', '> 109', '#A81218']];
+const COR_RONCO = { silencio: '#2C7351', baixo: '#E3B505', medio: '#E8822A', alto: '#C62828' };
+
+// Rosca/pizza em SVG: fatias [{v, cor, rot}]; centro opcional.
+function rosca(fatias, { tam = 120, esp = 18, centro = '', sub = '' } = {}) {
+  const total = fatias.reduce((x, f) => x + (Number(f.v) || 0), 0);
+  const r = (tam - esp) / 2, c = 2 * Math.PI * r, ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', `0 0 ${tam} ${tam}`); svg.setAttribute('width', tam); svg.setAttribute('height', tam); svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', fatias.map((f) => `${f.rot}: ${f.v}%`).join(', '));
+  const el = (n, at) => { const e = document.createElementNS(ns, n); Object.entries(at).forEach(([k, v]) => e.setAttribute(k, v)); return e; };
+  svg.append(el('circle', { cx: tam / 2, cy: tam / 2, r, fill: 'none', stroke: '#E8E2D6', 'stroke-width': esp }));
+  let acc = 0;
+  if (total > 0) for (const f of fatias) {
+    const v = Number(f.v) || 0; if (!v) continue;
+    const len = (v / total) * c;
+    svg.append(el('circle', { cx: tam / 2, cy: tam / 2, r, fill: 'none', stroke: f.cor, 'stroke-width': esp, 'stroke-dasharray': `${Math.max(len - (fatias.filter((x) => Number(x.v)).length > 1 ? 2 : 0), 0.01)} ${c}`, 'stroke-dashoffset': -acc, transform: `rotate(-90 ${tam / 2} ${tam / 2})` }));
+    acc += len;
+  }
+  if (centro !== '') { const t = el('text', { x: tam / 2, y: tam / 2 + (sub ? 0 : 6), 'text-anchor': 'middle', 'font-size': tam / 5.5, 'font-weight': 700, fill: '#1E1A17' }); t.textContent = centro; svg.append(t);
+    if (sub) { const t2 = el('text', { x: tam / 2, y: tam / 2 + tam / 7, 'text-anchor': 'middle', 'font-size': tam / 11, fill: '#6E655E' }); t2.textContent = sub; svg.append(t2); } }
+  return svg;
+}
+function graficosSono(ex) {
+  const ind = ex.indicadores || {}, num = (k) => (ind[k] == null || ind[k] === '' ? null : Number(ind[k]));
+  const cards = [];
+  const ch = num('carga_hipoxica');
+  if (ch != null) {
+    const pos = Math.min(ch, 300) / 300 * 100;
+    cards.push(h('div', { class: 'graf-sono' }, h('div', { class: 'graf-tit' }, 'Carga hipóxica · risco cardiovascular'),
+      h('div', { class: 'graf-num' }, String(ch).replace('.', ','), h('span', { class: 'mudo', style: 'font-size:12px;font-weight:400' }, ' %.min/hora')),
+      h('div', { class: 'barra-risco' }, h('i', { class: 'marcador', style: `left:${pos}%` })),
+      h('div', { class: 'linha entre mudo', style: 'font-size:11px' }, h('span', null, '0 · risco menor'), h('span', null, 'risco maior · 300+'))));
+  }
+  if (ind.risco_fa) {
+    const alto = /alto/i.test(ind.risco_fa);
+    cards.push(h('div', { class: 'graf-sono' }, h('div', { class: 'graf-tit' }, 'Risco de fibrilação atrial'),
+      h('div', { class: 'barra-fa' }, h('span', { class: 'seg' + (!alto ? ' ativo baixo' : '') }, 'Baixo'), h('span', { class: 'seg' + (alto ? ' ativo alto' : '') }, 'Alto')),
+      h('div', { class: 'mudo', style: 'font-size:11px;margin-top:6px' }, 'Estimado pela onda de pulso do oxímetro.')));
+  }
+  const rb = num('ronco_baixo'), rm = num('ronco_medio'), ra = num('ronco_alto');
+  if (rb != null || rm != null || ra != null || num('ronco') != null) {
+    const tot = (rb || 0) + (rm || 0) + (ra || 0) || (num('ronco') || 0), sil = Math.max(0, 100 - tot);
+    const anel = (rot, v, cor) => h('div', { class: 'anel' }, rosca([{ v, cor, rot }, { v: Math.max(0, 100 - v), cor: 'transparent', rot: 'resto' }], { tam: 56, esp: 8, centro: String(Math.round(v)) }), h('div', null, rot));
+    cards.push(h('div', { class: 'graf-sono' }, h('div', { class: 'graf-tit' }, 'Intensidade do ronco (% da noite)'),
+      h('div', { class: 'aneis' }, anel('Silêncio', sil, COR_RONCO.silencio), anel('Baixo', rb || 0, COR_RONCO.baixo), anel('Médio', rm || 0, COR_RONCO.medio), anel('Alto', ra || 0, COR_RONCO.alto))));
+  }
+  const fc = ind.fc_hist || {};
+  const fatiasFc = FC_FAIXAS.map(([k, rot, cor]) => ({ v: Number(fc[k]) || 0, rot: rot + ' bpm', cor })).filter((f) => f.v > 0);
+  if (fatiasFc.length) cards.push(h('div', { class: 'graf-sono largo' }, h('div', { class: 'graf-tit' }, 'Frequência cardíaca durante a noite'),
+    h('div', { class: 'graf-pizza' }, rosca(fatiasFc, { tam: 130, esp: 26, centro: num('fc_media') != null ? String(num('fc_media')) : '', sub: num('fc_media') != null ? 'bpm médio' : '' }),
+      h('div', { class: 'legenda-pizza' }, fatiasFc.map((f) => h('div', null, h('i', { style: `background:${f.cor}` }), `${f.rot}`, h('b', null, ` ${String(f.v).replace('.', ',')}%`))),
+        (num('fc_min') != null || num('fc_max') != null) && h('div', { class: 'mudo', style: 'margin-top:4px' }, `Mín. ${num('fc_min') ?? '—'} · máx. ${num('fc_max') ?? '—'} bpm`)))));
+  return cards.length ? h('div', { class: 'graf-sono-grade' }, cards) : null;
+}
 const TIPOS_EXAME_SONO = { polissonografia: 'Polissonografia', miofuncional: 'Avaliação miofuncional', outro: 'Outro exame' };
 const fmtInd = (d, v) => v == null || v === '' ? '—' : d.tipo === 'texto' ? String(v) : d.fmt ? d.fmt(Number(v)) : `${String(v).replace('.', ',')}${d.un ? (d.un === '%' ? '%' : ' ' + d.un) : ''}`;
 
 function cartaoIndicadores(ex, { anterior, so = null } = {}) {
   const ind = ex.indicadores || {};
-  const lista = IND_SONO.filter((d) => ind[d.k] != null && ind[d.k] !== '' && (!so || so(d)));
+  const lista = IND_SONO.filter((d) => !d.so_form && ind[d.k] != null && ind[d.k] !== '' && (!so || so(d)));
   if (!lista.length) return null;
   return h('div', { class: 'ind-grade' }, lista.map((d) => {
     const v = ind[d.k], f = d.faixa && d.tipo !== 'texto' ? d.faixa(Number(v)) : null;
@@ -3173,6 +3231,7 @@ async function blocoSono(a, box) {
     ult.leitura && h('div', { class: 'comentario', style: 'margin:12px 0' }, h('strong', { style: 'display:block;margin-bottom:4px' }, 'O que o resultado quer dizer'), h('div', { class: 'pre' }, ult.leitura)),
     !ult.leitura && ult.conclusao && h('p', { style: 'margin:12px 0' }, h('strong', null, 'Conclusão do exame: '), ult.conclusao),
     cartaoIndicadores(ult, { anterior: ant, so: (d) => d.principal }),
+    graficosSono(ult),
     h('details', { class: 'guia', style: 'margin-top:12px' }, h('summary', null, 'Todos os indicadores'), cartaoIndicadores(ult, { anterior: ant })),
     exs.length > 1 && h('p', { class: 'mudo', style: 'font-size:12px;margin:8px 0 0' }, `${exs.length} exames registrados. A comparação mostra a diferença para o exame de ${fmtData(ant.data)}.`)));
 }
@@ -3193,6 +3252,9 @@ async function secaoExamesSono(a, box, recarregar) {
         el.value = ex?.indicadores?.[d.k] ?? ''; campos[d.k] = el;
         return h('label', null, `${d.rot}${d.un ? ` (${d.un})` : ''}`, el);
       }))));
+    const fcCampos = {};
+    const grupoFc = h('div', { class: 'ind-form-grupo' }, h('h4', null, 'Frequência cardíaca: % do tempo em cada faixa (histograma do laudo)'), h('div', { class: 'ind-form' },
+      FC_FAIXAS.map(([k, rot]) => { const el = h('input', { type: 'number', step: 'any', inputmode: 'decimal', placeholder: '%' }); el.value = ex?.indicadores?.fc_hist?.[k] ?? ''; fcCampos[k] = el; return h('label', null, `${rot} bpm (%)`, el); })));
     const conclusao = h('textarea', { rows: 2, placeholder: 'Ex.: Exame normal (IDO 3,1/hora), nas condições descritas.' }); conclusao.value = ex?.conclusao || '';
     const leitura = h('textarea', { rows: 4, placeholder: 'Escreva para o atleta, em linguagem simples: o que o resultado significa para o sono, a recuperação e os treinos, e o que ele deve fazer.' }); leitura.value = ex?.leitura || '';
     const arq = h('input', { type: 'file', accept: 'application/pdf,.pdf,image/*' });
@@ -3201,6 +3263,9 @@ async function secaoExamesSono(a, box, recarregar) {
       try {
         const indicadores = {};
         for (const d of IND_SONO) { const v = campos[d.k].value; if (v !== '') indicadores[d.k] = d.tipo === 'texto' ? v : Number(v); }
+        const fh = {}; for (const [k] of FC_FAIXAS) { const v = fcCampos[k].value; if (v !== '') fh[k] = Number(v); }
+        if (Object.keys(fh).length) indicadores.fc_hist = fh;
+        if (indicadores.ronco == null && ['ronco_baixo', 'ronco_medio', 'ronco_alto'].some((k) => indicadores[k] != null)) indicadores.ronco = ['ronco_baixo', 'ronco_medio', 'ronco_alto'].reduce((x, k) => x + (indicadores[k] || 0), 0);
         let documento_id = ex?.documento_id || null;
         const file = arq.files[0];
         if (file) {
@@ -3220,7 +3285,7 @@ async function secaoExamesSono(a, box, recarregar) {
       h('h2', null, ex ? 'Editar exame' : 'Registrar exame do sono'),
       h('p', { class: 'mudo' }, 'Copie os indicadores do laudo. Deixe em branco o que o exame não traz. O atleta vê os principais em Avaliação física, com a sua leitura.'),
       h('div', { class: 'grade' }, h('label', null, 'Data do exame', data), h('label', null, 'Tipo', tipo)),
-      grupos,
+      grupos, grupoFc,
       h('label', { style: 'display:block;margin-top:16px' }, 'Conclusão do laboratório', conclusao),
       h('label', { style: 'display:block;margin-top:12px' }, 'Sua leitura para o atleta', leitura),
       h('label', { style: 'display:block;margin-top:12px' }, ex?.documento_id ? 'Trocar o PDF do laudo (opcional)' : 'PDF do laudo', arq),
@@ -3239,7 +3304,7 @@ async function secaoExamesSono(a, box, recarregar) {
             h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); abrirForm(ex); } }, 'Editar'))),
         ex.leitura ? h('div', { class: 'comentario', style: 'margin:12px 0' }, h('strong', { style: 'display:block;margin-bottom:4px' }, 'Sua leitura para o atleta'), h('div', { class: 'pre' }, ex.leitura))
           : h('p', { class: 'alerta-box', style: 'margin:12px 0' }, 'Falta a sua leitura para o atleta. Sem ela, ele vê só os números.'),
-        cartaoIndicadores(ex, { anterior: exs[i + 1] }));
+        cartaoIndicadores(ex, { anterior: exs[i + 1] }), graficosSono(ex));
     }) : h('p', { class: 'mudo' }, 'Nenhum exame registrado ainda.'));
 }
 
