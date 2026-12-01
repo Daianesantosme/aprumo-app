@@ -1611,3 +1611,6 @@ svg.grafico .g-vazio { fill: #E6DFD6; }
 .gl-ler[data-lendo] .gl-ponto:not([hidden]) { opacity: 1; scale: 1; }
 .gl-ler[data-lendo] .gl-etiqueta { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .gl-guia, .gl-ponto, .gl-etiqueta { transition-duration: .16s; } }
+
+/* ---- v0.20 · escala: número e fundo mudam juntos (o hover só transicionava o fundo, e o texto virava branco antes) ---- */
+.escala span, .escala label:hover span { transition: background-color .2s ease, color .2s ease; }
