@@ -143,6 +143,11 @@ Posso pedir acesso, correção ou exclusão dos meus dados a qualquer momento pe
 const S = { session: null, perfil: null, atleta: null };
 const $app = document.getElementById('app');
 const $topo = document.getElementById('topo');
+const CASCA_SALVA = 'aprumo_casca';
+try {
+  const c = JSON.parse(localStorage.getItem(CASCA_SALVA) || 'null');
+  if (c?.html) { $topo.innerHTML = c.html; document.body.classList.add(...c.classes); }
+} catch { /* sem armazenamento: abre sem a barra até o login responder */ }
 
 // ---------------------------------------------------------------------
 // Utilidades de DOM (todo texto entra como texto, nunca como HTML)
@@ -863,7 +868,7 @@ function desenhaTopo() {
   const links = navDe(p);
   document.body.classList.toggle('com-casca', !!S.session);
   document.body.classList.toggle('com-nav', links.length > 0);
-  if (!S.session) return;
+  if (!S.session) { try { localStorage.removeItem(CASCA_SALVA); } catch { /* ok */ } return; }
   const nome = p?.nome || S.session.user.email;
   const sair = async () => { await sb.auth.signOut(); location.hash = '#/'; };
   const item = ([k, l, ic]) => h('a', { href: '#/' + k, class: navAtivo(k) ? 'ativo' : '' }, icone(ic), h('span', null, l));
@@ -890,6 +895,7 @@ function desenhaTopo() {
       resto.length > 0 && mais));
   }
   const b = avisoInstalar(); if (b) $app.before(b);
+  try { localStorage.setItem(CASCA_SALVA, JSON.stringify({ html: $topo.innerHTML, classes: ['com-casca', ...(links.length ? ['com-nav'] : [])] })); } catch { /* ok */ }
 }
 
 // ---- Tabelas no celular: cada célula recebe o nome da coluna (o CSS empilha as linhas como cartões).
@@ -1258,8 +1264,8 @@ async function adminAtletas() {
   if (rota()[1] === 'convidar') convite.style.display = 'block';
   const ativos = lista.filter((a) => a.status === 'ativo').length;
   let filtro = 'todos', busca = '';
-  const oauth = intervalsOAuth();
-  const semRelogio = (a) => a.status === 'ativo' && !a.intervals_conectado_em && a.relogio !== 'nenhum';
+  const oauth = true; // coluna e filtro valem nos dois modos (login ou ID informado)
+  const semRelogio = (a) => a.status === 'ativo' && !relogioLigado(a) && a.relogio !== 'nenhum';
   const tabela = h('div');
   const filtros = h('div');
   const desenha = () => {
@@ -1272,7 +1278,7 @@ async function adminAtletas() {
       h('tbody', null, vis.map((a) => h('tr', { class: 'click', onclick: () => (location.hash = `#/a/${a.id}`) },
         h('td', null, h('span', { class: 'quem-linha' }, h('span', { class: 'avatar g36' }, iniciais(a.nome)), h('strong', null, a.nome))),
         h('td', { class: 'mudo' }, PLANOS[a.plano] || '—'), h('td', { class: 'mudo' }, MODALIDADES[a.modalidade] || '—'),
-        oauth && h('td', { class: 'mudo', style: 'white-space:nowrap' }, a.intervals_conectado_em ? pontoTexto(['var(--verde)', 'Conectado']) : a.relogio === 'nenhum' ? 'Não usa' : a.status === 'ativo' ? 'Não conectado' : '—'),
+        oauth && h('td', { class: 'mudo', style: 'white-space:nowrap' }, relogioLigado(a) ? pontoTexto(['var(--verde)', intervalsOAuth() ? 'Conectado' : 'ID informado']) : a.relogio === 'nenhum' ? 'Não usa' : a.status === 'ativo' ? 'Não conectado' : '—'),
         h('td', null, pontoTexto(statusAtleta(a)))))))
       : vazio(filtro === 'semrelogio' ? 'Todos os atletas ativos já conectaram o relógio.' : lista.length ? 'Nenhum atleta com esse filtro.' : 'Nenhum atleta cadastrado ainda.'));
     // lembrete pronto para mandar a quem falta conectar
@@ -3051,7 +3057,7 @@ async function atletaInicio(a, corpo) {
     !a.entrevista_em && itemLista({ avatar: false, titulo: 'Sua entrevista de perfil', sub: qok ? 'É nela que o seu planejamento começa. Escolha um horário com a Daiane.' : 'Antes de agendar, responda os dois questionários de perfil. Levam uns 10 minutos.',
       acao: qok ? h('a', { class: 'botao mini', href: LINK_AGENDA, target: '_blank', rel: 'noopener' }, 'Agendar entrevista') : h('a', { class: 'botao mini', href: '#/eu/questionarios' }, 'Responder questionários') }),
     (dias == null || dias >= 7) && itemLista({ avatar: false, titulo: 'Check-in da semana', sub: dias == null ? 'Faça o seu primeiro check-in. Leva 1 minuto.' : `O último foi há ${dias} dias.`, acao: h('a', { class: 'botao sec mini', href: '#/eu/checkin' }, 'Fazer check-in') }),
-    intervalsOAuth() && !a.intervals_conectado_em && a.relogio !== 'nenhum' && itemLista({ avatar: false, titulo: 'Conecte o seu relógio', sub: 'As suas atividades passam a aparecer ao lado de cada treino, para você e para a equipe. São 3 passos, uma vez só.', acao: h('a', { class: 'botao mini', href: '#/eu/relogio' }, 'Conectar') }),
+    !relogioLigado(a) && a.relogio !== 'nenhum' && itemLista({ avatar: false, titulo: 'Conecte o seu relógio', sub: `A equipe passa a acompanhar o que você registra no relógio. São ${intervalsOAuth() ? 3 : 4} passos, uma vez só.`, acao: h('a', { class: 'botao mini', href: '#/eu/relogio' }, 'Conectar') }),
     diag && itemLista({ avatar: false, titulo: SLOTS_PDF.diagnostico.titulo, sub: 'O seu perfil de performance e as orientações para este ciclo.', acao: h('button', { class: 'sec mini', onclick: () => abrirArquivo(diag) }, 'Abrir PDF') }),
   ].filter(Boolean);
   const lista = eq.data || [];
@@ -3939,7 +3945,10 @@ const linkIntervals = (id) => `https://intervals.icu/athlete/${id}/activities`;
 // Fica DESLIGADO até o app ser aprovado no intervals.icu e a função publicada; aí é só trocar para true.
 // Na prévia (modo dev) já aparece, com atividades fictícias.
 const INTERVALS_OAUTH_LIGADO = false;
-const intervalsOAuth = () => INTERVALS_OAUTH_LIGADO || modoDev();
+const demoManual = () => { try { return sessionStorage.getItem('demo_manual') === '1'; } catch { return false; } };
+const intervalsOAuth = () => INTERVALS_OAUTH_LIGADO || (modoDev() && !demoManual());
+// "ligado": pelo login (OAuth) quando está ativo; senão, quando o atleta já informou o ID
+const relogioLigado = (a) => (intervalsOAuth() ? !!a.intervals_conectado_em : !!a.intervals_id);
 const chamaIntervals = async (corpo) => {
   const { data, error } = await sb.functions.invoke('intervals', { body: corpo });
   if (error) { const e = new Error(error.message || 'intervals'); e.detalhe = data; throw e; }
@@ -3993,6 +4002,7 @@ function telaConectarRelogio(a, corpo) {
   const chave = 'relogio_passos_' + a.id;
   let feitos = {};
   try { feitos = JSON.parse(localStorage.getItem(chave) || '{}'); } catch { feitos = {}; }
+  if (!intervalsOAuth() && a.intervals_id) feitos[3] = true;
   // marca só o passo (sem redesenhar a tela, para não repetir a entrada)
   const marca = (n) => {
     feitos[n] = true;
@@ -4003,19 +4013,39 @@ function telaConectarRelogio(a, corpo) {
     li.querySelector('.rl-pular')?.remove();
   };
   const nomeRel = a.relogio && !['nenhum', 'outro'].includes(a.relogio) ? RELOGIOS[a.relogio] : 'o seu relógio';
+  const oauth = intervalsOAuth();
   const passo = (n, titulo, texto, acao) => h('li', { class: 'rl-passo' + (feitos[n] ? ' feito' : ''), 'data-n': n },
     h('span', { class: 'rl-num' }, feitos[n] ? icone('ok', 16) : String(n)),
     h('div', { class: 'rl-txt' }, h('h3', null, titulo), texto, acao && h('div', { class: 'rl-acao' }, acao)));
   const desenha = () => {
-    if (a.intervals_conectado_em) {
+    if (oauth && a.intervals_conectado_em) {
       poe(limpa(corpo), h('div', { class: 'card rl-ok' }, h('span', { class: 'rl-num feito' }, icone('ok', 16)),
         h('div', null, h('h3', null, 'Relógio conectado'), h('p', { class: 'mudo' }, 'As suas atividades aparecem ao lado de cada treino em Meu treino, para você e para a equipe.'),
           h('a', { class: 'botao mini', href: '#/eu/treino' }, 'Ver meu treino'))));
       return;
     }
     const bt = h('button', { onclick: () => conectarIntervals(bt) }, 'Conectar intervals.icu');
+    // modo manual: o atleta cola o ID aqui mesmo
+    const campoId = h('input', { type: 'text', placeholder: 'i123456', value: a.intervals_id || '', 'aria-label': 'Seu ID no intervals.icu', autocomplete: 'off', spellcheck: 'false' });
+    const salvo = h('p', { class: 'rl-salvo', hidden: !a.intervals_id }, a.intervals_id ? `ID salvo: ${a.intervals_id}` : '');
+    const salvaId = async (e) => {
+      e.preventDefault();
+      const id = normalizaIntervals(campoId.value);
+      if (!id) return toast('Confira o ID. Ele começa com "i" seguido de números, como i123456.', true);
+      await q(sb.from('atletas').update({ intervals_id: id }).eq('id', a.id));
+      a.intervals_id = id; campoId.value = id; salvo.textContent = `ID salvo: ${id}`; salvo.hidden = false;
+      marca(3); toast('ID salvo.');
+    };
+    const passo3 = oauth
+      ? passo(3, 'Autorize a Aprumo', h('p', { class: 'mudo' }, 'Toque abaixo, entre com a sua conta do intervals.icu e autorize. Você volta para cá sozinho.'), bt)
+      : passo(3, 'Cole aqui o seu ID do intervals.icu',
+        h('p', { class: 'mudo' }, 'No intervals.icu, em Settings, desça até Developer Settings: o Athlete ID é algo como i123456. Também dá para colar o link da sua página de atividades.'),
+        h('form', { class: 'rl-id', onsubmit: salvaId }, campoId, h('button', { type: 'submit', class: 'mini' }, 'Salvar ID'), salvo));
+    const passo4 = !oauth && passo(4, 'Adicione a Daiane como treinadora',
+      h('p', { class: 'mudo' }, 'Em intervals.icu/athletes, toque em Add coach, busque "Daiane Santos" e envie o pedido. Quando ela aceitar, a equipe passa a ver as suas atividades.'),
+      h('a', { class: 'botao sec mini', href: 'https://intervals.icu/athletes', target: '_blank', rel: 'noopener', onclick: () => marca(4) }, 'Abrir intervals.icu/athletes'));
     poe(limpa(corpo),
-      h('p', { class: 'rl-intro' }, 'Três passos, uma vez só. Depois disso, tudo o que você registrar no relógio aparece sozinho ao lado de cada treino da planilha, para você e para a equipe.'),
+      h('p', { class: 'rl-intro' }, `${oauth ? 'Três' : 'Quatro'} passos, uma vez só. Depois disso, tudo o que você registrar no relógio fica visível para a equipe acompanhar os seus treinos.`),
       h('ol', { class: 'rl-passos' },
         passo(1, 'Crie a sua conta no intervals.icu',
           h('p', { class: 'mudo' }, 'É grátis. O intervals.icu é a ponte entre o relógio e a Aprumo. Se você já tem conta, pule este passo.'),
@@ -4028,10 +4058,10 @@ function telaConectarRelogio(a, corpo) {
             h('p', null, 'Ligue direto o relógio, não o Strava. O Strava não deixa a equipe ver as suas atividades.'),
             SEM_CONEXAO_DIRETA.includes(a.relogio) && h('p', null, 'Se o seu relógio não aparece nas conexões do intervals.icu, fale com a Daiane pelo WhatsApp antes de seguir.')),
           h('a', { class: 'botao sec mini', href: 'https://intervals.icu/settings', target: '_blank', rel: 'noopener', onclick: () => marca(2) }, 'Abrir as configurações')),
-        passo(3, 'Autorize a Aprumo',
-          h('p', { class: 'mudo' }, 'Toque abaixo, entre com a sua conta do intervals.icu e autorize. Você volta para cá sozinho.'),
-          bt)),
-      h('p', { class: 'mudo rl-rodape' }, 'Você marca o que fez e comenta na planilha da Aprumo, como sempre. O relógio só mostra o que foi registrado. Dá para desconectar quando quiser, em Meu treino.'));
+        passo3, passo4),
+      h('p', { class: 'mudo rl-rodape' }, oauth
+        ? 'Você marca o que fez e comenta na planilha da Aprumo, como sempre. O relógio só mostra o que foi registrado. Dá para desconectar quando quiser, em Meu treino.'
+        : 'Você marca o que fez e comenta na planilha da Aprumo, como sempre. O relógio só mostra o que foi registrado. Para trocar o ID depois, use Meu perfil.'));
   };
   desenha();
 }
@@ -4075,8 +4105,8 @@ function cartaoRelogio(a, ehDono) {
       h('div', null, h('h3', { style: 'margin:0' }, 'Relógio e atividades'),
         h('div', { class: 'mudo' }, tem ? [a.relogio ? RELOGIOS[a.relogio] || a.relogio : 'Relógio não informado', a.intervals_id ? ` · intervals.icu ${a.intervals_id}` : ' · sem intervals.icu'].join('') : 'Conecte o seu relógio para a equipe acompanhar o que você fez.')),
       h('div', { class: 'linha' }, a.intervals_id && h('a', { class: 'botao sec mini', href: linkIntervals(a.intervals_id), target: '_blank', rel: 'noopener' }, 'Ver atividades'),
-        ehDono && h('a', { class: 'botao leve mini', href: '#/eu/perfil' }, tem ? 'Alterar' : 'Informar'))),
-    ehDono && guiaRelogio());
+        ehDono && (a.intervals_id ? h('a', { class: 'botao leve mini', href: '#/eu/perfil' }, 'Alterar') : h('a', { class: 'botao mini', href: '#/eu/relogio' }, 'Conectar')))),
+    ehDono && !a.intervals_id && h('p', { class: 'mudo', style: 'margin:12px 0 0;font-size:14px' }, 'Ainda não tem intervals.icu ou não ligou o relógio lá? ', h('a', { href: '#/eu/relogio' }, 'Siga o passo a passo'), ', são 4 passos.'));
 }
 
 // Imprimir / salvar PDF da seção atual (o navegador oferece "Salvar como PDF").

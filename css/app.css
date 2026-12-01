@@ -22,7 +22,12 @@ body {
 h1, h2, h3 { font-family: Fraunces, Georgia, serif; font-weight: 700; line-height: 1.2; margin: 0 0 .5em; }
 h1 { font-size: 1.7rem; } h2 { font-size: 1.3rem; } h3 { font-size: 1.05rem; }
 a { color: var(--terra); }
-.carregando { padding: 2rem; color: var(--cinza); }
+/* carregando: um spinner no centro da área de conteúdo (o texto fica só para leitor de tela) */
+#app:has(> .carregando) { position: relative; }
+.carregando { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; min-height: 240px; margin: 0; padding: 0; font-size: 0; color: transparent; }
+.carregando::before { content: ''; width: 32px; height: 32px; border-radius: 50%; border: 4px solid rgba(122, 51, 38, .16); border-top-color: var(--terra); animation: gira .8s linear infinite; }
+@keyframes gira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .carregando::before { animation-duration: 2.4s; } }
 
 /* Topo */
 #topo { background: var(--terra); color: #fff; position: sticky; top: 0; z-index: 10; padding-top: env(safe-area-inset-top); }
@@ -1681,3 +1686,10 @@ svg.grafico .g-vazio { fill: #E6DFD6; }
 /* título e introdução juntos (12px); cartões mais afastados do bloco de texto (32px) */
 #app:has(.rl-pagina) > .cabeca { margin-bottom: 12px; }
 .rl-pagina .rl-intro { margin-bottom: 32px; }
+
+/* conectar relógio, modo manual: campo do ID */
+.rl-id { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.rl-id input { flex: 1 1 160px; max-width: 240px; height: 40px; background: #fff; }
+.rl-salvo { flex-basis: 100%; margin: 4px 0 0; font-size: 14px; color: var(--verde); }
+/* primeira abertura (sem barra lateral salva): spinner no centro da tela */
+body:not(.com-casca) .carregando { position: fixed; inset: 0; }
