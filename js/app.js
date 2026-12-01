@@ -1774,16 +1774,22 @@ async function secaoMural(a, corpo) {
   const [recados, rels, docs, chks, provas] = await Promise.all([
     q(sb.from('recados').select('*').eq('atleta_id', a.id).order('criado_em', { ascending: false }).limit(100)),
     q(sb.from('relatorios').select('id,area,resumo,alertas,autor_nome,data_atendimento,criado_em').eq('atleta_id', a.id).gte('criado_em', desde)),
-    q(sb.from('documentos').select('id,titulo,tipo,enviado_por_nome,criado_em').eq('atleta_id', a.id).gte('criado_em', desde)),
+    q(sb.from('documentos').select('id,titulo,tipo,area,enviado_por_nome,criado_em').eq('atleta_id', a.id).gte('criado_em', desde)),
     q(sb.from('checkins').select('*').eq('atleta_id', a.id).gte('criado_em', desde)),
     q(sb.from('provas').select('id,nome,data,prioridade,funcao,resultado').eq('atleta_id', a.id)),
   ]);
+  // Para o profissional, o mural só mostra o que ele pode abrir e o que serve à área dele
+  // (alterações de planejamento ficam de fora: o que for relevante chega pelo direcionamento).
+  const ehProf = S.perfil.papel === 'profissional';
+  const abasOk = ehProf ? new Set(abasProfissional().map(([k]) => k)) : null;
+  const pode = (k) => !abasOk || abasOk.has(k);
+  const linkDoc = (r) => (r.area === 'sono' && ['laudo', 'exame'].includes(r.tipo) && pode('laudos')) ? 'laudos' : pode('documentos') ? 'documentos' : null;
   const itens = [
     ...recados.map((r) => ({ quando: r.criado_em, tipo: 'recado', r })),
-    ...rels.map((r) => ({ quando: r.criado_em, tipo: 'relatorio', r })),
-    ...docs.map((r) => ({ quando: r.criado_em, tipo: 'documento', r })),
-    ...chks.map((r) => ({ quando: r.criado_em, tipo: 'checkin', r })),
-    ...provas.filter((p) => p.data && p.data <= hoje() && p.data >= desde.slice(0, 10)).map((r) => ({ quando: r.data + 'T12:00:00', tipo: 'prova', r })),
+    ...rels.filter((r) => !ehProf || (pode('relatorios') && !['planejamento', 'mentoria', 'perfil'].includes(r.area))).map((r) => ({ quando: r.criado_em, tipo: 'relatorio', r })),
+    ...docs.filter((r) => !ehProf || linkDoc(r)).map((r) => ({ quando: r.criado_em, tipo: 'documento', r })),
+    ...(pode('checkins') ? chks : []).map((r) => ({ quando: r.criado_em, tipo: 'checkin', r })),
+    ...(pode('provas') ? provas : []).filter((p) => p.data && p.data <= hoje() && p.data >= desde.slice(0, 10)).map((r) => ({ quando: r.data + 'T12:00:00', tipo: 'prova', r })),
   ].sort((x, y) => (x.quando < y.quando ? 1 : -1));
   const txt = h('textarea', { rows: 3, placeholder: 'O que mudou, o que observar, o que combinar. Ex.: ajustei a carga da semana por causa do joelho esquerdo.' });
   const enviar = h('button', { onclick: async () => {
@@ -1821,7 +1827,7 @@ async function secaoMural(a, corpo) {
     const base = `#/a/${a.id}/`;
     if (tipo === 'relatorio') return linha('file', `Relatório de ${(AREAS[r.area] || r.area).toLowerCase()}${r.autor_nome ? ' · ' + r.autor_nome : ''}`, (r.resumo || '').slice(0, 180), base + 'relatorios', !!r.alertas,
       r.alertas && h('div', { class: 'mural-alerta' }, 'Alerta: ', r.alertas));
-    if (tipo === 'documento') return linha('clip', r.titulo, r.enviado_por_nome && `Documento enviado por ${r.enviado_por_nome}`, base + 'documentos');
+    if (tipo === 'documento') return linha('clip', r.titulo, r.enviado_por_nome && `Documento enviado por ${r.enviado_por_nome}`, base + (ehProf ? linkDoc(r) : 'documentos'));
     if (tipo === 'checkin') return linha('check', `Check-in do atleta${(r.dor ?? 0) >= 5 ? ' · dor ' + r.dor : ''}`, [`Sono ${r.sono ?? '–'}`, `energia ${r.energia ?? '–'}`, `motivação ${r.motivacao ?? '–'}`, `dor ${r.dor ?? '–'}`, r.comentario && `"${r.comentario}"`].filter(Boolean).join(' · '), base + 'checkins', (r.dor ?? 0) >= 5);
     if (tipo === 'prova') return linha('flag', `${r.nome}${funcaoDe(r) ? ' · ' + FUNCOES[funcaoDe(r)].toLowerCase() : ''}`, r.resultado ? 'Resultado: ' + r.resultado : 'Resultado ainda não registrado', base + 'provas');
     return null;
