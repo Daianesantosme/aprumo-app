@@ -19,7 +19,7 @@ const DB = {
   sessoes_treino: [
     { id: 'ss1', semana_id: 'sw1', atleta_id: 'a1', data: '2026-11-23', tipo: 'rodagem', descricao: 'Rodagem leve', volume: '8 km', intensidade: 'Z2', feito: true, comentario_atleta: 'Tranquilo.' },
     { id: 'ss2', semana_id: 'sw1', atleta_id: 'a1', data: '2026-11-25', tipo: 'intervalado', descricao: '15 min aquecimento + 6×1 km forte / 2 min trote', volume: '11 km', intensidade: 'ritmo 4:50', feito: true, comentario_atleta: 'Pesado no último tiro.' },
-    { id: 'ss3', semana_id: 'sw1', atleta_id: 'a1', data: '2026-11-27', tipo: 'forca', descricao: 'Fortalecimento (protocolo do fisio)', volume: '45 min', intensidade: '', feito: null },
+    { id: 'ss3', semana_id: 'sw1', atleta_id: 'a1', data: '2026-11-27', tipo: 'forca', descricao: 'Agachamento búlgaro 3×10, stiff unilateral 3×8, panturrilha em pé 3×15, prancha lateral 3×30 s', volume: '45 min', intensidade: '', feito: null },
     { id: 'ss4', semana_id: 'sw1', atleta_id: 'a1', data: '2026-11-28', tipo: 'longao', descricao: 'Longão em trilha leve, sem descida técnica', volume: '14 km', intensidade: 'Z2', feito: null },
   ],
   provas_catalogo: [

@@ -1726,3 +1726,42 @@ button.presc-dia { cursor: pointer; }
 .coment-prova { margin-top: 12px; }
 .coment-form textarea, .coment-form input { width: 100%; background: #fff; }
 .coment-form textarea { margin-top: 8px; }
+/* vídeos de execução dos exercícios */
+.exec-lista { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.exec-bt { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 10px; border: 0; border-radius: 999px; background: var(--fundo); color: var(--terra); font-size: 13px; font-weight: 600; cursor: pointer; }
+.exec-bt:hover { background: rgba(122, 51, 38, .1); }
+.exec-bt .ic { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--terra); color: #fff; }
+.exec-bt .ic svg { margin-left: 1px; }
+.modal-video { width: min(720px, 100%); }
+.video-quadro { position: relative; aspect-ratio: 16 / 9; margin-top: 8px; border-radius: 16px; overflow: hidden; background: #1E1A17; }
+.video-quadro iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.modal .video-credito { margin-top: 12px; font-size: 13px; color: var(--cinza); }
+
+/* impressão: folha arrumada, com a marca no topo e os detalhes abertos */
+@media print {
+  @page { size: A4; margin: 16mm 14mm 18mm; }
+  html, body, body.com-casca { background: #fff !important; }
+  body { color: #1E1A17; font-size: 12px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .cabecalho-impressao { display: flex !important; justify-content: space-between; align-items: flex-end; gap: 24px; margin: 0 0 24px; padding: 0 0 12px; border-bottom: 2px solid var(--terra); font-size: 12px; }
+  .imp-marca { font-family: Fraunces, Georgia, serif; font-size: 22px; font-weight: 700; color: var(--terra); line-height: 1; }
+  .imp-marca span { color: var(--dourado); }
+  .imp-info { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; }
+  .imp-info strong { font-size: 14px; }
+  .imp-info span { color: var(--cinza); }
+  main#app h1 { font-size: 24px; }
+  main#app .cabeca { margin-bottom: 16px; }
+  main#app .bloco-tit { margin-top: 0; }
+  main#app h2 { font-size: 16px; margin-top: 24px; }
+  h1, h2, h3, .bloco-tit, .rel-tit { break-after: avoid; }
+  .item, .card, .tile, tr, .alerta-box, .briefing-box { break-inside: avoid; }
+  /* detalhes: abertos e sem o "Ver detalhes" */
+  main#app details.rel-det, main#app details.tabela-dados { display: block !important; }
+  main#app details.rel-det > summary, main#app details.tabela-dados > summary { display: none !important; }
+  .rel-det { margin-top: 12px; padding: 12px 16px; border-radius: 12px; background: var(--fundo); }
+  .rel-det > div:first-of-type { margin-top: 0 !important; }
+  .rel-txt { font-size: 13px; }
+  /* ações da tela não vão para o papel */
+  a.acao, .docs-acoes, .rel-meta a, .novo-txt, .exec-lista, .icone-bt { display: none !important; }
+  .tabela.docs th:last-child, .tabela.docs td:last-child { display: none; }
+  .tabela th { color: var(--cinza); font-weight: 500; }
+}

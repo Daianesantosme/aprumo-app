@@ -239,7 +239,7 @@ const vazio = (txt) => h('p', { class: 'vazio' }, txt);
 const opcoes = (obj) => Object.entries(obj);
 const seguroHttps = (u) => (typeof u === 'string' && u.startsWith('https://') ? u : null);
 
-const ICONES = {"seta": ["M5 12h14m0 0-7-7m7 7-7 7"], "ok": ["M20 6 9 17l-5-5"], "clock": ["M12 6v6l4 2m6-2c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2s10 4.477 10 10Z"], "info": ["M12 16v-4m0-4h.01M22 12c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2s10 4.477 10 10Z"], "abrir": ["M7 17 17 7m0 0H7m10 0v10"], "search": ["m21 21-3.5-3.5m2.5-6a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0Z"], "printer": ["M18 7V5.2c0-1.12 0-1.68-.218-2.108a2 2 0 0 0-.874-.874C16.48 2 15.92 2 14.8 2H9.2c-1.12 0-1.68 0-2.108.218a2 2 0 0 0-.874.874C6 3.52 6 4.08 6 5.2V7m0 11c-.93 0-1.395 0-1.776-.102a3 3 0 0 1-2.122-2.121C2 15.395 2 14.93 2 14v-2.2c0-1.68 0-2.52.327-3.162a3 3 0 0 1 1.311-1.311C4.28 7 5.12 7 6.8 7h10.4c1.68 0 2.52 0 3.162.327a3 3 0 0 1 1.311 1.311C22 9.28 22 10.12 22 11.8V14c0 .93 0 1.395-.102 1.777a3 3 0 0 1-2.122 2.12C19.395 18 18.93 18 18 18m-3-7.5h3M9.2 22h5.6c1.12 0 1.68 0 2.108-.218a2 2 0 0 0 .874-.874C18 20.48 18 19.92 18 18.8v-1.6c0-1.12 0-1.68-.218-2.108a2 2 0 0 0-.874-.874C16.48 14 15.92 14 14.8 14H9.2c-1.12 0-1.68 0-2.108.218a2 2 0 0 0-.874.874C6 15.52 6 16.08 6 17.2v1.6c0 1.12 0 1.68.218 2.108a2 2 0 0 0 .874.874C7.52 22 8.08 22 9.2 22Z"], "edit": ["m18 10-4-4M2.5 21.5l3.384-.376c.414-.046.62-.069.814-.131a2 2 0 0 0 .485-.234c.17-.111.317-.259.61-.553L21 7a2.828 2.828 0 1 0-4-4L3.794 16.206c-.294.294-.442.442-.553.611a2 2 0 0 0-.234.485c-.062.193-.085.4-.131.814L2.5 21.5Z"], "trash": ["M16 6v-.8c0-1.12 0-1.68-.218-2.108a2 2 0 0 0-.874-.874C14.48 2 13.92 2 12.8 2h-1.6c-1.12 0-1.68 0-2.108.218a2 2 0 0 0-.874.874C8 3.52 8 4.08 8 5.2V6m2 5.5v5m4-5v5M3 6h18m-2 0v11.2c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C16.72 22 15.88 22 14.2 22H9.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C5 19.72 5 18.88 5 17.2V6"], "chevron-right": ["m9 18 6-6-6-6"], "upload": ["M21 15v1.2c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C18.72 21 17.88 21 16.2 21H7.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C3 18.72 3 17.88 3 16.2V15m14-7-5-5m0 0L7 8m5-5v12"], "download": ["M21 15v1.2c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C18.72 21 17.88 21 16.2 21H7.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C3 18.72 3 17.88 3 16.2V15m14-5-5 5m0 0-5-5m5 5V3"], "home": ["M9 21v-7.4c0-.56 0-.84.109-1.054a1 1 0 0 1 .437-.437C9.76 12 10.04 12 10.6 12h2.8c.56 0 .84 0 1.054.109a1 1 0 0 1 .437.437C15 12.76 15 13.04 15 13.6V21M11.018 2.764 4.235 8.039c-.453.353-.68.53-.843.75a2 2 0 0 0-.318.65C3 9.704 3 9.991 3 10.565V17.8c0 1.12 0 1.68.218 2.108a2 2 0 0 0 .874.874C4.52 21 5.08 21 6.2 21h11.6c1.12 0 1.68 0 2.108-.218a2 2 0 0 0 .874-.874C21 19.48 21 18.92 21 17.8v-7.235c0-.574 0-.861-.074-1.126a2.002 2.002 0 0 0-.318-.65c-.163-.22-.39-.397-.843-.75l-6.783-5.275c-.351-.273-.527-.41-.72-.462a1 1 0 0 0-.523 0c-.194.052-.37.189-.721.462Z"], "users": ["M22 21v-2a4.002 4.002 0 0 0-3-3.874M15.5 3.291a4.001 4.001 0 0 1 0 7.418M17 21c0-1.864 0-2.796-.305-3.53a4 4 0 0 0-2.164-2.165C13.796 15 12.864 15 11 15H8c-1.864 0-2.796 0-3.53.305a4 4 0 0 0-2.166 2.164C2 18.204 2 19.136 2 21M13.5 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"], "user": ["M20 21c0-1.396 0-2.093-.172-2.661a4 4 0 0 0-2.667-2.667c-.568-.172-1.265-.172-2.661-.172h-5c-1.396 0-2.093 0-2.661.172a4 4 0 0 0-2.667 2.667C4 18.907 4 19.604 4 21M16.5 7.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z"], "calendar": ["M21 10H3m13-8v4M8 2v4m-.2 16h8.4c1.68 0 2.52 0 3.162-.327a3 3 0 0 0 1.311-1.311C21 19.72 21 18.88 21 17.2V8.8c0-1.68 0-2.52-.327-3.162a3 3 0 0 0-1.311-1.311C18.72 4 17.88 4 16.2 4H7.8c-1.68 0-2.52 0-3.162.327a3 3 0 0 0-1.311 1.311C3 6.28 3 7.12 3 8.8v8.4c0 1.68 0 2.52.327 3.162a3 3 0 0 0 1.311 1.311C5.28 22 6.12 22 7.8 22Z"], "trend": ["m22 7-7.869 7.869c-.396.396-.594.594-.822.668a1 1 0 0 1-.618 0c-.228-.074-.426-.272-.822-.668L9.13 12.13c-.396-.396-.594-.594-.822-.668a1 1 0 0 0-.618 0c-.228.074-.426.272-.822.668L2 17M22 7h-7m7 0v7"], "flag": ["M14.111 6.722h6.03c.447 0 .67 0 .801.094a.5.5 0 0 1 .205.348c.019.16-.09.356-.307.747l-1.47 2.645c-.079.142-.118.213-.133.288a.499.499 0 0 0 0 .201c.015.075.054.146.133.288l1.47 2.645c.217.391.326.587.307.747a.5.5 0 0 1-.205.348c-.13.094-.354.094-.802.094h-7.596c-.56 0-.84 0-1.053-.11a1 1 0 0 1-.438-.436c-.109-.214-.109-.494-.109-1.054v-2.623M7.25 21.5 3.028 4.611m1.583 6.333h7.9c.56 0 .84 0 1.054-.109a1 1 0 0 0 .437-.437c.11-.213.11-.493.11-1.054V4.1c0-.56 0-.84-.11-1.054a1 1 0 0 0-.437-.437c-.214-.109-.494-.109-1.054-.109H4.55c-.698 0-1.048 0-1.286.145a1 1 0 0 0-.438.56c-.082.267.003.605.172 1.283l1.614 6.456Z"], "menu": ["M3 12h18M3 6h18M3 18h18"], "bell": ["M9.354 21c.705.622 1.632 1 2.646 1s1.94-.378 2.646-1M18 8A6 6 0 1 0 6 8c0 3.09-.78 5.206-1.65 6.605-.735 1.18-1.102 1.771-1.089 1.936.015.182.054.252.2.36.133.099.732.099 1.928.099H18.61c1.196 0 1.795 0 1.927-.098.147-.11.186-.179.2-.361.014-.165-.353-.755-1.088-1.936C18.78 13.206 18 11.09 18 8Z"], "logout": ["m16 17 5-5m0 0-5-5m5 5H9m0-9H7.8c-1.68 0-2.52 0-3.162.327a3 3 0 0 0-1.311 1.311C3 5.28 3 6.12 3 7.8v8.4c0 1.68 0 2.52.327 3.162a3 3 0 0 0 1.311 1.311C5.28 21 6.12 21 7.8 21H9"], "plus": ["M12 5v14m-7-7h14"], "check": ["m7.5 12 3 3 6-6m5.5 3c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2s10 4.477 10 10Z"], "clipboard": ["M16 4c.93 0 1.395 0 1.776.102a3 3 0 0 1 2.122 2.122C20 6.605 20 7.07 20 8v9.2c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C17.72 22 16.88 22 15.2 22H8.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C4 19.72 4 18.88 4 17.2V8c0-.93 0-1.395.102-1.776a3 3 0 0 1 2.122-2.122C6.605 4 7.07 4 8 4m1 11 2 2 4.5-4.5M9.6 6h4.8c.56 0 .84 0 1.054-.109a1 1 0 0 0 .437-.437C16 5.24 16 4.96 16 4.4v-.8c0-.56 0-.84-.109-1.054a1 1 0 0 0-.437-.437C15.24 2 14.96 2 14.4 2H9.6c-.56 0-.84 0-1.054.109a1 1 0 0 0-.437.437C8 2.76 8 3.04 8 3.6v.8c0 .56 0 .84.109 1.054a1 1 0 0 0 .437.437C8.76 6 9.04 6 9.6 6Z"], "file": ["M14 11H8m2 4H8m8-8H8m12-.2v10.4c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C17.72 22 16.88 22 15.2 22H8.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C4 19.72 4 18.88 4 17.2V6.8c0-1.68 0-2.52.327-3.162a3 3 0 0 1 1.311-1.311C6.28 2 7.12 2 8.8 2h6.4c1.68 0 2.52 0 3.162.327a3 3 0 0 1 1.311 1.311C20 4.28 20 5.12 20 6.8Z"], "activity": ["M22 12h-4l-3 9L9 3l-3 9H2"], "target": ["M16 8V5l3-3 1 2 2 1-3 3h-3Zm0 0-4 4m10 0c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2m5 10a5 5 0 1 1-5-5"], "clip": ["m21.152 10.9-9.015 9.015a5.25 5.25 0 0 1-7.425-7.425l9.016-9.015a3.5 3.5 0 1 1 4.95 4.95l-8.662 8.662a1.75 1.75 0 1 1-2.475-2.475l7.601-7.602"], "chevron": ["m6 9 6 6 6-6"], "x": ["M18 6 6 18M6 6l12 12"], "talher": ["M7 2v20M4 2v6a3 3 0 0 0 6 0V2M17 22V2c-1.7 0-3 2.2-3 5.5S15.3 12 17 12"], "halter": ["M6 6v12M18 6v12M3 9.5v5M21 9.5v5M6 12h12"]};
+const ICONES = {"seta": ["M5 12h14m0 0-7-7m7 7-7 7"], "ok": ["M20 6 9 17l-5-5"], "clock": ["M12 6v6l4 2m6-2c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2s10 4.477 10 10Z"], "info": ["M12 16v-4m0-4h.01M22 12c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2s10 4.477 10 10Z"], "abrir": ["M7 17 17 7m0 0H7m10 0v10"], "search": ["m21 21-3.5-3.5m2.5-6a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0Z"], "printer": ["M18 7V5.2c0-1.12 0-1.68-.218-2.108a2 2 0 0 0-.874-.874C16.48 2 15.92 2 14.8 2H9.2c-1.12 0-1.68 0-2.108.218a2 2 0 0 0-.874.874C6 3.52 6 4.08 6 5.2V7m0 11c-.93 0-1.395 0-1.776-.102a3 3 0 0 1-2.122-2.121C2 15.395 2 14.93 2 14v-2.2c0-1.68 0-2.52.327-3.162a3 3 0 0 1 1.311-1.311C4.28 7 5.12 7 6.8 7h10.4c1.68 0 2.52 0 3.162.327a3 3 0 0 1 1.311 1.311C22 9.28 22 10.12 22 11.8V14c0 .93 0 1.395-.102 1.777a3 3 0 0 1-2.122 2.12C19.395 18 18.93 18 18 18m-3-7.5h3M9.2 22h5.6c1.12 0 1.68 0 2.108-.218a2 2 0 0 0 .874-.874C18 20.48 18 19.92 18 18.8v-1.6c0-1.12 0-1.68-.218-2.108a2 2 0 0 0-.874-.874C16.48 14 15.92 14 14.8 14H9.2c-1.12 0-1.68 0-2.108.218a2 2 0 0 0-.874.874C6 15.52 6 16.08 6 17.2v1.6c0 1.12 0 1.68.218 2.108a2 2 0 0 0 .874.874C7.52 22 8.08 22 9.2 22Z"], "edit": ["m18 10-4-4M2.5 21.5l3.384-.376c.414-.046.62-.069.814-.131a2 2 0 0 0 .485-.234c.17-.111.317-.259.61-.553L21 7a2.828 2.828 0 1 0-4-4L3.794 16.206c-.294.294-.442.442-.553.611a2 2 0 0 0-.234.485c-.062.193-.085.4-.131.814L2.5 21.5Z"], "trash": ["M16 6v-.8c0-1.12 0-1.68-.218-2.108a2 2 0 0 0-.874-.874C14.48 2 13.92 2 12.8 2h-1.6c-1.12 0-1.68 0-2.108.218a2 2 0 0 0-.874.874C8 3.52 8 4.08 8 5.2V6m2 5.5v5m4-5v5M3 6h18m-2 0v11.2c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C16.72 22 15.88 22 14.2 22H9.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C5 19.72 5 18.88 5 17.2V6"], "chevron-right": ["m9 18 6-6-6-6"], "upload": ["M21 15v1.2c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C18.72 21 17.88 21 16.2 21H7.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C3 18.72 3 17.88 3 16.2V15m14-7-5-5m0 0L7 8m5-5v12"], "download": ["M21 15v1.2c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C18.72 21 17.88 21 16.2 21H7.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C3 18.72 3 17.88 3 16.2V15m14-5-5 5m0 0-5-5m5 5V3"], "home": ["M9 21v-7.4c0-.56 0-.84.109-1.054a1 1 0 0 1 .437-.437C9.76 12 10.04 12 10.6 12h2.8c.56 0 .84 0 1.054.109a1 1 0 0 1 .437.437C15 12.76 15 13.04 15 13.6V21M11.018 2.764 4.235 8.039c-.453.353-.68.53-.843.75a2 2 0 0 0-.318.65C3 9.704 3 9.991 3 10.565V17.8c0 1.12 0 1.68.218 2.108a2 2 0 0 0 .874.874C4.52 21 5.08 21 6.2 21h11.6c1.12 0 1.68 0 2.108-.218a2 2 0 0 0 .874-.874C21 19.48 21 18.92 21 17.8v-7.235c0-.574 0-.861-.074-1.126a2.002 2.002 0 0 0-.318-.65c-.163-.22-.39-.397-.843-.75l-6.783-5.275c-.351-.273-.527-.41-.72-.462a1 1 0 0 0-.523 0c-.194.052-.37.189-.721.462Z"], "users": ["M22 21v-2a4.002 4.002 0 0 0-3-3.874M15.5 3.291a4.001 4.001 0 0 1 0 7.418M17 21c0-1.864 0-2.796-.305-3.53a4 4 0 0 0-2.164-2.165C13.796 15 12.864 15 11 15H8c-1.864 0-2.796 0-3.53.305a4 4 0 0 0-2.166 2.164C2 18.204 2 19.136 2 21M13.5 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"], "user": ["M20 21c0-1.396 0-2.093-.172-2.661a4 4 0 0 0-2.667-2.667c-.568-.172-1.265-.172-2.661-.172h-5c-1.396 0-2.093 0-2.661.172a4 4 0 0 0-2.667 2.667C4 18.907 4 19.604 4 21M16.5 7.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z"], "calendar": ["M21 10H3m13-8v4M8 2v4m-.2 16h8.4c1.68 0 2.52 0 3.162-.327a3 3 0 0 0 1.311-1.311C21 19.72 21 18.88 21 17.2V8.8c0-1.68 0-2.52-.327-3.162a3 3 0 0 0-1.311-1.311C18.72 4 17.88 4 16.2 4H7.8c-1.68 0-2.52 0-3.162.327a3 3 0 0 0-1.311 1.311C3 6.28 3 7.12 3 8.8v8.4c0 1.68 0 2.52.327 3.162a3 3 0 0 0 1.311 1.311C5.28 22 6.12 22 7.8 22Z"], "trend": ["m22 7-7.869 7.869c-.396.396-.594.594-.822.668a1 1 0 0 1-.618 0c-.228-.074-.426-.272-.822-.668L9.13 12.13c-.396-.396-.594-.594-.822-.668a1 1 0 0 0-.618 0c-.228.074-.426.272-.822.668L2 17M22 7h-7m7 0v7"], "flag": ["M14.111 6.722h6.03c.447 0 .67 0 .801.094a.5.5 0 0 1 .205.348c.019.16-.09.356-.307.747l-1.47 2.645c-.079.142-.118.213-.133.288a.499.499 0 0 0 0 .201c.015.075.054.146.133.288l1.47 2.645c.217.391.326.587.307.747a.5.5 0 0 1-.205.348c-.13.094-.354.094-.802.094h-7.596c-.56 0-.84 0-1.053-.11a1 1 0 0 1-.438-.436c-.109-.214-.109-.494-.109-1.054v-2.623M7.25 21.5 3.028 4.611m1.583 6.333h7.9c.56 0 .84 0 1.054-.109a1 1 0 0 0 .437-.437c.11-.213.11-.493.11-1.054V4.1c0-.56 0-.84-.11-1.054a1 1 0 0 0-.437-.437c-.214-.109-.494-.109-1.054-.109H4.55c-.698 0-1.048 0-1.286.145a1 1 0 0 0-.438.56c-.082.267.003.605.172 1.283l1.614 6.456Z"], "menu": ["M3 12h18M3 6h18M3 18h18"], "bell": ["M9.354 21c.705.622 1.632 1 2.646 1s1.94-.378 2.646-1M18 8A6 6 0 1 0 6 8c0 3.09-.78 5.206-1.65 6.605-.735 1.18-1.102 1.771-1.089 1.936.015.182.054.252.2.36.133.099.732.099 1.928.099H18.61c1.196 0 1.795 0 1.927-.098.147-.11.186-.179.2-.361.014-.165-.353-.755-1.088-1.936C18.78 13.206 18 11.09 18 8Z"], "logout": ["m16 17 5-5m0 0-5-5m5 5H9m0-9H7.8c-1.68 0-2.52 0-3.162.327a3 3 0 0 0-1.311 1.311C3 5.28 3 6.12 3 7.8v8.4c0 1.68 0 2.52.327 3.162a3 3 0 0 0 1.311 1.311C5.28 21 6.12 21 7.8 21H9"], "plus": ["M12 5v14m-7-7h14"], "check": ["m7.5 12 3 3 6-6m5.5 3c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2s10 4.477 10 10Z"], "clipboard": ["M16 4c.93 0 1.395 0 1.776.102a3 3 0 0 1 2.122 2.122C20 6.605 20 7.07 20 8v9.2c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C17.72 22 16.88 22 15.2 22H8.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C4 19.72 4 18.88 4 17.2V8c0-.93 0-1.395.102-1.776a3 3 0 0 1 2.122-2.122C6.605 4 7.07 4 8 4m1 11 2 2 4.5-4.5M9.6 6h4.8c.56 0 .84 0 1.054-.109a1 1 0 0 0 .437-.437C16 5.24 16 4.96 16 4.4v-.8c0-.56 0-.84-.109-1.054a1 1 0 0 0-.437-.437C15.24 2 14.96 2 14.4 2H9.6c-.56 0-.84 0-1.054.109a1 1 0 0 0-.437.437C8 2.76 8 3.04 8 3.6v.8c0 .56 0 .84.109 1.054a1 1 0 0 0 .437.437C8.76 6 9.04 6 9.6 6Z"], "file": ["M14 11H8m2 4H8m8-8H8m12-.2v10.4c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C17.72 22 16.88 22 15.2 22H8.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C4 19.72 4 18.88 4 17.2V6.8c0-1.68 0-2.52.327-3.162a3 3 0 0 1 1.311-1.311C6.28 2 7.12 2 8.8 2h6.4c1.68 0 2.52 0 3.162.327a3 3 0 0 1 1.311 1.311C20 4.28 20 5.12 20 6.8Z"], "activity": ["M22 12h-4l-3 9L9 3l-3 9H2"], "target": ["M16 8V5l3-3 1 2 2 1-3 3h-3Zm0 0-4 4m10 0c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2m5 10a5 5 0 1 1-5-5"], "clip": ["m21.152 10.9-9.015 9.015a5.25 5.25 0 0 1-7.425-7.425l9.016-9.015a3.5 3.5 0 1 1 4.95 4.95l-8.662 8.662a1.75 1.75 0 1 1-2.475-2.475l7.601-7.602"], "chevron": ["m6 9 6 6 6-6"], "x": ["M18 6 6 18M6 6l12 12"], "talher": ["M7 2v20M4 2v6a3 3 0 0 0 6 0V2M17 22V2c-1.7 0-3 2.2-3 5.5S15.3 12 17 12"], "halter": ["M6 6v12M18 6v12M3 9.5v5M21 9.5v5M6 12h12"], "play": ["M6.5 4.98c0-.93 0-1.4.2-1.66a1 1 0 0 1 .73-.39c.33-.02.72.24 1.5.76l9.98 6.65c.64.43.96.64 1.07.91a1 1 0 0 1 0 .76c-.11.27-.43.48-1.07.91L8.93 19.57c-.78.52-1.17.78-1.5.76a1 1 0 0 1-.73-.39c-.2-.26-.2-.73-.2-1.66V4.98Z"]};
 function icone(nome, tam = 20) {
   const el = h('span', { class: 'ic', 'aria-hidden': 'true' });
   el.innerHTML = `<svg viewBox="0 0 24 24" width="${tam}" height="${tam}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${(ICONES[nome] || []).map((d) => `<path d="${d}"/>`).join('')}</svg>`;
@@ -4529,11 +4529,21 @@ function botaoImprimir(a, titulo) {
 }
 function imprimir(a, titulo) {
   document.querySelectorAll('.cabecalho-impressao').forEach((x) => x.remove());
-  const cab = h('div', { class: 'cabecalho-impressao' }, h('strong', null, 'Aprumo Endurance'), h('span', null, ` · ${titulo} · ${a.nome} · emitido em ${fmtData(hoje())}`));
+  const cab = h('div', { class: 'cabecalho-impressao' },
+    h('div', { class: 'imp-marca' }, h('span', null, '['), ' aprumo ', h('span', null, ']')),
+    h('div', { class: 'imp-info' }, h('strong', null, a.nome), h('span', null, `${titulo} · emitido em ${fmtDataCampo(hoje())}`)));
   $app.prepend(cab);
   const antes = document.title; document.title = `Aprumo - ${titulo} - ${a.nome}`;
   setTimeout(() => { window.print(); document.title = antes; cab.remove(); }, 50);
 }
+// na impressão (pelo botão ou Ctrl+P), os detalhes que ficam recolhidos na tela saem abertos
+const DETALHES_IMPRESSAO = 'details.rel-det, details.tabela-dados';
+let detalhesAbertosParaImprimir = [];
+window.addEventListener('beforeprint', () => {
+  detalhesAbertosParaImprimir = [...document.querySelectorAll(DETALHES_IMPRESSAO)].filter((d) => !d.open);
+  detalhesAbertosParaImprimir.forEach((d) => { d.open = true; });
+});
+window.addEventListener('afterprint', () => { detalhesAbertosParaImprimir.forEach((d) => { d.open = false; }); detalhesAbertosParaImprimir = []; });
 
 async function secaoTreino(a, corpo, idx, focoId) {
   const papel = S.perfil.papel;
@@ -4566,6 +4576,76 @@ async function secaoTreino(a, corpo, idx, focoId) {
 const fmtSemana = (ini) => { const fim = somaDias(ini, 6); const a = new Date(ini + 'T12:00:00'), b = new Date(fim + 'T12:00:00');
   const mes = (x) => x.toLocaleDateString('pt-BR', { month: 'long' });
   return a.getMonth() === b.getMonth() ? `${a.getDate()} a ${b.getDate()} de ${mes(b)}` : `${a.getDate()} de ${mes(a)} a ${b.getDate()} de ${mes(b)}`; };
+// ---- Vídeos de execução: quando a descrição da sessão cita um exercício desta lista, o atleta vê o vídeo ali mesmo.
+// termos: como o exercício costuma ser escrito (sem acento, minúsculo). Os mais específicos vêm antes dos gerais.
+const EXERCICIOS = [
+  { nome: 'Stiff unilateral', yt: 'SukcR7g9nNs', canal: 'Treino Correto', termos: ['stiff unilateral', 'stiff uni', 'rdl unilateral', 'terra romeno unilateral'] },
+  { nome: 'Levantamento terra romeno', yt: 'jSomWOwLiGE', canal: 'Miqueias Alves', termos: ['levantamento terra romeno', 'terra romeno', 'rdl'] },
+  { nome: 'Stiff', yt: 'JLMfQRiQZEk', canal: 'FisioPrev', termos: ['stiff'] },
+  { nome: 'Elevação pélvica unilateral', yt: '4AeXJJRhkMw', canal: 'FisioPrev', termos: ['elevacao pelvica unilateral', 'ponte unilateral', 'ponte de gluteo unilateral', 'ponte gluteo unilateral', 'hip thrust unilateral'] },
+  { nome: 'Elevação pélvica', yt: 'nwkXOSKGnQQ', canal: 'Smart Fit', termos: ['elevacao pelvica', 'elevacao de quadril', 'hip thrust', 'ponte de gluteo', 'ponte gluteo'] },
+  { nome: 'Agachamento búlgaro', yt: 'TAC-zKUv390', canal: 'FisioPrev', termos: ['agachamento bulgaro', 'bulgaro'] },
+  { nome: 'Agachamento com salto', yt: '5HqB1xSgmpQ', canal: 'Cortex Movement', termos: ['agachamento com salto', 'agachamento saltado', 'jump squat', 'squat jump'] },
+  { nome: 'Agachamento goblet', yt: 'ge1vdJRP0UA', canal: 'FisioPrev', termos: ['agachamento goblet', 'goblet', 'agachamento taca', 'agachamento frontal', 'agachamento livre', 'agachamento'] },
+  { nome: 'Afundo', yt: 'a9jxaXhoqUM', canal: 'FisioPrev', termos: ['afundo', 'afundos', 'lunge'] },
+  { nome: 'Subida no banco', yt: 'xbdG0bwaNCY', canal: 'Fit Nerdz', termos: ['subida no banco', 'subida no caixote', 'subida no step', 'step up', 'stepup'] },
+  { nome: 'Salto na caixa', yt: 'W_5X-uCccZU', canal: 'Bruno Leal', termos: ['salto na caixa', 'salto no caixote', 'box jump'] },
+  { nome: 'Pogo jumps', yt: 'iU-TKr4YesM', canal: 'RADCENTRE', termos: ['pogo jumps', 'pogo jump', 'pogo'] },
+  { nome: 'Flexão nórdica', yt: 'Q1uhiTjZDqs', canal: 'Rodrigo Zago', termos: ['flexao nordica', 'nordica', 'nordico', 'nordic'] },
+  { nome: 'Copenhagen (adutores)', yt: 'ooLEJ0xsUtc', canal: 'Pedro Andrade Carvalho', termos: ['prancha copenhagen', 'copenhagen', 'copenhague'] },
+  { nome: 'Panturrilha sentado', yt: 'qP9GavDpYmw', canal: 'Laércio Refundini', termos: ['panturrilha sentado', 'panturrilha sentada', 'gemeos sentado', 'soleo'] },
+  { nome: 'Panturrilha em pé unilateral', yt: 'tyk_RjXoYZs', canal: 'Treino Correto', termos: ['panturrilha', 'flexao plantar', 'elevacao de calcanhar', 'elevacao de calcanhares', 'gemeos'] },
+  { nome: 'Tibial anterior', yt: 'W_fAXat9FfU', canal: 'Smart Fit', termos: ['tibial anterior', 'tibial', 'dorsiflexao'] },
+  { nome: 'Ostra', yt: '38Ye34Yqk6s', canal: 'Dr. Robson Sitta', termos: ['ostra', 'clamshell'] },
+  { nome: 'Monster walk', yt: 'gOc7jRszakM', canal: 'The Active Life', termos: ['monster walk', 'caminhada lateral', 'marcha lateral'] },
+  { nome: 'Abdução de quadril deitado', yt: 'KPVqSIidJTQ', canal: 'Anna Menezes', termos: ['abducao de quadril', 'abducao'] },
+  { nome: 'Prancha lateral', yt: 'zt7PjySXWCw', canal: 'FisioPrev', termos: ['prancha lateral', 'side plank'] },
+  { nome: 'Prancha', yt: 'qNRqGqESAWU', canal: 'Leandro Twin', termos: ['prancha frontal', 'prancha ventral', 'prancha', 'plank'] },
+  { nome: 'Dead bug', yt: '0loS0bRNqfs', canal: 'Sarah Castro', termos: ['dead bug', 'deadbug', 'inseto morto'] },
+  { nome: 'Perdigueiro', yt: 'Nm8onc8ndVw', canal: 'Alan Batista', termos: ['perdigueiro', 'bird dog', 'birddog'] },
+  { nome: 'Leg press', yt: 'nY8UsiAqwds', canal: 'Leandro Twin', termos: ['leg press', 'legpress', 'leg 45'] },
+  { nome: 'Cadeira extensora', yt: 'el3oHblB5DM', canal: 'Leandro Twin', termos: ['cadeira extensora', 'extensora'] },
+  { nome: 'Mesa flexora', yt: '2-ULaRrQa7c', canal: 'Leandro Twin', termos: ['mesa flexora', 'cadeira flexora', 'flexora'] },
+];
+const semAcento = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+// exercícios citados no texto, na ordem em que aparecem; cada trecho do texto vale para um só exercício
+function exerciciosNoTexto(texto) {
+  let t = ' ' + semAcento(texto).replace(/[^a-z0-9]+/g, ' ') + ' ';
+  const achados = [];
+  for (const ex of EXERCICIOS) {
+    for (const termo of ex.termos) {
+      const alvo = ' ' + termo + ' ';
+      const i = t.indexOf(alvo);
+      if (i < 0) continue;
+      if (!achados.some((x) => x.ex === ex)) achados.push({ ex, i });
+      t = t.split(alvo).join(' ' + '#'.repeat(termo.length) + ' ');
+    }
+  }
+  return achados.sort((x, y) => x.i - y.i).map((x) => x.ex);
+}
+// janela com o vídeo (youtube-nocookie: sem cookies até a pessoa dar play)
+function verExecucao(ex) {
+  const antes = document.activeElement;
+  const fecha = () => { fundo.classList.add('saindo'); setTimeout(() => fundo.remove(), 180); document.removeEventListener('keydown', tecla, true); antes?.focus?.(); };
+  const btFechar = h('button', { type: 'button', class: 'leve', onclick: fecha }, 'Fechar');
+  const quadro = h('div', { class: 'video-quadro' });
+  quadro.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${ex.yt}?rel=0&playsinline=1" title="Execução: ${ex.nome}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+  const caixa = h('div', { class: 'modal modal-video', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'video-tit' },
+    h('h2', { id: 'video-tit' }, ex.nome), quadro,
+    h('p', { class: 'video-credito' }, `Vídeo de ${ex.canal}, no YouTube. Ficou alguma dúvida na execução? Fale com a equipe.`),
+    h('div', { class: 'modal-acoes' }, btFechar));
+  const fundo = h('div', { class: 'modal-fundo', onmousedown: (e) => { if (e.target === fundo) fecha(); } }, caixa);
+  const tecla = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fecha(); } };
+  document.addEventListener('keydown', tecla, true);
+  document.body.append(fundo);
+  btFechar.focus();
+}
+const botoesExecucao = (texto) => {
+  const lista = exerciciosNoTexto(texto);
+  return lista.length ? h('div', { class: 'exec-lista' }, lista.map((ex) =>
+    h('button', { type: 'button', class: 'exec-bt', onclick: () => verExecucao(ex), title: 'Ver a execução' }, icone('play', 12), ex.nome))) : null;
+};
+
 function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) {
   const card = h('div', { class: 'semana' });
   const previstas = sessoes.filter((x) => x.tipo !== 'descanso');
@@ -4595,6 +4675,7 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
         h('span', { class: 'data' }, h('b', null, String(dt.getDate()).padStart(2, '0')), DIAS[(dt.getDay() + 6) % 7].toLowerCase()),
         h('div', { class: 'item-txt' }, h('strong', null, TIPOS_TREINO[x.tipo] || x.tipo || 'Treino'),
           [x.descricao, x.volume, x.intensidade].filter(Boolean).length > 0 && h('div', { class: 'mudo pre', style: 'font-size:13px;margin-top:2px' }, [x.descricao, x.volume, x.intensidade].filter(Boolean).join(' · ')),
+          x.tipo !== 'descanso' && botoesExecucao(x.descricao),
           !ehDono && x.comentario_atleta && h('div', { style: 'font-size:14px;margin-top:6px' }, `"${x.comentario_atleta}"`),
           intervalsOAuth() && a.intervals_conectado_em && h('div', { class: 'atv-slot', 'data-data': x.data })),
         direita);
@@ -4628,6 +4709,7 @@ function formSemana(a, onde, sem, sessoes, aoSalvar) {
     h('div', { class: 'rolar', style: 'margin-top:1rem' }, h('table', { class: 'tabela' },
       h('thead', null, h('tr', null, ['Dia', 'Tipo', 'Treino', 'Volume', 'Intensidade'].map((t) => h('th', null, t)))),
       h('tbody', null, linhas.map((l) => h('tr', null, h('td', null, h('strong', null, l.d)), h('td', null, l.tipo), h('td', { style: 'min-width:240px' }, l.desc), h('td', null, l.vol), h('td', null, l.int)))))),
+    h('p', { class: 'ajuda', style: 'margin-top:8px' }, `Escreva o nome do exercício (ex.: agachamento búlgaro, stiff unilateral, prancha lateral) e o atleta vê o vídeo de execução ao lado. Com vídeo: ${EXERCICIOS.map((x) => x.nome.toLowerCase()).join(', ')}.`),
     h('div', { class: 'acoes' }, bt, h('button', { type: 'button', class: 'leve', onclick: aoSalvar }, 'Cancelar'),
       sem && h('button', { type: 'button', class: 'perigo', onclick: async () => { if (!await confirma('Apagar esta semana?')) return; await q(sb.from('semanas_treino').delete().eq('id', sem.id)); aoSalvar(); } }, 'Apagar semana')));
   f.addEventListener('submit', async (e) => {
