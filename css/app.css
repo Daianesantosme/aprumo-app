@@ -1617,3 +1617,5 @@ svg.grafico .g-vazio { fill: #E6DFD6; }
 
 /* ---- v0.20 · treino: data e título centralizados na vertical com o deslizar (e o comentário, quando aparece) ---- */
 @media (min-width: 900px) { .lista .item.rel-item.sessao { align-items: center; } }
+/* marcado continua marcado no hover: o hover só vale para os que ainda não foram escolhidos */
+.escala label:hover input:checked + span, .escala input:checked + span { background: var(--terra); color: #fff; }
