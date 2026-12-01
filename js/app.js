@@ -210,7 +210,7 @@ async function confirmaMacro(atletaId, v, idAtual) {
   if (v.funcao !== 'alvo' || !v.data) return true;
   const ano = v.data.slice(0, 4);
   const outras = (await q(sb.from('provas').select('id,nome,data,funcao,prioridade').eq('atleta_id', atletaId))).filter((x) => x.id !== idAtual && funcaoDe(x) === 'alvo' && (x.data || '').startsWith(ano));
-  return !outras.length || confirm(`Já existe prova-alvo em ${ano}: ${outras.map((x) => x.nome).join(', ')}. Duas macros na mesma temporada pedem um intervalo de recuperação bem definido entre elas. Salvar mesmo assim?`);
+  return !outras.length || await confirma(`Já existe prova-alvo em ${ano}: ${outras.map((x) => x.nome).join(', ')}. Duas macros na mesma temporada pedem um intervalo de recuperação bem definido entre elas.`, { titulo: 'Já existe uma prova-alvo nesta temporada', ok: 'Salvar mesmo assim', perigo: false });
 }
 const chipFuncao = (p) => { const f = funcaoDe(p); return f ? h('span', { class: 'chip funcao-' + f, title: FUNCAO_DESC[f] }, FUNCOES[f]) : null; };
 
@@ -234,12 +234,478 @@ const vazio = (txt) => h('p', { class: 'vazio' }, txt);
 const opcoes = (obj) => Object.entries(obj);
 const seguroHttps = (u) => (typeof u === 'string' && u.startsWith('https://') ? u : null);
 
+const ICONES = {"seta": ["M5 12h14m0 0-7-7m7 7-7 7"], "ok": ["M20 6 9 17l-5-5"], "clock": ["M12 6v6l4 2m6-2c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2s10 4.477 10 10Z"], "info": ["M12 16v-4m0-4h.01M22 12c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2s10 4.477 10 10Z"], "abrir": ["M7 17 17 7m0 0H7m10 0v10"], "search": ["m21 21-3.5-3.5m2.5-6a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0Z"], "printer": ["M18 7V5.2c0-1.12 0-1.68-.218-2.108a2 2 0 0 0-.874-.874C16.48 2 15.92 2 14.8 2H9.2c-1.12 0-1.68 0-2.108.218a2 2 0 0 0-.874.874C6 3.52 6 4.08 6 5.2V7m0 11c-.93 0-1.395 0-1.776-.102a3 3 0 0 1-2.122-2.121C2 15.395 2 14.93 2 14v-2.2c0-1.68 0-2.52.327-3.162a3 3 0 0 1 1.311-1.311C4.28 7 5.12 7 6.8 7h10.4c1.68 0 2.52 0 3.162.327a3 3 0 0 1 1.311 1.311C22 9.28 22 10.12 22 11.8V14c0 .93 0 1.395-.102 1.777a3 3 0 0 1-2.122 2.12C19.395 18 18.93 18 18 18m-3-7.5h3M9.2 22h5.6c1.12 0 1.68 0 2.108-.218a2 2 0 0 0 .874-.874C18 20.48 18 19.92 18 18.8v-1.6c0-1.12 0-1.68-.218-2.108a2 2 0 0 0-.874-.874C16.48 14 15.92 14 14.8 14H9.2c-1.12 0-1.68 0-2.108.218a2 2 0 0 0-.874.874C6 15.52 6 16.08 6 17.2v1.6c0 1.12 0 1.68.218 2.108a2 2 0 0 0 .874.874C7.52 22 8.08 22 9.2 22Z"], "edit": ["m18 10-4-4M2.5 21.5l3.384-.376c.414-.046.62-.069.814-.131a2 2 0 0 0 .485-.234c.17-.111.317-.259.61-.553L21 7a2.828 2.828 0 1 0-4-4L3.794 16.206c-.294.294-.442.442-.553.611a2 2 0 0 0-.234.485c-.062.193-.085.4-.131.814L2.5 21.5Z"], "trash": ["M16 6v-.8c0-1.12 0-1.68-.218-2.108a2 2 0 0 0-.874-.874C14.48 2 13.92 2 12.8 2h-1.6c-1.12 0-1.68 0-2.108.218a2 2 0 0 0-.874.874C8 3.52 8 4.08 8 5.2V6m2 5.5v5m4-5v5M3 6h18m-2 0v11.2c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C16.72 22 15.88 22 14.2 22H9.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C5 19.72 5 18.88 5 17.2V6"], "chevron-right": ["m9 18 6-6-6-6"], "upload": ["M21 15v1.2c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C18.72 21 17.88 21 16.2 21H7.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C3 18.72 3 17.88 3 16.2V15m14-7-5-5m0 0L7 8m5-5v12"], "download": ["M21 15v1.2c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C18.72 21 17.88 21 16.2 21H7.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C3 18.72 3 17.88 3 16.2V15m14-5-5 5m0 0-5-5m5 5V3"], "home": ["M9 21v-7.4c0-.56 0-.84.109-1.054a1 1 0 0 1 .437-.437C9.76 12 10.04 12 10.6 12h2.8c.56 0 .84 0 1.054.109a1 1 0 0 1 .437.437C15 12.76 15 13.04 15 13.6V21M11.018 2.764 4.235 8.039c-.453.353-.68.53-.843.75a2 2 0 0 0-.318.65C3 9.704 3 9.991 3 10.565V17.8c0 1.12 0 1.68.218 2.108a2 2 0 0 0 .874.874C4.52 21 5.08 21 6.2 21h11.6c1.12 0 1.68 0 2.108-.218a2 2 0 0 0 .874-.874C21 19.48 21 18.92 21 17.8v-7.235c0-.574 0-.861-.074-1.126a2.002 2.002 0 0 0-.318-.65c-.163-.22-.39-.397-.843-.75l-6.783-5.275c-.351-.273-.527-.41-.72-.462a1 1 0 0 0-.523 0c-.194.052-.37.189-.721.462Z"], "users": ["M22 21v-2a4.002 4.002 0 0 0-3-3.874M15.5 3.291a4.001 4.001 0 0 1 0 7.418M17 21c0-1.864 0-2.796-.305-3.53a4 4 0 0 0-2.164-2.165C13.796 15 12.864 15 11 15H8c-1.864 0-2.796 0-3.53.305a4 4 0 0 0-2.166 2.164C2 18.204 2 19.136 2 21M13.5 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"], "user": ["M20 21c0-1.396 0-2.093-.172-2.661a4 4 0 0 0-2.667-2.667c-.568-.172-1.265-.172-2.661-.172h-5c-1.396 0-2.093 0-2.661.172a4 4 0 0 0-2.667 2.667C4 18.907 4 19.604 4 21M16.5 7.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z"], "calendar": ["M21 10H3m13-8v4M8 2v4m-.2 16h8.4c1.68 0 2.52 0 3.162-.327a3 3 0 0 0 1.311-1.311C21 19.72 21 18.88 21 17.2V8.8c0-1.68 0-2.52-.327-3.162a3 3 0 0 0-1.311-1.311C18.72 4 17.88 4 16.2 4H7.8c-1.68 0-2.52 0-3.162.327a3 3 0 0 0-1.311 1.311C3 6.28 3 7.12 3 8.8v8.4c0 1.68 0 2.52.327 3.162a3 3 0 0 0 1.311 1.311C5.28 22 6.12 22 7.8 22Z"], "trend": ["m22 7-7.869 7.869c-.396.396-.594.594-.822.668a1 1 0 0 1-.618 0c-.228-.074-.426-.272-.822-.668L9.13 12.13c-.396-.396-.594-.594-.822-.668a1 1 0 0 0-.618 0c-.228.074-.426.272-.822.668L2 17M22 7h-7m7 0v7"], "flag": ["M14.111 6.722h6.03c.447 0 .67 0 .801.094a.5.5 0 0 1 .205.348c.019.16-.09.356-.307.747l-1.47 2.645c-.079.142-.118.213-.133.288a.499.499 0 0 0 0 .201c.015.075.054.146.133.288l1.47 2.645c.217.391.326.587.307.747a.5.5 0 0 1-.205.348c-.13.094-.354.094-.802.094h-7.596c-.56 0-.84 0-1.053-.11a1 1 0 0 1-.438-.436c-.109-.214-.109-.494-.109-1.054v-2.623M7.25 21.5 3.028 4.611m1.583 6.333h7.9c.56 0 .84 0 1.054-.109a1 1 0 0 0 .437-.437c.11-.213.11-.493.11-1.054V4.1c0-.56 0-.84-.11-1.054a1 1 0 0 0-.437-.437c-.214-.109-.494-.109-1.054-.109H4.55c-.698 0-1.048 0-1.286.145a1 1 0 0 0-.438.56c-.082.267.003.605.172 1.283l1.614 6.456Z"], "menu": ["M3 12h18M3 6h18M3 18h18"], "bell": ["M9.354 21c.705.622 1.632 1 2.646 1s1.94-.378 2.646-1M18 8A6 6 0 1 0 6 8c0 3.09-.78 5.206-1.65 6.605-.735 1.18-1.102 1.771-1.089 1.936.015.182.054.252.2.36.133.099.732.099 1.928.099H18.61c1.196 0 1.795 0 1.927-.098.147-.11.186-.179.2-.361.014-.165-.353-.755-1.088-1.936C18.78 13.206 18 11.09 18 8Z"], "logout": ["m16 17 5-5m0 0-5-5m5 5H9m0-9H7.8c-1.68 0-2.52 0-3.162.327a3 3 0 0 0-1.311 1.311C3 5.28 3 6.12 3 7.8v8.4c0 1.68 0 2.52.327 3.162a3 3 0 0 0 1.311 1.311C5.28 21 6.12 21 7.8 21H9"], "plus": ["M12 5v14m-7-7h14"], "check": ["m7.5 12 3 3 6-6m5.5 3c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2s10 4.477 10 10Z"], "clipboard": ["M16 4c.93 0 1.395 0 1.776.102a3 3 0 0 1 2.122 2.122C20 6.605 20 7.07 20 8v9.2c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C17.72 22 16.88 22 15.2 22H8.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C4 19.72 4 18.88 4 17.2V8c0-.93 0-1.395.102-1.776a3 3 0 0 1 2.122-2.122C6.605 4 7.07 4 8 4m1 11 2 2 4.5-4.5M9.6 6h4.8c.56 0 .84 0 1.054-.109a1 1 0 0 0 .437-.437C16 5.24 16 4.96 16 4.4v-.8c0-.56 0-.84-.109-1.054a1 1 0 0 0-.437-.437C15.24 2 14.96 2 14.4 2H9.6c-.56 0-.84 0-1.054.109a1 1 0 0 0-.437.437C8 2.76 8 3.04 8 3.6v.8c0 .56 0 .84.109 1.054a1 1 0 0 0 .437.437C8.76 6 9.04 6 9.6 6Z"], "file": ["M14 11H8m2 4H8m8-8H8m12-.2v10.4c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C17.72 22 16.88 22 15.2 22H8.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C4 19.72 4 18.88 4 17.2V6.8c0-1.68 0-2.52.327-3.162a3 3 0 0 1 1.311-1.311C6.28 2 7.12 2 8.8 2h6.4c1.68 0 2.52 0 3.162.327a3 3 0 0 1 1.311 1.311C20 4.28 20 5.12 20 6.8Z"], "activity": ["M22 12h-4l-3 9L9 3l-3 9H2"], "target": ["M16 8V5l3-3 1 2 2 1-3 3h-3Zm0 0-4 4m10 0c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2m5 10a5 5 0 1 1-5-5"], "clip": ["m21.152 10.9-9.015 9.015a5.25 5.25 0 0 1-7.425-7.425l9.016-9.015a3.5 3.5 0 1 1 4.95 4.95l-8.662 8.662a1.75 1.75 0 1 1-2.475-2.475l7.601-7.602"], "chevron": ["m6 9 6 6 6-6"], "x": ["M18 6 6 18M6 6l12 12"]};
+function icone(nome, tam = 20) {
+  const el = h('span', { class: 'ic', 'aria-hidden': 'true' });
+  el.innerHTML = `<svg viewBox="0 0 24 24" width="${tam}" height="${tam}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${(ICONES[nome] || []).map((d) => `<path d="${d}"/>`).join('')}</svg>`;
+  return el;
+}
+const iniciais = (nome = '') => nome.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('') || '·';
+
+// ---- Logos oficiais das provas (img/provas). escuro = logo clara, vai em bloco escuro.
+const LOGOS_PROVAS = [
+  [/\bwtr\b|world trail/i, 'wtr.png', true], [/paraty|utmb/i, 'paraty-utmb.png', false], [/la misi[oó]n/i, 'la-mision.png', true],
+  [/indomit/i, 'indomit.png', true], [/xterra/i, 'xterra-brasil.png', true], [/xc ?run/i, 'xc-run.png', true],
+  [/\bmons\b/i, 'mons-ultra-trail.svg', true], [/s[aã]o silvestre/i, 'sao-silvestre.svg', true],
+  [/maratona (do )?rio|rio marathon/i, 'maratona-do-rio.png', true], [/maratona (de |internacional de )?s[aã]o paulo|maratona sp|s[aã]o paulo.*marathon/i, 'maratona-sp.png', false],
+  [/porto alegre/i, 'maratona-porto-alegre.png', true], [/buenos aires.*(21|meia)|(21|meia).*buenos aires/i, 'maratona-buenos-aires-21k.png', true],
+  [/buenos aires/i, 'maratona-buenos-aires-42k.png', true], [/circuito das esta/i, 'circuito-das-estacoes.png', true], [/s[aã]o sebasti/i, 'corrida-sao-sebastiao.png', false],
+];
+function logoProva(nome = '', tam = 56) {
+  const m = LOGOS_PROVAS.find(([rx]) => rx.test(nome));
+  const base = (typeof BASE_IMG === 'string' ? BASE_IMG : '') + 'img/provas/';
+  if (!m) return h('span', { class: 'logo-prova sem', style: `--t:${tam}px`, 'aria-hidden': 'true' }, iniciais(nome.replace(/\d+\s*k(m)?/gi, '')));
+  return h('span', { class: 'logo-prova' + (m[2] ? ' escuro' : ''), style: `--t:${tam}px` }, h('img', { src: base + m[1], alt: nome, loading: 'lazy' }));
+}
+const saudacao = () => { const hr = new Date().getHours(); return hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite'; };
+const dataLonga = () => { const t = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }); return t.charAt(0).toUpperCase() + t.slice(1); };
+const diaMes = (d) => { const x = new Date(d + 'T12:00:00'); return [String(x.getDate()).padStart(2, '0'), x.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')]; };
+// Item de lista com avatar, texto e uma ação à direita (linha fina entre itens)
+function itemLista({ nome, titulo, sub, alerta, acao, avatar = true }) {
+  return h('div', { class: 'item' },
+    avatar && h('span', { class: 'avatar g36' }, iniciais(nome || titulo)),
+    h('div', { class: 'item-txt' }, h('strong', null, titulo || nome), sub && h('div', { class: 'mudo' }, alerta && h('i', { class: 'ponto' }), sub)),
+    acao || null);
+}
+
+// Menus escuros abrem na camada de cima da página (nada passa por cima deles)
+function alternaMenu(menu, bt, direita) {
+  const abrir = menu.hidden;
+  document.querySelectorAll('.menu-escuro').forEach((m) => { m.hidden = true; m._wrap?.classList.remove('aberto'); });
+  if (!abrir) return;
+  if (menu.parentElement !== document.body) { menu._wrap = bt.parentElement; document.body.append(menu); }
+  menu.classList.add('flutua'); menu.hidden = false; menu._wrap?.classList.add('aberto');
+  const r = bt.getBoundingClientRect(), W = menu.offsetWidth, H = menu.offsetHeight;
+  if (innerWidth < 900) menu.style.minWidth = Math.max(r.width, 200) + 'px';
+  const W2 = menu.offsetWidth;
+  menu.style.left = Math.max(12, Math.min(direita ? r.right - W2 : r.left, innerWidth - W2 - 12)) + 'px';
+  menu.style.top = (innerHeight - r.bottom - 12 >= H ? r.bottom + 6 : Math.max(12, r.top - H - 6)) + 'px';
+}
+window.addEventListener('hashchange', () => document.querySelectorAll('.menu-escuro.flutua').forEach((m) => m.remove()));
+document.addEventListener('scroll', (e) => { if (!e.target.closest?.('.menu-escuro')) document.querySelectorAll('.menu-escuro.flutua').forEach((m) => { m.hidden = true; m._wrap?.classList.remove('aberto'); }); }, true);
+// Dropdown compacto (areia, 44px): filtro secundário, nunca um segundo segmentado
+function dropdown(opcoes, valor, aoMudar, { rotulo = 'Selecionar', direita = false } = {}) {
+  const atual = opcoes.find(([v]) => v === valor);
+  const menu = h('div', { class: 'menu-escuro' + (direita ? ' direita' : ''), hidden: true }, opcoes.map(([v, l]) => h('a', { href: '#', class: v === valor ? 'ativo' : '', onclick: (e) => { e.preventDefault(); menu.hidden = true; aoMudar(v); } }, l)));
+  const bt = h('button', { type: 'button', class: 'mais-abas' + (atual && valor ? ' ativo' : ''), 'aria-haspopup': 'true', onclick: (e) => { e.stopPropagation(); alternaMenu(menu, bt, direita); } },
+    atual ? atual[1] : rotulo, icone('chevron', 16));
+  return h('div', { class: 'mais-wrap' }, bt, menu);
+}
+// Filtro segmentado (mesma altura e canto da busca: 44 / 12)
+function segmentado(opcoes, valor, aoMudar, chave = 'seg') {
+  return indicador(h('div', { class: 'abas seg' }, opcoes.map(([v, l]) => h('button', { type: 'button', class: v === valor ? 'ativo' : '', onclick: () => aoMudar(v) }, l))), chave);
+}
+const statusAtleta = (a) => {
+  if (a.status === 'ativo') return ['var(--verde)', !a.usuario_id ? 'Ativo · ainda não entrou' : !a.consentimento_lgpd_em ? 'Ativo · sem aceite LGPD' : 'Ativo'];
+  if (a.status === 'pre_cadastro') return ['var(--dourado)', a.usuario_id ? 'Convite aceito · preenchendo' : 'Convite enviado'];
+  if (a.status === 'em_analise') return ['var(--dourado)', 'Aguardando aprovação'];
+  return ['var(--cinza)', STATUS[a.status] || a.status];
+};
+const pontoTexto = ([cor, txt]) => h('span', { class: 'ponto-txt' }, h('i', { class: 'ponto', style: `background:${cor}` }), txt);
+
+// Tooltip: gatilho com sublinhado pontilhado; abre no hover/foco (legendas e explicações)
+function dica(rotulo, conteudo, { esquerda = false } = {}) {
+  return h('span', { class: 'dica' + (esquerda ? ' esquerda' : ''), tabindex: 0 }, h('span', { class: 'dica-gatilho' }, rotulo), h('span', { class: 'dica-card', role: 'tooltip' }, conteudo));
+}
+// ---- Movimento: indicador que desliza (segmentado e lateral) e números que contam
+const POS_IND = {};
+// O quadrado branco (ou terra-claro na lateral) sai de onde está e desliza até a opção nova.
+// Se a tela velha ainda está aí (a nova acabou de carregar), o quadrado novo nasce EXATAMENTE onde o velho está agora,
+// mesmo no meio do caminho, e continua dali: o deslize nunca é cortado, demore o que demorar para a tela chegar.
+function indicador(cont, key) {
+  const ind = h('span', { class: 'ind', 'aria-hidden': 'true' });
+  const poe2 = (r) => { ind.style.transform = `translate(${r.x}px, ${r.y}px)`; ind.style.width = r.w + 'px'; ind.style.height = r.h + 'px'; };
+  const mede = (el) => ({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight });
+  if (key) cont.dataset.indKey = key;
+  let prev = null;
+  const velho = key && [...document.querySelectorAll('[data-ind-key]')].find((x) => x.dataset.indKey === key && x !== cont && x.isConnected);
+  const velhoInd = velho?.querySelector(':scope > .ind');
+  if (velhoInd && getComputedStyle(velhoInd).opacity !== '0') {
+    const rc = velho.getBoundingClientRect(), ri = velhoInd.getBoundingClientRect();   // posição VISUAL de agora, no meio da animação
+    prev = { x: ri.left - rc.left, y: ri.top - rc.top, w: ri.width, h: ri.height };
+  } else if (key && POS_IND[key]) prev = POS_IND[key];
+  cont.prepend(ind);
+  if (prev) { cont.classList.add('com-ind'); ind.style.transition = 'none'; poe2(prev); }
+  else ind.style.opacity = '0';
+  requestAnimationFrame(() => {
+    if (!cont.isConnected) return;
+    const at = cont.querySelector(':scope > .ativo');
+    if (!at) { ind.style.opacity = '0'; return; }
+    const r = mede(at);
+    if (!prev) { ind.style.transition = 'none'; poe2(r); }
+    void ind.offsetWidth;
+    ind.style.transition = '';
+    cont.classList.add('com-ind');
+    poe2(r); ind.style.opacity = '1';
+    if (key) POS_IND[key] = r;
+  });
+  // no clique, já começa a deslizar (captura: roda antes do onclick da opção)
+  cont.addEventListener('click', (e) => {
+    const alvo = e.target.closest('a, button');
+    if (!alvo || alvo.parentElement !== cont || !cont.isConnected) return;
+    const r = mede(alvo);
+    cont.classList.add('com-ind'); ind.style.opacity = '1'; poe2(r);
+    cont.querySelectorAll(':scope > .ativo').forEach((x) => x.classList.remove('ativo')); alvo.classList.add('ativo');
+    if (key) POS_IND[key] = r;
+  }, true);
+  return cont;
+}
+function contaNumeros(raiz = $app) {
+  if (!window.matchMedia || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  raiz.querySelectorAll('.tile-num').forEach((el) => {
+    const t = el.firstChild; if (!t || t.nodeType !== 3) return;
+    const m = t.textContent.match(/^(\d+)(%?)$/); if (!m) return;
+    const fim = Number(m[1]); if (fim < 2) return;
+    const t0 = performance.now(), dur = 700;
+    const passo = (agora) => { const k = Math.min(1, (agora - t0) / dur); const e = 1 - Math.pow(1 - k, 3); t.textContent = Math.round(fim * e) + m[2]; if (k < 1) requestAnimationFrame(passo); };
+    t.textContent = '0' + m[2]; requestAnimationFrame(passo);
+  });
+}
+
+// Popover (estilo agenda): abre ao lado do que foi clicado; Esc ou clique fora fecha.
+function fechaPopover() { document.querySelectorAll('.popover').forEach((x) => x.remove()); }
+function abrePopover(ancora, conteudo) {
+  fechaPopover();
+  const pop = h('div', { class: 'popover', role: 'dialog' }, conteudo);
+  document.body.append(pop);
+  const r = ancora.getBoundingClientRect(), W = pop.offsetWidth, H = pop.offsetHeight, vw = innerWidth, vh = innerHeight;
+  if (vw >= 900) {
+    let x = r.right + 12; if (x + W > vw - 16) x = r.left - W - 12; if (x < 16) x = Math.max(16, Math.min(vw - W - 16, r.left));
+    let y = r.top - 8; if (y + H > vh - 16) y = vh - H - 16; if (y < 16) y = 16;
+    pop.style.left = x + 'px'; pop.style.top = y + 'px';
+  } else pop.classList.add('folha-baixo');
+  setTimeout(() => {
+    const fora = (e) => { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('mousedown', fora); } };
+    document.addEventListener('mousedown', fora);
+  }, 0);
+  return pop;
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fechaPopover(); });
+window.addEventListener('hashchange', fechaPopover);
+// ---- Dropdown do app para todo <select>: o nativo continua por baixo (valor, formulário, eventos)
+function fechaSelects() { document.querySelectorAll('.sel-menu').forEach((m) => { m._wrap?.classList.remove('aberto'); m.remove(); }); }
+function melhoraSelect(sel) {
+  if (sel._melhorado || sel.multiple || !sel.isConnected) return;
+  sel._melhorado = true;
+  const altura = sel.offsetHeight;
+  const larguraAuto = sel.style.width === 'auto';
+  const wrap = h('span', { class: 'sel' + (larguraAuto ? ' sel-auto' : '') });
+  const texto = h('span', { class: 'sel-txt' });
+  const bt = h('button', { type: 'button', class: 'sel-bt', 'aria-haspopup': 'listbox' }, texto, icone('chevron', 16));
+  if (altura && altura < 52) bt.style.height = altura + 'px';
+  if (sel.parentElement?.classList.contains('campo')) bt.classList.add('com-rotulo');
+  sel.before(wrap); wrap.append(sel, bt);
+  sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true');
+  const atualiza = () => { const o = sel.options[sel.selectedIndex]; texto.textContent = o ? o.textContent : ''; bt.classList.toggle('vazio', !sel.value); bt.disabled = sel.disabled; wrap.hidden = sel.style.display === 'none'; };
+  const escolhe = (i) => { if (sel.selectedIndex !== i) { sel.selectedIndex = i; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); } atualiza(); };
+  const abre = () => {
+    if (wrap.classList.contains('aberto')) return fechaSelects();
+    fechaSelects(); atualiza();
+    const r = bt.getBoundingClientRect();
+    const menu = h('div', { class: 'sel-menu', role: 'listbox' }, [...sel.options].map((o, i) => h('button', { type: 'button', role: 'option', class: i === sel.selectedIndex ? 'ativo' : '', disabled: o.disabled,
+      onclick: () => { escolhe(i); fechaSelects(); bt.focus(); } }, o.textContent || '—')));
+    menu._wrap = wrap; document.body.append(menu); wrap.classList.add('aberto');
+    const H = Math.min(menu.scrollHeight, 320), embaixo = innerHeight - r.bottom - 12;
+    menu.style.left = Math.min(r.left, innerWidth - Math.max(r.width, menu.offsetWidth) - 12) + 'px';
+    menu.style.minWidth = r.width + 'px';
+    menu.style.top = (embaixo >= H || embaixo > r.top ? r.bottom + 6 : r.top - H - 6) + 'px';
+    menu.querySelector('.ativo')?.scrollIntoView({ block: 'nearest' });
+    (menu.querySelector('.ativo') || menu.querySelector('button'))?.focus();
+    menu.addEventListener('keydown', (e) => {
+      const itens = [...menu.querySelectorAll('button:not(:disabled)')]; const k = itens.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') { e.preventDefault(); itens[Math.min(itens.length - 1, k + 1)]?.focus(); }
+      if (e.key === 'ArrowUp') { e.preventDefault(); itens[Math.max(0, k - 1)]?.focus(); }
+      if (e.key === 'Escape' || e.key === 'Tab') { fechaSelects(); bt.focus(); }
+    });
+  };
+  bt.addEventListener('click', (e) => { e.stopPropagation(); abre(); });
+  bt.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); abre(); } });
+  sel.addEventListener('change', atualiza);
+  new MutationObserver(atualiza).observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'disabled', 'value'] });
+  // valor trocado por código (sem evento): confere de vez em quando enquanto estiver na tela
+  const vigia = setInterval(() => { if (!sel.isConnected) return clearInterval(vigia); if (texto.textContent !== (sel.options[sel.selectedIndex]?.textContent || '')) atualiza(); }, 400);
+  atualiza();
+}
+const melhoraSelects = (raiz = document) => raiz.querySelectorAll?.('select:not([multiple])').forEach(melhoraSelect);
+new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.tagName === 'SELECT') melhoraSelect(n); else melhoraSelects(n); } })
+  .observe(document.body, { childList: true, subtree: true });
+document.addEventListener('mousedown', (e) => { if (!e.target.closest('.sel-menu, .sel')) fechaSelects(); });
+window.addEventListener('resize', fechaSelects);
+document.addEventListener('scroll', (e) => { if (!e.target.closest?.('.sel-menu')) fechaSelects(); }, true);
+window.addEventListener('hashchange', fechaSelects);
+
+// ---- Seletor de data e de hora do app (o input nativo continua guardando o valor)
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+function posicionaFlutuante(menu, ancora) {
+  const r = ancora.getBoundingClientRect(), W = menu.offsetWidth, H = menu.offsetHeight;
+  menu.style.left = Math.max(12, Math.min(r.left, innerWidth - W - 12)) + 'px';
+  const embaixo = innerHeight - r.bottom - 12;
+  menu.style.top = (embaixo >= H || embaixo > r.top ? r.bottom + 6 : Math.max(12, r.top - H - 6)) + 'px';
+}
+function fechaFlutuantes() { document.querySelectorAll('.data-menu, .hora-menu').forEach((m) => { m._wrap?.classList.remove('aberto'); m.remove(); }); }
+function fmtDataCampo(v) { if (!v) return ''; const d = new Date(v + 'T12:00:00'); return `${d.getDate()} ${MESES[d.getMonth()].slice(0, 3)} ${d.getFullYear()}`; }
+function melhoraData(inp) {
+  if (inp._melhorado || !inp.isConnected) return;
+  inp._melhorado = true;
+  const wrap = h('span', { class: 'sel data-campo' });
+  const texto = h('span', { class: 'sel-txt' });
+  const bt = h('button', { type: 'button', class: 'sel-bt', 'aria-haspopup': 'dialog' }, texto, icone('calendar', 18));
+  if (inp.parentElement?.classList.contains('campo')) bt.classList.add('com-rotulo');
+  const altura = inp.offsetHeight; if (altura && altura < 52) bt.style.height = altura + 'px';
+  inp.before(wrap); wrap.append(inp, bt);
+  inp.tabIndex = -1; inp.setAttribute('aria-hidden', 'true');
+  const atualiza = () => { texto.textContent = inp.value ? fmtDataCampo(inp.value) : 'Escolher data'; bt.classList.toggle('vazio', !inp.value); bt.disabled = inp.disabled; };
+  const define = (v) => { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); atualiza(); };
+  const abre = () => {
+    if (wrap.classList.contains('aberto')) return fechaFlutuantes();
+    fechaFlutuantes(); if (typeof fechaSelects === 'function') fechaSelects();
+    let ref = (inp.value || hoje()).slice(0, 7);
+    const menu = h('div', { class: 'data-menu', role: 'dialog', 'aria-label': 'Escolher data' });
+    const desenha = (dir) => {
+      const [a, m] = ref.split('-').map(Number);
+      const prim = `${ref}-01`, ini = segunda(prim);
+      const dias = Array.from({ length: 42 }, (_, k) => somaDias(ini, k));
+      const mover = (k) => { const d = new Date(a, m - 1 + k, 1); ref = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; desenha(k > 0 ? 'dir' : 'esq'); };
+      poe(limpa(menu),
+        h('div', { class: 'dm-topo' }, h('strong', null, `${MESES[m - 1].replace(/^./, (c) => c.toUpperCase())} ${a}`),
+          h('div', { class: 'dm-nav' }, h('button', { type: 'button', 'aria-label': 'Mês anterior', onclick: () => mover(-1) }, h('span', { class: 'ic', style: 'transform:rotate(180deg)' }, icone('chevron-right', 16))),
+            h('button', { type: 'button', 'aria-label': 'Próximo mês', onclick: () => mover(1) }, icone('chevron-right', 16)))),
+        h('div', { class: 'dm-sem' }, ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map((x) => h('span', null, x))),
+        h('div', { class: 'dm-dias' + (dir ? ' vem-' + dir : '') }, dias.map((d) => h('button', { type: 'button',
+          class: [d.slice(0, 7) !== ref && 'fora', d === hoje() && 'hoje', d === inp.value && 'ativo'].filter(Boolean).join(' '),
+          onclick: () => { define(d); fechaFlutuantes(); bt.focus(); } }, String(Number(d.slice(8)))))),
+        h('div', { class: 'dm-pe' },
+          h('button', { type: 'button', class: 'dm-link', onclick: () => { define(''); fechaFlutuantes(); } }, 'Limpar'),
+          h('button', { type: 'button', class: 'dm-link', onclick: () => { define(hoje()); fechaFlutuantes(); } }, 'Hoje')));
+    };
+    desenha();
+    menu._wrap = wrap; document.body.append(menu); wrap.classList.add('aberto');
+    posicionaFlutuante(menu, bt);
+    menu.querySelector('.ativo, .hoje')?.focus();
+    menu.addEventListener('keydown', (e) => { if (e.key === 'Escape') { fechaFlutuantes(); bt.focus(); } });
+  };
+  bt.addEventListener('click', (e) => { e.stopPropagation(); abre(); });
+  inp.addEventListener('change', atualiza);
+  const vigia = setInterval(() => { if (!inp.isConnected) return clearInterval(vigia); if (texto.textContent !== (inp.value ? fmtDataCampo(inp.value) : 'Escolher data')) atualiza(); }, 400);
+  atualiza();
+}
+function melhoraHora(inp) {
+  if (inp._melhorado || !inp.isConnected) return;
+  inp._melhorado = true;
+  const wrap = h('span', { class: 'hora-campo' });
+  const bt = h('button', { type: 'button', class: 'hora-bt', 'aria-label': 'Escolher horário' }, icone('clock', 18));
+  inp.before(wrap); wrap.append(inp, bt);
+  bt.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (wrap.classList.contains('aberto')) return fechaFlutuantes();
+    fechaFlutuantes();
+    const horas = []; for (let m = 5 * 60; m <= 22 * 60; m += 15) horas.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+    const atual = (inp.value || '').slice(0, 5);
+    const menu = h('div', { class: 'hora-menu sel-menu', role: 'listbox' }, horas.map((x) => h('button', { type: 'button', class: x === atual ? 'ativo' : '', onclick: () => {
+      inp.value = x; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); fechaFlutuantes(); } }, x)));
+    menu._wrap = wrap; document.body.append(menu); wrap.classList.add('aberto');
+    menu.style.minWidth = wrap.offsetWidth + 'px';
+    posicionaFlutuante(menu, wrap);
+    (menu.querySelector('.ativo') || menu.querySelector('button:nth-child(' + (4 * 2 + 1) + ')'))?.scrollIntoView({ block: 'center' });
+  });
+}
+function melhoraMes(inp) {
+  if (inp._melhorado || !inp.isConnected) return;
+  inp._melhorado = true;
+  const wrap = h('span', { class: 'sel data-campo' });
+  const texto = h('span', { class: 'sel-txt' });
+  const bt = h('button', { type: 'button', class: 'sel-bt', 'aria-haspopup': 'dialog' }, texto, icone('calendar', 18));
+  if (inp.parentElement?.classList.contains('campo')) bt.classList.add('com-rotulo');
+  const altura = inp.offsetHeight; if (altura && altura < 52) bt.style.height = altura + 'px';
+  inp.before(wrap); wrap.append(inp, bt);
+  inp.tabIndex = -1; inp.setAttribute('aria-hidden', 'true');
+  const fmt = (v) => { if (!v) return 'Escolher mês'; const [a, m] = v.split('-').map(Number); return `${MESES[m - 1].slice(0, 3)} ${a}`; };
+  const atualiza = () => { texto.textContent = fmt(inp.value); bt.classList.toggle('vazio', !inp.value); };
+  const define = (v) => { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); atualiza(); };
+  bt.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (wrap.classList.contains('aberto')) return fechaFlutuantes();
+    fechaFlutuantes();
+    let ano = Number((inp.value || hoje()).slice(0, 4));
+    const menu = h('div', { class: 'data-menu mes-menu', role: 'dialog', 'aria-label': 'Escolher mês' });
+    const desenha = (dir) => poe(limpa(menu),
+      h('div', { class: 'dm-topo' }, h('strong', null, String(ano)),
+        h('div', { class: 'dm-nav' }, h('button', { type: 'button', 'aria-label': 'Ano anterior', onclick: () => { ano--; desenha('esq'); } }, h('span', { class: 'ic', style: 'transform:rotate(180deg)' }, icone('chevron-right', 16))),
+          h('button', { type: 'button', 'aria-label': 'Próximo ano', onclick: () => { ano++; desenha('dir'); } }, icone('chevron-right', 16)))),
+      h('div', { class: 'dm-meses' + (dir ? ' vem-' + dir : '') }, MESES.map((nm, i) => { const v = `${ano}-${String(i + 1).padStart(2, '0')}`;
+        return h('button', { type: 'button', class: [v === hoje().slice(0, 7) && 'hoje', v === inp.value && 'ativo'].filter(Boolean).join(' '), onclick: () => { define(v); fechaFlutuantes(); bt.focus(); } }, nm.slice(0, 3).replace(/^./, (c) => c.toUpperCase())); })),
+      h('div', { class: 'dm-pe' }, h('button', { type: 'button', class: 'dm-link', onclick: () => { define(''); fechaFlutuantes(); } }, 'Limpar'),
+        h('button', { type: 'button', class: 'dm-link', onclick: () => { define(hoje().slice(0, 7)); fechaFlutuantes(); } }, 'Este mês')));
+    desenha();
+    menu._wrap = wrap; document.body.append(menu); wrap.classList.add('aberto');
+    posicionaFlutuante(menu, bt);
+    menu.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { fechaFlutuantes(); bt.focus(); } });
+  });
+  inp.addEventListener('change', atualiza);
+  const vigia = setInterval(() => { if (!inp.isConnected) return clearInterval(vigia); if (texto.textContent !== fmt(inp.value)) atualiza(); }, 400);
+  atualiza();
+}
+new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) {
+  const lista = n.matches?.('input') ? [n] : [...(n.querySelectorAll?.('input[type=date], input[type=time], input[type=month]') || [])];
+  for (const i of lista) { if (i.type === 'date') melhoraData(i); else if (i.type === 'time') melhoraHora(i); else if (i.type === 'month') melhoraMes(i); }
+} }).observe(document.body, { childList: true, subtree: true });
+document.addEventListener('mousedown', (e) => { if (!e.target.closest('.data-menu, .hora-menu, .data-campo, .hora-campo')) fechaFlutuantes(); });
+document.addEventListener('scroll', (e) => { if (!e.target.closest?.('.data-menu, .hora-menu')) fechaFlutuantes(); }, true);
+window.addEventListener('resize', fechaFlutuantes);
+window.addEventListener('hashchange', fechaFlutuantes);
+
+// ---- Campo de arquivo do app: área para escolher ou arrastar (o input nativo continua guardando o arquivo)
+function melhoraArquivo(inp) {
+  if (inp._melhorado || !inp.isConnected) return;
+  inp._melhorado = true;
+  const tipo = (inp.accept || '').toLowerCase();
+  const dica = tipo.includes('pdf') && !tipo.includes('image') ? 'PDF' : tipo.includes('image') && !tipo.includes('pdf') ? 'Imagem' : tipo ? tipo.replace(/[.,]/g, ' ').trim().toUpperCase() : 'PDF, imagem ou planilha';
+  const zona = h('label', { class: 'arquivo' });
+  const corpo = h('span', { class: 'arq-corpo' });
+  inp.before(zona); zona.append(inp, corpo);
+  const tam = (b) => (b > 1048576 ? `${(b / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+  const desenha = () => {
+    const fs = [...(inp.files || [])];
+    zona.classList.toggle('cheio', fs.length > 0);
+    if (!fs.length) return poe(limpa(corpo), h('span', { class: 'arq-ic' }, icone('upload', 20)),
+      h('span', { class: 'arq-txt' }, h('strong', null, 'Escolher arquivo'), h('span', { class: 'mudo' }, ` ou arrastar aqui · ${dica}`)));
+    poe(limpa(corpo), h('span', { class: 'arq-ic cheio' }, icone('file', 20)),
+      h('span', { class: 'arq-txt' }, h('strong', null, fs.length === 1 ? fs[0].name : `${fs.length} arquivos`), h('span', { class: 'mudo' }, ` · ${tam(fs.reduce((t, f) => t + f.size, 0))}`)),
+      h('span', { class: 'arq-acoes' }, h('span', { class: 'acao' }, 'Trocar'),
+        h('a', { href: '#', class: 'acao apagar', onclick: (e) => { e.preventDefault(); e.stopPropagation(); inp.value = ''; inp.dispatchEvent(new Event('change', { bubbles: true })); } }, 'Tirar')));
+  };
+  inp.addEventListener('change', desenha);
+  ['dragenter', 'dragover'].forEach((ev) => zona.addEventListener(ev, (e) => { e.preventDefault(); zona.classList.add('arrastando'); }));
+  ['dragleave', 'drop'].forEach((ev) => zona.addEventListener(ev, (e) => { e.preventDefault(); zona.classList.remove('arrastando'); }));
+  zona.addEventListener('drop', (e) => { if (!e.dataTransfer?.files?.length) return; try { inp.files = e.dataTransfer.files; } catch { return; } inp.dispatchEvent(new Event('change', { bubbles: true })); });
+  desenha();
+}
+new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) {
+  (n.matches?.('input[type=file]') ? [n] : [...(n.querySelectorAll?.('input[type=file]') || [])]).forEach(melhoraArquivo);
+} }).observe(document.body, { childList: true, subtree: true });
+
+// ══ Deslize para marcar ════════════════════════════════════
+// Porte em JS puro do "Slide to confirm" do Bencho (MIT, bencho.dev/licence).
+// A handle you push across a track. It follows the finger exactly, and past the mark it takes over and finishes the journey
+// itself. THE HANDLE BECOMES THE ANSWER: on commit it unfurls leftward and fills the track it was crossing, and the arrow it
+// was carrying becomes a check. The right edge does not move while that happens: the width grows by exactly what the offset
+// loses. Aqui o estado confirmado fica (é o "treino feito"); tocar em "Feito" pergunta e desfaz o morph ao contrário.
+function mola(get, set, alvo, { k, c, m = 0.9, fim }) {
+  // integrador de mola (semi-implícito) num rAF: o mesmo spring do framer-motion, sem a biblioteca
+  let v = 0, ult = performance.now(), id = 0;
+  const passo = (agora) => {
+    const dt = Math.min(0.032, (agora - ult) / 1000); ult = agora;
+    const x = get(); const a = (-k * (x - alvo) - c * v) / m; v += a * dt; const nx = x + v * dt; set(nx);
+    if (Math.abs(nx - alvo) < 0.05 && Math.abs(v) < 0.5) { set(alvo); fim?.(); return; }
+    id = requestAnimationFrame(passo);
+  };
+  id = requestAnimationFrame(passo);
+  return () => cancelAnimationFrame(id);
+}
+function deslize(checkbox, { rotulo = 'Deslize para marcar', feito = 'Feito', aoDesfazer, largura = 240 } = {}) {
+  const H = 48, PAD = 4, GRIP = H - PAD * 2;   // the handle is a circle sized by the HEIGHT; a wider track buys travel, not a longer handle
+  const TRAVEL = largura - PAD * 2 - GRIP;
+  const SWELL = 1.03;                          // 3% of 40 is 1.2px: the ring round the dot is the whole budget for a hover
+  const stiff = 260 + 0.5 * 640;               // speed 50
+  const critico = 2 * Math.sqrt(stiff * 0.9);  // zeta = c / (2 * sqrt(k * m)): the COMMIT sits exactly on critical, nothing overshoots
+  const volta = critico * 0.62;                // the RETURN is not: it arrives with something left over, spent as a squash
+  const wash = h('i', { class: 'dz-wash', 'aria-hidden': 'true' });
+  const say = h('span', { class: 'dz-txt' }, rotulo);
+  const seta = h('span', { class: 'dz-seta', 'aria-hidden': 'true' }, icone('seta', 18));
+  const ok = h('span', { class: 'dz-ok', 'aria-hidden': 'true' }, icone('ok', 18), feito);
+  const grip = h('span', { class: 'dz-grip' }, seta, ok);
+  const track = h('span', { class: 'dz-track' }, wash, say, grip);
+  const el = h('label', { class: 'deslize', style: `width:${largura}px` }, checkbox, track);
+  checkbox.classList.add('dz-input');
+  let x = 0, anchor = 0, quente = false, preso = false, feitoAgora = checkbox.checked, para = null, g = null;
+  if (feitoAgora) anchor = TRAVEL;              // já feito: a alça ocupa o trilho inteiro
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  // everything else is read off x: the wash, the label giving up its ink and the arrow fading are three readings of one number
+  const pinta = () => {
+    const seen = clamp(x, 0, TRAVEL);
+    const wide = GRIP + clamp(anchor - seen, 0, TRAVEL);   // width = GRIP + (anchor - x): the right edge is stationary BY ARITHMETIC
+    const over = Math.max(0, -x);                          // the overshoot becomes a SQUASH against the wall it hit
+    const q = 1 - Math.min(0.08, over / 110);
+    const sw = quente && !preso && !feitoAgora ? SWELL : 1;
+    grip.style.width = wide + 'px';
+    grip.style.transform = `translateX(${seen}px) scale(${q * sw}, ${(1 / q) * sw})`;
+    wash.style.width = (seen + GRIP) + 'px';               // the ground already covered ends AT the handle's right edge
+    say.style.opacity = String(clamp(1 - seen / (TRAVEL * 0.55), 0, 1));
+    seta.style.opacity = feitoAgora ? '0' : String(clamp(1 - (seen - TRAVEL * 0.55) / (TRAVEL * 0.4), 0, 1));
+    el.classList.toggle('ok', feitoAgora);
+  };
+  const pulsa = () => track.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(.974)', offset: 0.62 }, { transform: 'scale(1)' }], { duration: 420, delay: 100, easing: 'cubic-bezier(.33,.55,.2,1)' });
+  const local = (cx) => { const b = track.getBoundingClientRect(); return (cx - b.left) / ((b.width / largura) || 1); };
+  const finish = () => {
+    feitoAgora = true; anchor = x;                         // x goes to ZERO and width gains what x loses: that is the whole morph
+    para?.(); para = mola(() => x, (v) => { x = v; pinta(); }, 0, { k: stiff, c: critico });
+    pulsa(); pinta();
+    checkbox.checked = true; checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const desfaz = () => {                                   // the unfurl played backwards: the RIGHT edge sweeps left to the start
+    feitoAgora = false; x = 0;
+    para?.(); para = mola(() => anchor, (v) => { anchor = v; pinta(); }, 0, { k: 380, c: 34 });
+    checkbox.checked = false; checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  // THE DRAG IS FOLLOWED ON THE WINDOW, bound at the press: a release ANYWHERE ends it, and a fast flick loses no moves
+  const move = (e) => { if (!g || g.id !== e.pointerId) return; const at = local(e.clientX);
+    if (g.grab === null) { g.grab = at - x; return; }      // NO OFFSET YET at the press: taken at the first move, so nothing teleports
+    x = clamp(at - g.grab, 0, TRAVEL); pinta(); };
+  const up = (e) => { if (!g) return; g = null; preso = false; el.classList.remove('arrastando');
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+    try { track.releasePointerCapture?.(e.pointerId); } catch { /* never captured */ }
+    if (x >= TRAVEL - 0.5) finish();                       // the end IS the commit: a slide that fires at 60% can be knocked
+    else { para?.(); para = mola(() => x, (v) => { x = v; pinta(); }, 0, { k: stiff, c: volta }); } };
+  track.addEventListener('pointerdown', (e) => {
+    if (feitoAgora) return; e.preventDefault(); para?.();
+    g = { id: e.pointerId, grab: null }; preso = true; el.classList.add('arrastando');
+    try { track.setPointerCapture(e.pointerId); } catch { /* not live */ }
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+  });
+  grip.addEventListener('pointerenter', () => { quente = true; pinta(); });
+  grip.addEventListener('pointerleave', () => { quente = false; pinta(); });
+  el.addEventListener('click', async (e) => {
+    if (e.target === checkbox) return;
+    e.preventDefault();
+    if (feitoAgora && aoDesfazer && await confirma('Desmarcar este treino?', { titulo: 'Desmarcar este treino?', ok: 'Desmarcar' })) desfaz();
+  });
+  // teclado: espaço no checkbox escondido confirma ou desfaz sem arrastar
+  checkbox.addEventListener('change', () => { if (checkbox.checked !== feitoAgora) { if (checkbox.checked) { x = TRAVEL; finish(); } else desfaz(); } });
+  pinta();
+  return el;
+}
+
+// ---- Janela de confirmação do app (no lugar do confirm() do navegador). Devolve uma Promise<boolean>.
+function confirma(texto, { titulo, ok = 'Confirmar', cancelar = 'Cancelar', perigo } = {}) {
+  if (window.__confirma) return Promise.resolve(window.__confirma(texto));   // gancho dos testes
+  if (perigo == null) perigo = /^(apagar|excluir|encerrar|remover)/i.test(texto) || /apagar|não dá para desfazer/i.test(texto);
+  if (!titulo) { const m = texto.match(/^([^?.!\n]+[?.!])\s*([\s\S]*)$/); if (m && m[2]) { titulo = m[1]; texto = m[2]; } else { titulo = texto; texto = ''; } }
+  if (ok === 'Confirmar' && /^apagar/i.test(titulo)) ok = 'Apagar';
+  return new Promise((resolve) => {
+    const antes = document.activeElement;
+    const fecha = (v) => { fundo.classList.add('saindo'); setTimeout(() => fundo.remove(), 180); document.removeEventListener('keydown', tecla, true); antes?.focus?.(); resolve(v); };
+    const btOk = h('button', { type: 'button', class: perigo ? 'perigo-cheio' : '', onclick: () => fecha(true) }, ok);
+    const btNao = h('button', { type: 'button', class: 'leve', onclick: () => fecha(false) }, cancelar);
+    const caixa = h('div', { class: 'modal', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'modal-tit' },
+      h('h2', { id: 'modal-tit' }, titulo), texto && h('p', { class: 'pre' }, texto), h('div', { class: 'modal-acoes' }, btNao, btOk));
+    const fundo = h('div', { class: 'modal-fundo', onmousedown: (e) => { if (e.target === fundo) fecha(false); } }, caixa);
+    const tecla = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fecha(false); }
+      if (e.key === 'Tab') { const f = [btNao, btOk]; const i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); }
+    };
+    document.addEventListener('keydown', tecla, true);
+    document.body.append(fundo);
+    (perigo ? btNao : btOk).focus();
+  });
+}
+
 // Formulário genérico
 // campo: { k, label, tipo, opcoes:[[v,l]], cheio, ajuda, req, ph, linhas }
 function formulario(campos, valores = {}, aoSalvar, rotulo = 'Salvar', extra) {
   const f = h('form');
   const grade = h('div', { class: 'campos' });
   for (const c of campos) {
+    if (c.sec) poe(grade, h('div', { class: 'cheio form-sec' }, h('h3', null, c.sec), c.secDesc && h('p', { class: 'mudo' }, c.secDesc)));
     const v = valores[c.k];
     let input;
     const id = 'f_' + c.k + '_' + Math.random().toString(36).slice(2, 7);
@@ -257,9 +723,16 @@ function formulario(campos, valores = {}, aoSalvar, rotulo = 'Salvar', extra) {
     } else {
       input = h('input', { id, name: c.k, type: c.tipo || 'text', placeholder: c.ph, required: c.req, step: c.tipo === 'number' ? 'any' : null, value: v ?? '' });
     }
+    // rótulo dentro do campo: sobe no foco ou quando há valor (CSS com :placeholder-shown)
+    if (!c.ph && c.tipo !== 'select' && c.tipo !== 'textarea') input.setAttribute('placeholder', ' ');
+    const flutua = c.tipo === 'select' || c.tipo === 'textarea' || c.ph || ['date', 'time', 'datetime-local', 'month', 'file'].includes(c.tipo) ? 'campo fixo' : 'campo';
     poe(grade, h('div', { class: c.cheio || c.tipo === 'textarea' ? 'cheio' : '' },
-      h('label', { for: id }, c.label + (c.req ? ' *' : '')), input, c.ajuda && h('div', { class: 'ajuda' }, c.ajuda)));
+      h('div', { class: flutua }, input, h('label', { for: id }, c.label + (c.req ? ' *' : ''))), c.ajuda && h('div', { class: 'ajuda' }, c.ajuda)));
   }
+  if (modoDev()) f.noValidate = true;
+  f.addEventListener('invalid', (e) => { const el = e.target; if (el.validity.valueMissing) el.setCustomValidity(el.type === 'email' ? 'Preencha o e-mail.' : 'Preencha este campo.'); else if (el.validity.typeMismatch && el.type === 'email') el.setCustomValidity('Confira o e-mail.'); }, true);
+  f.addEventListener('input', (e) => e.target.setCustomValidity?.(''), true);
+  f.addEventListener('change', (e) => e.target.setCustomValidity?.(''), true);
   const botao = h('button', { type: 'submit' }, rotulo);
   poe(f, grade, h('div', { class: 'acoes' }, botao, extra || null));
   // categoria CBAT calculada ao vivo quando o formulário tem nascimento + sexo
@@ -285,14 +758,14 @@ function formulario(campos, valores = {}, aoSalvar, rotulo = 'Salvar', extra) {
 }
 
 function abas(lista, atual, base) {
-  return h('div', { class: 'abas' }, lista.map(([k, l]) => h('a', { href: `${base}/${k}`, class: k === atual ? 'ativo' : '' }, ABA_PILAR[k] && iconePilar(ABA_PILAR[k], 14), l)));
+  return indicador(h('div', { class: 'abas' }, lista.map(([k, l]) => h('a', { href: `${base}/${k}`, class: k === atual ? 'ativo' : '' }, ABA_PILAR[k] && iconePilar(ABA_PILAR[k], 14), l))), 'abas:' + base);
 }
 
 // ---------------------------------------------------------------------
 // Roteamento
 // ---------------------------------------------------------------------
 const rota = () => (location.hash.replace(/^#\/?/, '') || '').split('/').filter(Boolean);
-window.addEventListener('hashchange', () => render());
+window.addEventListener('hashchange', () => { $app.scrollTo?.(0, 0); render(); });
 
 async function iniciar() {
   if (SUPABASE_URL.startsWith('COLE_') || SUPABASE_ANON_KEY.startsWith('COLE_')) {
@@ -320,6 +793,15 @@ async function carregarPerfil() {
   }
 }
 
+// Título da aba: o nome da tela (o h1) + a marca. Ex.: "Carolina Mendes · Provas · Aprumo".
+function atualizaTitulo() {
+  const h1 = $app.querySelector('h1')?.textContent.trim();
+  const aba = document.querySelector('.abas-linha .ativo, .abas-linha button.mais-abas.ativo')?.textContent.trim();
+  const partes = !S.session ? ['Entrar'] : [h1, aba && aba !== 'Visão geral' && aba !== h1 ? aba : null];
+  document.title = [...partes.filter(Boolean), 'Aprumo'].join(' · ');
+}
+new MutationObserver(() => { clearTimeout(atualizaTitulo._t); atualizaTitulo._t = setTimeout(atualizaTitulo, 60); }).observe($app, { childList: true, subtree: true });
+
 async function render() {
   try {
     if (!S.session) { desenhaTopo(); return telaLogin(); }
@@ -338,23 +820,74 @@ async function render() {
   }
 }
 
+// ---- Casca: barra lateral no computador; topo + barra de baixo no celular
+function navDe(p) {
+  if (!p) return [];
+  if (p.papel === 'admin') return [['', 'Painel', 'home'], ['evolucao', 'Evolução', 'trend'], ['atletas', 'Atletas', 'users'], ['calendario', 'Calendário', 'calendar'], ['coletivos', 'Coletivos', 'flag'], ['produtos', 'Produtos', 'clipboard'], ['equipe', 'Equipe', 'user']];
+  if (p.papel === 'atleta') {
+    const a = S.atleta;
+    if (!a || !a.consentimento_lgpd_em || ['pre_cadastro', 'em_analise'].includes(a.status)) return [];
+    const l = [['eu/inicio', 'Início', 'home'], ['eu/evolucao', 'Minha evolução', 'trend'], ['eu/treino', 'Meu treino', 'activity', 'Treino'], ['eu/plano', 'Planejamento', 'target'],
+      ['eu/provas', 'Provas', 'flag'], ['eu/checkin', 'Check-in', 'check'], ['eu/documentos', 'Documentos', 'file'], ['eu/coletivos', 'Coletivos', 'users'],
+      ['eu/avaliacao', 'Avaliação física', 'clipboard'], ['eu/relatorios', 'Relatórios', 'clip'], ['eu/perfil', 'Meu perfil', 'user']];
+    if (innerWidth < 900) { const ordem = ['eu/inicio', 'eu/treino', 'eu/checkin', 'eu/provas']; l.sort((x, y) => (ordem.indexOf(x[0]) + 1 || 99) - (ordem.indexOf(y[0]) + 1 || 99)); }
+    return l;
+  }
+  const l = [['', 'Meus atletas', 'users']];
+  if (p.papel === 'profissional' && areasDe(p).includes('treino')) l.push(['coletivos', 'Coletivos', 'flag']);
+  return l;
+}
+function papelTxt(p) {
+  if (!p) return 'Aguardando liberação';
+  if (p.papel === 'admin') return 'Admin';
+  if (p.papel === 'atleta') return 'Atleta';
+  if (p.papel === 'parceiro') return 'Parceiro externo';
+  if (p.papel === 'profissional') { const ar = areasDe(p).map((x) => AREAS[x] || x); return ar.length ? ar.slice(0, 2).join(' · ') : 'Profissional'; }
+  if (p.papel === 'pendente' || !p.ativo) return 'Aguardando liberação';
+  return '';
+}
+function navAtivo(k) {
+  const r = rota();
+  if (k.startsWith('eu/')) return (r[1] || 'inicio') === k.slice(3) && (r[0] === 'eu' || r.length === 0);
+  const r0 = r[0] || '';
+  if (r0 === 'a') return S.perfil?.papel === 'admin' ? k === 'atletas' : k === '';
+  return r0 === k;
+}
 function desenhaTopo() {
   limpa($topo);
-  const r = rota()[0] || '';
-  const links = [];
+  document.getElementById('barra-baixo')?.remove();
+  document.querySelector('.aviso-instalar')?.remove();
   const p = S.perfil;
-  if (p?.papel === 'admin') links.push(['', 'Painel'], ['evolucao', 'Evolução'], ['atletas', 'Atletas'], ['calendario', 'Calendário'], ['coletivos', 'Coletivos'], ['produtos', 'Produtos'], ['equipe', 'Equipe']);
-  if (p?.papel === 'profissional') { links.push(['', 'Meus atletas']); if (areasDe(p).includes('treino')) links.push(['coletivos', 'Coletivos']); }
-  if (p?.papel === 'parceiro') links.push(['', 'Meus atletas']);
-  if (p?.papel === 'atleta') links.push(['', 'Início']);
-  $topo.append(h('div', { class: 'barra' },
-    h('a', { class: 'marca', href: '#/' }, h('span', null, '[ '), 'aprumo', h('span', null, ' ]')),
-    h('nav', null, links.map(([k, l]) => h('a', { href: '#/' + k, class: r === k || (k === '' && (r === '' || r === 'a')) ? 'ativo' : '' }, l))),
-    S.session && h('div', { class: 'quem' },
-      p?.papel === 'admin' && sinoAvisos(),
-      h('a', { href: '#/conta', class: 'conta-link', title: 'Minha conta: senha de acesso' }, p?.nome || S.session.user.email),
-      h('button', { class: 'mini', onclick: async () => { await sb.auth.signOut(); location.hash = '#/'; } }, 'Sair'))));
-  if (S.session) { const b = avisoInstalar(); if (b) $topo.append(b); }
+  const links = navDe(p);
+  document.body.classList.toggle('com-casca', !!S.session);
+  document.body.classList.toggle('com-nav', links.length > 0);
+  if (!S.session) return;
+  const nome = p?.nome || S.session.user.email;
+  const sair = async () => { await sb.auth.signOut(); location.hash = '#/'; };
+  const item = ([k, l, ic]) => h('a', { href: '#/' + k, class: navAtivo(k) ? 'ativo' : '' }, icone(ic), h('span', null, l));
+  poe($topo,
+    h('div', { class: 'lat-topo' },
+      h('a', { class: 'marca', href: '#/' }, h('span', null, '[ '), 'aprumo', h('span', null, ' ]')),
+      h('div', { class: 'lat-acoes' }, p?.papel === 'admin' && sinoAvisos(),
+        h('a', { href: '#/conta', class: 'avatar so-celular', title: 'Minha conta', 'aria-label': 'Minha conta' }, iniciais(nome)))),
+    links.length > 0 && indicador(h('nav', { class: 'lateral' }, links.map(item)), 'lateral'),
+    h('div', { class: 'lat-pe' },
+      h('a', { href: '#/conta', class: 'quem', title: 'Minha conta: senha de acesso' }, h('span', { class: 'avatar' }, iniciais(nome)), h('span', { class: 'quem-txt' }, h('span', { class: 'quem-nome' }, nome), h('span', { class: 'quem-papel' }, papelTxt(p)))),
+      h('button', { class: 'icone-bt', title: 'Sair', 'aria-label': 'Sair', onclick: sair }, icone('logout', 18))));
+  if (links.length > 0) {
+    const fixos = links.length > 5 ? links.slice(0, 4) : links;
+    const resto = links.length > 5 ? links.slice(4) : [];
+    const menu = h('div', { class: 'mais-menu', hidden: true },
+      resto.map(item), h('a', { href: '#/conta' }, icone('user'), h('span', null, 'Minha conta')),
+      h('a', { href: '#/', onclick: (e) => { e.preventDefault(); sair(); } }, icone('logout'), h('span', null, 'Sair')));
+    const maisAtivo = resto.some(([k]) => navAtivo(k)) || rota()[0] === 'conta';
+    const mais = h('button', { type: 'button', class: maisAtivo ? 'ativo' : '', onclick: () => { menu.hidden = !menu.hidden; } }, icone('menu', 22), h('span', null, 'Mais'));
+    menu.addEventListener('click', (e) => { if (e.target.closest('a')) menu.hidden = true; });
+    document.body.append(h('nav', { id: 'barra-baixo' }, menu,
+      fixos.map(([k, l, ic, curto]) => h('a', { href: '#/' + k, class: navAtivo(k) ? 'ativo' : '' }, icone(ic, 22), h('span', null, curto || l))),
+      resto.length > 0 && mais));
+  }
+  const b = avisoInstalar(); if (b) $app.before(b);
 }
 
 // ---- Tabelas no celular: cada célula recebe o nome da coluna (o CSS empilha as linhas como cartões).
@@ -390,65 +923,197 @@ function avisoInstalar() {
 // ---------------------------------------------------------------------
 // Login e telas de acesso
 // ---------------------------------------------------------------------
+// ══ One-time code ═══════════════════════════════════════════
+// Porte em JS puro do "One-time code" do Bencho (MIT, bencho.dev/licence).
+// Six small cells and a caret. Digits rise into their cells; a right code draws the cells together until they fuse into
+// one capsule that says so, and a wrong one sends a shiver down the row and drains the digits out.
+// SIX CELLS, ONE FIELD: six real inputs break paste, autofill from the notification, backspace and screen readers. So there
+// is one invisible input over the row and the cells are drawn underneath it.
+// THE MERGE IS THE GOO'S: the cells sit under a blur-and-threshold filter, far enough apart that it never bridges them.
+// Verifying slides them to the middle while a capsule grows out of the same point: as they close, the filter joins them.
+let gooN = 0;
+function codigoUnico({ n = 6, aoCompletar, ok = 'Verificado' } = {}) {
+  const W = 52, H = 56, G = 8;                    // a cell, and the air between two (escala do Aprumo: campos de 56)
+  const CAP = 200;                                // the capsule a right code becomes
+  const POP_MS = 260;                             // how long a cell takes to swell and settle when a digit lands
+  const SHAKE_MS = 620;
+  // the merge is a SPRING, not a tween: a little under critical lets the capsule run past its size and come back,
+  // stretching long and thin on the way out and settling round. Per frame at 60Hz, from a stiffness and a damping ratio.
+  const MERGE = (() => { const k = 0.075, zeta = 0.42; return { k, d: 1 - 2 * zeta * Math.sqrt(k) }; })();
+  const r = 12;                                   // the cells' corner (radius/md do Aprumo); the capsule is a full pill
+  const rowW = n * W + (n - 1) * G;
+  const still = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const mix = (a, b, t) => a + (b - a) * t;
+  const smooth = (a, b, v) => { const u = clamp((v - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+  let code = '', phase = 'type', focus = false, raf = 0, shook = 0;
+  const caret = { x: W / 2, v: 0 }, popAt = [], merge = { m: 0, v: 0, to: 0 };
+  // the goo: feGaussianBlur + feColorMatrix. Alpha below 0.5 lands on zero, above it is opaque: that hard edge is what fuses
+  // nearby shapes into one blob, and it is also why this must never touch text.
+  const id = 'goo-' + (++gooN);
+  const defs = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  defs.setAttribute('class', 'liq-defs'); defs.setAttribute('aria-hidden', 'true');
+  defs.innerHTML = `<defs><filter id="${id}" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="3" result="smear"/><feColorMatrix in="smear" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -12"/></filter></defs>`;
+  const cells = Array.from({ length: n }, () => h('span', { class: 'otp-cell' }));
+  const cap = h('span', { class: 'otp-cell otp-cap' });
+  const gooEl = h('div', { class: 'otp-goo', 'aria-hidden': 'true', style: still ? '' : `filter:url(#${id})` }, cells, cap);
+  const slots = Array.from({ length: n }, () => h('span', { class: 'otp-slot', style: `width:${W}px` }));
+  const caretEl = h('i', { class: 'otp-caret' });
+  const okEl = h('span', { class: 'otp-ok' }, icone('ok', 16), ok);
+  const input = h('input', { class: 'otp-field campo-codigo', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: n, spellcheck: 'false', required: true,
+    'data-1p-ignore': '', 'data-lpignore': 'true', 'data-bwignore': '', 'data-form-type': 'other', 'aria-label': `Código de ${n} números` });
+  const row = h('div', { class: 'otp-row', style: `width:${rowW}px;height:${H}px` }, gooEl, slots, caretEl, okEl, input);
+  const el = h('div', { class: 'otp', 'data-phase': 'type' }, row, defs);
+  const shown = [];
+  const pinta = () => {
+    const now = performance.now();
+    // the raw spring runs past 0 and 1; the cells' travel is clamped to it, and only the capsule takes the overshoot
+    const raw = merge.m, m = clamp(raw, 0, 1);
+    const mid = (rowW - W) / 2, since = now - shook;
+    const shaking = phase === 'no' && since < SHAKE_MS && !still;
+    const shake = (i) => (shaking ? 5 * Math.exp(-since / 190) * Math.sin((since / 1000) * Math.PI * 2 * 10 + i * 0.55) : 0);
+    const cellX = (i) => mix(i * (W + G), mid, m) + shake(i);
+    // a digit arriving: the cell swells a touch and settles, four per cent at the top. An acknowledgement, not an event.
+    const pop = (i) => { const at = popAt[i]; if (at === undefined) return 1; const u = (now - at) / POP_MS; return u > 0 && u < 1 ? 1 + 0.04 * Math.sin(Math.PI * u) : 1; };
+    // checking: a soft wave of breath through the cells
+    const breath = (i) => { if (phase !== 'check' || still) return pop(i); const u = ((now % 900) / 900) * (n + 2) - i; return 1 - 0.07 * (u > 0 && u < 2 ? Math.sin((u / 2) * Math.PI) : 0); };
+    const over = raw - 1;
+    const capW = CAP * smooth(0.3, 1, m) * (1 + Math.max(-0.12, over) * 0.9);   // long and thin past its size, round again
+    const capSy = 1 - Math.max(-0.12, over) * 0.55;
+    const cellR = mix(r, H / 2, smooth(0.15, 0.7, m));                         // cells round off into the capsule's pill
+    cells.forEach((c, i) => { c.style.width = W + 'px'; c.style.borderRadius = cellR + 'px'; c.style.transform = `translateX(${cellX(i).toFixed(2)}px) scale(${breath(i).toFixed(3)})`; });
+    cap.style.display = capW > 0.5 ? '' : 'none'; cap.style.width = capW + 'px'; cap.style.borderRadius = H / 2 + 'px';
+    cap.style.transform = `translateX(${((rowW - capW) / 2).toFixed(2)}px) scaleY(${capSy.toFixed(3)})`;
+    slots.forEach((sl, i) => {
+      const d = code[i];
+      if (shown[i] !== d) { limpa(sl); if (d) sl.append(h('span', { class: 'otp-digit' }, d)); shown[i] = d; }
+      sl.style.transform = `translateX(${cellX(i).toFixed(2)}px)`; sl.style.opacity = String(1 - smooth(0, 0.45, m));
+      const dig = sl.firstChild;
+      // a wrong code drains right to left
+      if (dig) { const out = phase === 'no' && !still ? smooth(0, 1, (since - 300 - (n - 1 - i) * 45) / 220) : 0; dig.style.translate = `0 ${(out * 8).toFixed(2)}px`; dig.style.opacity = String(1 - out); }
+    });
+    // the caret, stretched by its own speed; not until the cells have come apart again
+    caretEl.dataset.on = String(phase === 'type' && focus && code.length < n && m < 0.08);
+    caretEl.style.transform = `translateX(${(caret.x - 1).toFixed(2)}px) scaleX(${(1 + Math.min(5, Math.abs(caret.v) * 0.9)).toFixed(3)})`;
+    okEl.style.opacity = String(smooth(0.72, 1, m)); okEl.style.scale = String(mix(0.92, 1, smooth(0.72, 1, m)));
+    el.dataset.phase = phase;
+  };
+  // the one loop: runs while something moves and parks itself after, so a row nobody is typing into costs nothing.
+  // Frames, not milliseconds: damping is RAISED to dt, so a dropped frame decays the same energy as the two it replaced.
+  const wake = () => {
+    if (raf) return;
+    let prev = 0;
+    const tick = (t) => {
+      const dt = prev ? clamp((t - prev) / 16.67, 0, 2.5) : 1; prev = t;
+      let busy = false;
+      const target = Math.min(code.length, n - 1) * (W + G) + W / 2;
+      if (still) { caret.x = target; caret.v = 0; }
+      else { caret.v += (target - caret.x) * 0.2 * dt; caret.v *= Math.pow(0.62, dt); caret.x += caret.v * dt;
+        if (Math.abs(target - caret.x) < 0.05 && Math.abs(caret.v) < 0.05) { caret.x = target; caret.v = 0; } else busy = true; }
+      if (merge.m !== merge.to || merge.v !== 0) {
+        if (still) { merge.m = merge.to; merge.v = 0; }
+        else { merge.v += (merge.to - merge.m) * MERGE.k * dt; merge.v *= Math.pow(MERGE.d, dt); merge.m += merge.v * dt;
+          if (Math.abs(merge.to - merge.m) < 0.0008 && Math.abs(merge.v) < 0.0008) { merge.m = merge.to; merge.v = 0; } else busy = true; }
+      }
+      if (t - shook < SHAKE_MS + 200 || phase === 'check') busy = true;
+      if (popAt.some((at) => t - at < POP_MS)) busy = true;
+      pinta();
+      raf = busy ? requestAnimationFrame(tick) : 0;
+    };
+    raf = requestAnimationFrame(tick);
+  };
+  const fuse = (to) => { merge.to = to; wake(); };
+  const api = {
+    el, input,
+    get code() { return code; },
+    checando() { phase = 'check'; wake(); },
+    acertou() { phase = 'ok'; fuse(1); input.blur(); },
+    errou() { phase = 'no'; shook = performance.now(); wake(); setTimeout(() => { code = ''; input.value = ''; phase = 'type'; pinta(); wake(); input.focus(); }, SHAKE_MS + n * 45 + 160); },
+  };
+  input.addEventListener('input', () => {
+    if (phase !== 'type') { input.value = code; return; }
+    const next = input.value.replace(/\D/g, '').slice(0, n);
+    if (!still && next.length > code.length) { const t0 = performance.now(); for (let i = code.length; i < next.length; i++) popAt[i] = t0 + (i - code.length) * 45; }   // a paste runs along the row
+    code = next; input.value = next; wake(); pinta();
+    if (code.length === n) aoCompletar?.(code);
+  });
+  input.addEventListener('focus', () => { focus = true; wake(); pinta(); });
+  input.addEventListener('blur', () => { focus = false; pinta(); });
+  // pressing the capsule splits it back into empty cells
+  input.addEventListener('pointerdown', (e) => { if (phase === 'ok') { e.preventDefault(); code = ''; input.value = ''; phase = 'type'; fuse(0); input.focus(); } });
+  pinta();
+  return api;
+}
+
+// ---- Entrar: logo em cima, formulário no meio, foto da Daiane ocupando a outra metade (Figma "Entrar")
+function cascaLogin(titulo, texto, ...conteudo) {
+  const base = (typeof BASE_IMG === 'string' ? BASE_IMG : '');
+  // foto e logo ficam paradas entre os passos (Entrar, código, senha): só o miolo troca
+  const meioAtual = $app.querySelector(':scope > .login-split .login-meio');
+  if (meioAtual) { poe(limpa(meioAtual), h('h1', null, titulo), texto && h('p', { class: 'login-txt' }, texto), conteudo); meioAtual.classList.remove('troca'); void meioAtual.offsetWidth; meioAtual.classList.add('troca'); return; }
+  poe(limpa($app), h('div', { class: 'login-split' },
+    h('div', { class: 'login-lado' },
+      h('a', { class: 'marca', href: '#/' }, h('span', null, '[ '), 'aprumo', h('span', null, ' ]')),
+      h('div', { class: 'login-meio' }, h('h1', null, titulo), texto && h('p', { class: 'login-txt' }, texto), conteudo)),
+    h('div', { class: 'login-foto', style: `background-image:url('${base}img/login.jpg')`, role: 'img', 'aria-label': 'Daiane correndo numa trilha à beira-mar' })));
+}
 function telaLogin(modo = 'codigo') {
-  const barras = h('div', { class: 'barras' }, [46, 70, 32, 58].map((w) => h('i', { style: `width:${w}px` })));
-  const corpo = h('div');
-  const abas = h('div', { class: 'login-abas' },
-    h('button', { type: 'button', class: modo === 'codigo' ? 'ativo' : '', onclick: () => telaLogin('codigo') }, 'Código por e-mail'),
-    h('button', { type: 'button', class: modo === 'senha' ? 'ativo' : '', onclick: () => telaLogin('senha') }, 'Senha'));
-  poe(limpa($app), h('div', { class: 'login card' }, barras,
-    h('div', { class: 'marca-grande' }, h('span', null, '[ '), 'aprumo', h('span', null, ' ]')),
-    h('p', { class: 'mudo' }, 'Entre uma conquista e outra, existe um plano.'), abas, corpo));
-  if (modo === 'senha') return loginSenha(corpo);
-  return loginCodigo(corpo);
+  if (modo === 'senha') return loginSenha();
+  return loginCodigo();
 }
 
 // Passo 1: e-mail → envia o código (o e-mail também traz o botão). Passo 2: digita o código aqui mesmo.
-function loginCodigo(corpo, emailIni = '') {
-  const f = formulario([{ k: 'email', label: 'Seu e-mail', tipo: 'email', req: true, cheio: true, ph: 'nome@email.com' }], { email: emailIni }, async ({ email }) => {
+function loginCodigo(emailIni = '') {
+  const f = formulario([{ k: 'email', label: 'E-mail', tipo: 'email', req: true, cheio: true }], { email: emailIni }, async ({ email }) => {
     email = email.trim().toLowerCase();
     const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
     if (error) return toast(traduzErro(error.message), true);
-    passoCodigo(corpo, email);
-  }, 'Receber código');
-  poe(limpa(corpo), f, h('p', { class: 'mudo', style: 'font-size:.85rem' }, 'Enviamos um código para o seu e-mail. Sem senha para lembrar.'));
+    passoCodigo(email);
+  }, 'Enviar código');
+  cascaLogin('Entrar', 'Digite o e-mail que a Aprumo cadastrou. Enviamos um código de 6 números.', f,
+    h('p', { class: 'login-rodape' }, 'Tem senha? ', h('a', { href: '#', class: 'acao trocar-senha', onclick: (e) => { e.preventDefault(); loginSenha(); } }, 'Entrar com senha')),
+    modoDev() && h('a', { href: '#', class: 'pular-dev', onclick: (e) => { e.preventDefault(); passoCodigo('carolina@exemplo.com'); } }, 'Ver tela do código (modo dev)'));
+  f.elements.email.setAttribute('autocomplete', 'email');
 }
 
-function passoCodigo(corpo, email) {
-  const cod = h('input', { inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 10, placeholder: '000000', class: 'campo-codigo', required: true });
-  const bt = h('button', { type: 'submit' }, 'Entrar');
-  const f = h('form', null,
-    h('p', null, 'Enviamos um código para ', h('strong', null, email), '. Digite aqui:'),
-    cod, h('div', { class: 'acoes', style: 'justify-content:center' }, bt));
+function passoCodigo(email) {
+  const f = h('form', { class: 'form-codigo' });
+  const otp = codigoUnico({ n: 6, aoCompletar: () => (f.requestSubmit ? f.requestSubmit() : f.dispatchEvent(new Event('submit', { cancelable: true }))) });
+  poe(f, otp.el);
+  let ocupado = false;
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const token = cod.value.replace(/\D/g, '');
+    if (ocupado) return;
+    const token = otp.input.value.replace(/\D/g, '');
     if (token.length < 6) return toast('Digite o código completo.', true);
-    bt.disabled = true;
+    ocupado = true; otp.checando();
     try {
       let { error } = await sb.auth.verifyOtp({ email, token, type: 'email' });
       if (error) ({ error } = await sb.auth.verifyOtp({ email, token, type: 'signup' }));
-      if (error) return toast(traduzErro(error.message), true);
-      location.hash = '#/';
-    } finally { bt.disabled = false; }
+      if (error) { otp.errou(); return toast(traduzErro(error.message), true); }
+      otp.acertou();
+      setTimeout(() => { location.hash = '#/'; }, 900);
+    } finally { ocupado = false; }
   });
-  poe(limpa(corpo), f,
-    h('p', { class: 'mudo', style: 'font-size:.85rem' }, 'Também dá para tocar no botão do e-mail. Não chegou? Olhe o spam ou ',
-      h('a', { href: '#', onclick: (e) => { e.preventDefault(); loginCodigo(corpo, email); } }, 'peça outro código'), '.'));
-  cod.focus();
+  cascaLogin('Digite o código', h('span', null, 'Enviamos um código de 6 números para ', h('strong', null, email), '.'), f,
+    modoDev() && h('p', { class: 'login-rodape dev-dica' }, 'Modo dev: 123456 acerta, qualquer outro erra.'),
+    h('p', { class: 'login-rodape' }, 'Não chegou? Olhe o spam ou ', h('a', { href: '#', class: 'acao', onclick: async (e) => { e.preventDefault(); const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } }); toast(error ? traduzErro(error.message) : 'Enviamos outro código.', !!error); } }, 'peça outro código'), '.'),
+    h('p', { class: 'login-rodape' }, h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); loginCodigo(email); } }, 'Usar outro e-mail')));
+  otp.input.focus();
 }
 
-function loginSenha(corpo) {
+function loginSenha() {
   const f = formulario([
-    { k: 'email', label: 'Seu e-mail', tipo: 'email', req: true, cheio: true, ph: 'nome@email.com' },
+    { k: 'email', label: 'E-mail', tipo: 'email', req: true, cheio: true },
     { k: 'senha', label: 'Senha', tipo: 'password', req: true, cheio: true },
   ], {}, async ({ email, senha }) => {
     const { error } = await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: senha });
     if (error) return toast(traduzErro(error.message), true);
     location.hash = '#/';
   }, 'Entrar');
-  poe(limpa(corpo), f, h('p', { class: 'mudo', style: 'font-size:.85rem' }, 'Esqueceu a senha ou ainda não criou uma? ',
-    h('a', { href: '#', onclick: (e) => { e.preventDefault(); telaLogin('codigo'); } }, 'Entre com o código por e-mail'), ' e crie uma nova em Minha conta.'));
+  cascaLogin('Entrar com senha', 'Use o e-mail cadastrado na Aprumo e a senha que você criou em Minha conta.', f,
+    h('p', { class: 'login-rodape' }, 'Esqueceu ou ainda não criou? ', h('a', { href: '#', class: 'acao trocar-codigo', onclick: (e) => { e.preventDefault(); loginCodigo(); } }, 'Entrar com código por e-mail')));
+  f.elements.email.setAttribute('autocomplete', 'email'); f.elements.senha.setAttribute('autocomplete', 'current-password');
 }
 
 // ---- Minha conta (todos os perfis): criar ou trocar a senha
@@ -475,10 +1140,14 @@ function telaConta() {
 }
 
 function telaPendente() {
-  poe(limpa($app), h('div', { class: 'card login' }, h('h2', null, 'Acesso em liberação'),
-    h('p', null, 'Seu login foi criado com o e-mail ', h('strong', null, S.session.user.email), '.'),
-    h('p', { class: 'mudo' }, 'A equipe Aprumo precisa liberar o seu acesso. Se você já é atleta ou profissional da Aprumo, confirme com a Daiane qual e-mail foi cadastrado.'),
-    h('div', { class: 'acoes', style: 'justify-content:center' }, h('button', { class: 'sec', onclick: () => { S.perfil = null; S.atleta = null; render(); } }, 'Já fui liberado, atualizar'))));
+  poe(limpa($app), h('div', { class: 'onb' },
+    h('div', { class: 'mudo eyebrow' }, 'Quase lá'),
+    h('h1', null, 'Acesso em liberação'),
+    h('p', { class: 'onb-sub' }, 'A equipe Aprumo precisa liberar o seu acesso. Se você já é atleta ou profissional da Aprumo, confirme com a Daiane qual e-mail foi cadastrado.'),
+    h('div', { class: 'pend-email' }, h('span', { class: 'mudo' }, 'Seu login foi criado com'), h('strong', null, S.session.user.email)),
+    h('div', { class: 'linha', style: 'gap:12px;margin-top:24px' },
+      h('button', { onclick: () => { S.perfil = null; S.atleta = null; render(); } }, 'Já fui liberado, atualizar'),
+      h('a', { class: 'botao sec', href: `https://wa.me/${WHATS}`, target: '_blank', rel: 'noopener' }, 'Falar com a Daiane'))));
 }
 
 // =====================================================================
@@ -486,10 +1155,12 @@ function telaPendente() {
 // =====================================================================
 async function rotasAdmin() {
   const [r0, id, aba] = rota();
+  if (r0 !== 'a') S.ultimaFicha = null;
   if (r0 === 'atletas') return adminAtletas();
-  if (r0 === 'a' && id) return adminAtleta(id, aba || 'ficha');
+  if (r0 === 'a' && id) return adminAtleta(id, aba || 'visao');
   if (r0 === 'equipe') return adminEquipe();
   if (r0 === 'produtos') return adminProdutos();
+  if (r0 === 'calendario' && id === 'catalogo') return telaCatalogo();
   if (r0 === 'calendario') return adminCalendario();
   if (r0 === 'coletivos') return telaColetivos();
   if (r0 === 'ev' && id) return telaEvento(id);
@@ -502,7 +1173,7 @@ async function adminPainel() {
   poe(limpa($app), h('p', { class: 'carregando' }, 'Carregando painel…'));
   const [parceiros, coletivos] = await Promise.all([
     q(sb.from('atualizacoes_parceiro').select('*,atletas(nome)').is('lido_em', null).order('criado_em', { ascending: false }).limit(20)),
-    q(sb.from('eventos').select('*').gte('data', hoje()).order('data').limit(5)),
+    q(sb.from('eventos').select('*').gte('data', hoje()).order('data').limit(6)),
   ]);
   const [atletas, naoLidos, checkins, provas] = await Promise.all([
     q(sb.from('atletas').select('id,nome,status,plano,condicao').order('nome')),
@@ -513,38 +1184,47 @@ async function adminPainel() {
   const ativos = atletas.filter((a) => a.status === 'ativo');
   const paraAprovar = atletas.filter((a) => a.status === 'em_analise');
   const qResp = paraAprovar.length ? await q(sb.from('questionario_respostas').select('atleta_id,questionario,concluido_em').in('atleta_id', paraAprovar.map((x) => x.id))) : [];
-  const qStatus = (id) => { const f = qResp.filter((r) => r.atleta_id === id && r.concluido_em).length; return f === 2 ? h('span', { class: 'chip', style: 'background:#e3f1e9;color:var(--verde)' }, 'questionários ✓') : h('span', { class: 'chip alerta' }, `questionários ${f}/2`); };
+  const qFeitos = (id) => qResp.filter((r) => r.atleta_id === id && r.concluido_em).length;
   const atualizados = await q(sb.from('atletas').select('id,nome,perfil_atualizado_em').gte('perfil_atualizado_em', new Date(Date.now() - 7 * 864e5).toISOString()).order('perfil_atualizado_em', { ascending: false }));
-  poe(limpa($app), 
-    h('h1', null, 'Painel'),
-    atualizados.length > 0 && h('div', { class: 'card' }, h('h2', null, 'Perfis atualizados pelos atletas (7 dias)'),
-      atualizados.map((a) => h('div', { class: 'linha entre', style: 'padding:.3rem 0' }, h('span', null, h('strong', null, a.nome), h('span', { class: 'mudo' }, ' · ' + fmtDataHora(a.perfil_atualizado_em))), h('a', { href: `#/a/${a.id}/ficha` }, 'Ver ficha')))),
-    paraAprovar.length > 0 && h('div', { class: 'card briefing-box' }, h('h2', null, 'Cadastros para aprovar'),
-      paraAprovar.map((a) => h('div', { class: 'linha entre', style: 'padding:.4rem 0' }, h('span', { class: 'linha' }, h('strong', null, a.nome), qStatus(a.id)), h('a', { class: 'botao', href: `#/a/${a.id}/ficha` }, 'Revisar e aprovar')))),
-    h('div', { class: 'grade numeros' },
-      h('div', { class: 'card' }, h('div', { class: 'num' }, ativos.length), h('div', { class: 'mudo' }, 'atletas ativos')),
-      h('div', { class: 'card' }, h('div', { class: 'num' }, naoLidos.length), h('div', { class: 'mudo' }, 'relatórios para ler')),
-      h('div', { class: 'card' }, h('div', { class: 'num' }, checkins.filter((c) => (c.dor ?? 0) >= 5).length), h('div', { class: 'mudo' }, 'check-ins com dor ≥ 5 (14 dias)')),
-      h('div', { class: 'card' }, h('div', { class: 'num' }, parceiros.length), h('div', { class: 'mudo' }, 'atualizações de parceiros'))),
-    await quadroEvolucao(ativos),
-    parceiros.length > 0 && h('div', { class: 'card' }, h('h2', null, 'Atualizações de parceiros externos'),
-      parceiros.map((u) => cartaoAtualizacao(u, true, () => adminPainel()))),
-    coletivos.length > 0 && h('div', { class: 'card' }, h('h2', null, 'Próximos coletivos'),
-      h('table', { class: 'tabela' }, h('tbody', null, coletivos.map((e) => h('tr', { class: 'click', onclick: () => (location.hash = `#/ev/${e.id}`) },
-        h('td', null, fmtData(e.data)), h('td', null, h('strong', null, e.titulo), kmAlt(e) && h('div', { class: 'mudo', style: 'font-size:.8rem' }, kmAlt(e))), h('td', { class: 'mudo' }, e.local || '')))))),
-    h('div', { class: 'card' }, h('h2', null, 'Relatórios novos da equipe'),
-      naoLidos.length ? naoLidos.map((r) => h('div', { class: 'linha entre', style: 'padding:.5rem 0;border-bottom:1px solid var(--linha)' },
-        h('div', null, h('div', { class: 'linha' }, chipArea(r.area), h('strong', null, r.atletas?.nome || ''), h('span', { class: 'mudo' }, `${r.autor_nome || ''} · ${fmtData(r.data_atendimento)}`), r.alertas && h('span', { class: 'chip alerta' }, 'alerta')),
-          h('div', { class: 'mudo' }, (r.resumo || '').slice(0, 160))),
-        h('a', { class: 'botao', href: `#/a/${r.atleta_id}/relatorios` }, 'Abrir'))) : vazio('Nada pendente.')),
-    h('div', { class: 'grade' },
-      h('div', { class: 'card' }, h('h2', null, 'Próximas provas'),
-        provas.length ? h('table', { class: 'tabela' }, h('tbody', null, provas.map((p) => h('tr', { class: 'click', onclick: () => (location.hash = `#/a/${p.atleta_id}/provas`) },
-          h('td', null, fmtData(p.data)), h('td', null, p.atletas?.nome), h('td', null, p.nome, ' ', chipFuncao(p)))))) : vazio('Nenhuma prova cadastrada.')),
-      h('div', { class: 'card' }, h('h2', null, 'Check-ins recentes'),
-        checkins.length ? h('table', { class: 'tabela' }, h('tbody', null, checkins.slice(0, 12).map((c) => h('tr', { class: 'click', onclick: () => (location.hash = `#/a/${c.atleta_id}/checkins`) },
-          h('td', null, fmtData(c.data)), h('td', null, c.atletas?.nome), h('td', null, `Sono ${c.sono ?? '—'} · Energia ${c.energia ?? '—'} · Dor ${c.dor ?? '—'}`))))) : vazio('Nenhum check-in nos últimos 14 dias.'))),
-  );
+  const sinais = (await dadosEvolucao(ativos)).filter((x) => x.sinais.some((s2) => s2[0] !== 'info'));
+  const dorAlta = checkins.filter((c) => (c.dor ?? 0) >= 5).length;
+  const link = (href, txt) => h('a', { href, class: 'acao' }, txt);
+
+  // Precisa da sua atenção: uma lista só, do mais urgente para o menos
+  const atencao = [
+    ...paraAprovar.map((a) => itemLista({ nome: a.nome, sub: `Cadastro esperando aprovação · questionários ${qFeitos(a.id)} de 2`,
+      acao: h('a', { class: 'botao sec mini', href: `#/a/${a.id}/ficha` }, 'Revisar') })),
+    ...sinais.map((x) => itemLista({ nome: x.a.nome, alerta: x.sinais.some((s2) => s2[0] === 'critico'), sub: x.sinais.filter((s2) => s2[0] !== 'info').map((s2) => s2[1]).join(' · '), acao: link(`#/a/${x.a.id}/evolucao`, 'Ver ficha') })),
+    ...naoLidos.map((r) => itemLista({ nome: r.autor_nome || AREAS[r.area] || 'Relatório', alerta: !!r.alertas,
+      sub: `Relatório de ${(AREAS[r.area] || r.area || '').toLowerCase()} sobre ${(r.atletas?.nome || '').split(' ')[0]}${r.alertas ? ', com alerta' : ''}`, acao: link(`#/a/${r.atleta_id}/relatorios`, 'Abrir') })),
+    ...parceiros.map((u) => {
+      const det = h('div', { class: 'item-det', hidden: true }, cartaoAtualizacao(u, true, () => adminPainel()));
+      return h('div', null, itemLista({ nome: u.parceiro_nome || 'Parceiro', sub: `Recado sobre ${(u.atletas?.nome || 'atleta').split(' ')[0]} · ${fmtData((u.criado_em || '').slice(0, 10))}`,
+        acao: h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); det.hidden = !det.hidden; } }, 'Ler') }), det);
+    }),
+    ...atualizados.map((a) => itemLista({ nome: a.nome, sub: `Atualizou o perfil · ${fmtDataHora(a.perfil_atualizado_em)}`, acao: link(`#/a/${a.id}/ficha`, 'Ver ficha') })),
+  ];
+
+  // Próximos: coletivos e provas na mesma linha do tempo
+  const proximos = [
+    ...coletivos.map((e) => ({ data: e.data, titulo: e.titulo, sub: ['Coletivo', kmAlt(e) || e.local].filter(Boolean).join(' · '), href: `#/ev/${e.id}` })),
+    ...provas.map((p) => ({ data: p.data, titulo: p.nome, sub: `Prova de ${(p.atletas?.nome || '').split(' ')[0]}${funcaoDe(p) ? ' · ' + FUNCOES[funcaoDe(p)].toLowerCase() : ''}`, href: `#/a/${p.atleta_id}/provas`, logo: true })),
+  ].sort((x, y) => (x.data < y.data ? -1 : 1)).slice(0, 6);
+
+  const tile = (rot, n, alerta) => h('div', { class: 'tile' }, h('div', { class: 'tile-rot' }, rot), h('div', { class: 'tile-num' }, String(n), alerta && n > 0 && h('i', { class: 'ponto' })));
+  poe(limpa($app),
+    h('div', { class: 'cabeca' },
+      h('div', null, h('div', { class: 'mudo eyebrow' }, dataLonga()), h('h1', null, `${saudacao()}, ${(S.perfil?.nome || '').split(' ')[0]}`)),
+      h('a', { class: 'botao criar', href: '#/atletas/convidar', 'aria-label': 'Convidar atleta' }, icone('plus', 16), h('span', { class: 'rot' }, 'Convidar atleta'))),
+    h('div', { class: 'tiles' }, tile('Atletas ativos', ativos.length), tile('Relatórios para ler', naoLidos.length), tile('Dor 5 ou mais', dorAlta, true), tile('Recados de parceiro', parceiros.length)),
+    h('p', { class: 'nota' }, 'Dor: check-ins dos últimos 14 dias.'),
+    h('div', { class: 'colunas' },
+      h('section', null, h('h2', null, 'Precisa da sua atenção'), atencao.length ? h('div', { class: 'lista' }, atencao) : vazio('Nada pendente. Tudo em dia.')),
+      h('aside', null, h('div', { class: 'linha entre', style: 'margin-bottom:16px' }, h('h2', { style: 'margin:0' }, 'Próximos'), link('#/calendario', 'Calendário')),
+        proximos.length ? h('div', { class: 'lista' }, proximos.map((x) => { const [d, m] = diaMes(x.data); return h('a', { class: 'item prox', href: x.href },
+          h('span', { class: 'data' }, h('b', null, d), m), h('div', { class: 'item-txt' }, h('strong', null, x.titulo), h('div', { class: 'mudo' }, x.sub)), x.logo && logoProva(x.titulo, 40)); }))
+          : vazio('Nada marcado.'))));
+  contaNumeros();
 }
 
 async function adminAtletas() {
@@ -571,61 +1251,100 @@ async function adminAtletas() {
       toast('Atleta cadastrado.');
       location.hash = `#/a/${a.id}/equipe`;
     }, 'Cadastrar atleta'));
-  poe(limpa($app), 
-    h('div', { class: 'linha entre' }, h('h1', null, 'Atletas'), h('div', { class: 'linha' },
-      h('button', { onclick: () => { convite.style.display = 'block'; novo.style.display = 'none'; } }, '+ Convidar atleta'),
-      h('button', { class: 'leve', onclick: () => { novo.style.display = 'block'; convite.style.display = 'none'; } }, 'Cadastrar manualmente'))),
+  if (rota()[1] === 'convidar') convite.style.display = 'block';
+  const ativos = lista.filter((a) => a.status === 'ativo').length;
+  let filtro = 'todos', busca = '';
+  const tabela = h('div');
+  const filtros = h('div');
+  const desenha = () => {
+    const termo = busca.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const vis = lista.filter((a) => (filtro === 'todos' || (filtro === 'ativos' ? a.status === 'ativo' : ['pre_cadastro', 'em_analise'].includes(a.status))))
+      .filter((a) => !termo || (a.nome || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(termo) || (a.email || '').toLowerCase().includes(termo));
+    poe(limpa(filtros), segmentado([['todos', 'Todos'], ['ativos', 'Ativos'], ['aguardando', 'Aguardando']], filtro, (v) => { filtro = v; desenha(); }, 'atletas'));
+    poe(limpa(tabela), vis.length ? h('table', { class: 'tabela lista-atletas' },
+      h('thead', null, h('tr', null, ['Atleta', 'Acompanhamento', 'Modalidade', 'Status'].map((t) => h('th', null, t)))),
+      h('tbody', null, vis.map((a) => h('tr', { class: 'click', onclick: () => (location.hash = `#/a/${a.id}`) },
+        h('td', null, h('span', { class: 'quem-linha' }, h('span', { class: 'avatar g36' }, iniciais(a.nome)), h('strong', null, a.nome))),
+        h('td', { class: 'mudo' }, PLANOS[a.plano] || '—'), h('td', { class: 'mudo' }, MODALIDADES[a.modalidade] || '—'),
+        h('td', null, pontoTexto(statusAtleta(a)))))))
+      : vazio(lista.length ? 'Nenhum atleta com esse filtro.' : 'Nenhum atleta cadastrado ainda.'));
+    rotulaTabelas(tabela);
+  };
+  const campoBusca = h('label', { class: 'busca' }, icone('search', 18), h('input', { type: 'search', placeholder: 'Buscar atleta', 'aria-label': 'Buscar atleta', oninput: (e) => { busca = e.target.value; desenha(); } }));
+  poe(limpa($app),
+    h('div', { class: 'cabeca' },
+      h('div', null, h('div', { class: 'mudo eyebrow' }, `${lista.length} atleta${lista.length === 1 ? '' : 's'} · ${ativos} ativo${ativos === 1 ? '' : 's'}`), h('h1', null, 'Atletas')),
+      h('div', { class: 'linha cabeca-acoes' },
+        h('a', { href: '#', class: 'acao-leve so-desktop', onclick: (e) => { e.preventDefault(); novo.style.display = 'block'; convite.style.display = 'none'; } }, 'Cadastrar manualmente'),
+        h('button', { class: 'criar', 'aria-label': 'Convidar atleta', onclick: () => { convite.style.display = 'block'; novo.style.display = 'none'; } }, icone('plus', 16), h('span', { class: 'rot' }, 'Convidar atleta')))),
     convite, novo,
-    lista.some((a) => a.status === 'em_analise') && h('div', { class: 'card briefing-box' }, h('strong', null, 'Cadastros aguardando sua aprovação: '),
-      lista.filter((a) => a.status === 'em_analise').map((a, i) => h('span', null, i ? ', ' : '', h('a', { href: `#/a/${a.id}/ficha` }, a.nome)))),
-    h('div', { class: 'card rolar' }, lista.length ? h('table', { class: 'tabela' },
-      h('thead', null, h('tr', null, ['Nome', 'Acompanhamento', 'Condição', 'Modalidade', 'Status', 'Acesso'].map((t) => h('th', null, t)))),
-      h('tbody', null, lista.map((a) => h('tr', { class: 'click', onclick: () => (location.hash = `#/a/${a.id}/ficha`) },
-        h('td', null, h('strong', null, a.nome)), h('td', null, PLANOS[a.plano] || '—'), h('td', null, CONDICOES[a.condicao] || '—'),
-        h('td', null, MODALIDADES[a.modalidade] || '—'), h('td', null, STATUS[a.status]),
-        h('td', null, a.status === 'pre_cadastro' ? (a.usuario_id ? 'Preenchendo' : 'Não entrou ainda') : a.usuario_id ? (a.consentimento_lgpd_em ? 'Ativo' : 'Sem aceite LGPD') : 'Não entrou ainda')))))
-      : vazio('Nenhum atleta cadastrado ainda.')));
+    h('div', { class: 'filtros' }, campoBusca, filtros),
+    tabela);
+  desenha();
 }
 
 function camposFicha() {
   return [
-    { k: 'nome', label: 'Nome', req: true },
-    { k: 'email', label: 'E-mail de acesso', tipo: 'email' },
-    { k: 'telefone', label: 'WhatsApp' },
+    { k: 'nome', label: 'Nome', req: true, sec: 'Dados pessoais' },
     { k: 'nascimento', label: 'Nascimento', tipo: 'date' },
-    { k: 'cidade', label: 'Cidade' },
-    { k: 'modalidade', label: 'Modalidade', tipo: 'select', opcoes: opcoes(MODALIDADES) },
     { k: 'sexo', label: 'Sexo', tipo: 'select', opcoes: [['F', 'Feminino'], ['M', 'Masculino']], ajuda: 'Usado para a categoria CBAT.' },
-    { k: 'plano', label: 'Tipo de acompanhamento', tipo: 'select', opcoes: opcoes(PLANOS), ajuda: 'Só identifica o formato. O que libera profissionais e serviços é o produto, na aba Serviços.' },
+    { k: 'cidade', label: 'Cidade' },
+    { k: 'email', label: 'E-mail de acesso', tipo: 'email', sec: 'Contato e acesso', secDesc: 'O e-mail é o que o atleta usa para entrar no app.' },
+    { k: 'telefone', label: 'WhatsApp' },
+    { k: 'plano', label: 'Tipo de acompanhamento', tipo: 'select', opcoes: opcoes(PLANOS), sec: 'Acompanhamento', ajuda: 'Só identifica o formato. O que libera profissionais e serviços é o produto, na aba Serviços.' },
     { k: 'condicao', label: 'Condição', tipo: 'select', opcoes: opcoes(CONDICOES), vazio: false },
     { k: 'status', label: 'Status', tipo: 'select', opcoes: opcoes(STATUS), vazio: false },
     { k: 'inicio', label: 'Início', tipo: 'date' },
     { k: 'fim', label: 'Fim previsto', tipo: 'date' },
+    { k: 'indicado_por', label: 'Indicado por', ajuda: 'Quem trouxe este atleta (parceiro, assessoria, atleta, Instagram…).' },
+    { k: 'modalidade', label: 'Modalidade', tipo: 'select', opcoes: opcoes(MODALIDADES), sec: 'Corrida' },
     { k: 'inicio_corrida', label: 'Começou a correr em', tipo: 'date', ajuda: 'O atleta informa mês e ano; o dia fica como 01.' },
     { k: 'objetivo', label: 'Objetivo principal', tipo: 'textarea', linhas: 3 },
     { k: 'provas_alvo', label: 'Provas-alvo (nome, data, distância)', tipo: 'textarea', linhas: 3 },
     { k: 'treino_atual', label: 'Como treina hoje', tipo: 'textarea', linhas: 3 },
-    { k: 'saude', label: 'Saúde: lesões, dores, cirurgias, condições', tipo: 'textarea', linhas: 3 },
+    { k: 'saude', label: 'Saúde: lesões, dores, cirurgias, condições', tipo: 'textarea', linhas: 3, sec: 'Saúde e rotina' },
     { k: 'historico', label: 'Histórico esportivo e de saúde relevante', tipo: 'textarea' },
     { k: 'rotina', label: 'Rotina (trabalho, família, horários disponíveis)', tipo: 'textarea', linhas: 3 },
-    { k: 'indicado_por', label: 'Indicado por', ajuda: 'Quem trouxe este atleta (parceiro, assessoria, atleta, Instagram…).' },
-    { k: 'como_conheceu', label: 'Como conheceu a Aprumo (resposta do atleta)' },
+    { k: 'como_conheceu', label: 'Como conheceu a Aprumo (resposta do atleta)', sec: 'Nas palavras do atleta' },
     { k: 'relato_livre', label: 'O que o atleta quis contar (espaço livre)', tipo: 'textarea', linhas: 3 },
   ];
 }
 
+// Abas da ficha: as cinco principais no segmentado; o resto num dropdown "Mais" (nunca dois segmentados).
+const ABAS_FICHA = [['visao', 'Visão geral'], ['relatorios', 'Relatórios'], ['checkins', 'Check-ins'], ['treino', 'Treino'], ['provas', 'Provas']];
+const ABAS_FICHA_MAIS = [['ficha', 'Ficha'], ['evolucao', 'Evolução'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['plano', 'Planejamento'], ['avaliacao', 'Avaliação física'], ['briefings', 'Direcionamento da equipe'], ['perfil', 'Perfil (Eneagrama)'], ['documentos', 'Documentos']];
+// Menus suspensos fecham com um clique fora
+document.addEventListener('click', (e) => { if (!e.target.closest('.mais-wrap, #barra-baixo, .menu-escuro')) document.querySelectorAll('.menu-escuro, .mais-menu').forEach((m) => { m.hidden = true; m._wrap?.classList.remove('aberto'); }); });
+function abasComMais(principais, mais, atual, base) {
+  const naMais = mais.find(([k]) => k === atual);
+  const menu = h('div', { class: 'menu-escuro', hidden: true }, mais.map(([k, l]) => h('a', { href: `${base}/${k}`, class: k === atual ? 'ativo' : '' }, l)));
+  const bt = h('button', { type: 'button', class: 'mais-abas' + (naMais ? ' ativo' : ''), 'aria-haspopup': 'true', onclick: (e) => { e.stopPropagation(); alternaMenu(menu, bt, false); } },
+    naMais ? naMais[1] : 'Mais', icone('chevron', 16));
+  return h('div', { class: 'abas-linha' }, abas(principais, atual, base), h('div', { class: 'mais-wrap' }, bt, menu));
+}
+const COR_AREA = { treino: 'var(--terra)', nutri: 'var(--dourado)', fisio: 'var(--verde)', sono: '#5B6BA8', recuperacao: '#3E8A93', mentoria: '#7A5A8C', perfil: '#7A5A8C', planejamento: 'var(--terra)' };
+
 async function adminAtleta(id, aba) {
   const a = await q(sb.from('atletas').select('*').eq('id', id).maybeSingle());
   if (!a) { poe(limpa($app), vazio('Atleta não encontrado.')); return; }
-  const corpo = h('div');
-  poe(limpa($app), 
-    h('a', { href: '#/atletas', class: 'mudo' }, '← Atletas'),
-    h('div', { class: 'linha entre' }, h('h1', { style: 'margin-top:.4rem' }, a.nome),
-      h('div', { class: 'linha' }, textoCategoria(a) && h('span', { class: 'chip coletivo' }, textoCategoria(a)), a.plano && h('span', { class: 'chip' }, PLANOS[a.plano]), h('span', { class: 'chip' }, CONDICOES[a.condicao]), h('span', { class: 'chip' }, STATUS[a.status]))),
-    await roteiroAtleta(a),
-    abas([['ficha', 'Ficha'], ['evolucao', 'Evolução'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['plano', 'Planejamento'], ['treino', 'Planilha de treino'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['briefings', 'Direcionamento da equipe'], ['perfil', 'Perfil (Eneagrama)'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`),
+  const corpo = h('div', { class: 'entra-filhos' });
+  const mesmo = S.ultimaFicha === id; S.ultimaFicha = id;
+  const statusCor = { ativo: 'var(--verde)', em_analise: 'var(--dourado)', pre_cadastro: 'var(--dourado)', pausado: 'var(--cinza)', encerrado: 'var(--cinza)' }[a.status];
+  const resumo = [STATUS[a.status], categoriaCBAT(a.nascimento, a.sexo)?.cat, MODALIDADES[a.modalidade], PLANOS[a.plano], CONDICOES[a.condicao]].filter(Boolean).join(' · ');
+  poe(limpa($app),
+    h('nav', { class: 'crumbs' }, h('a', { href: '#/atletas', class: 'acao' }, 'Atletas'), h('span', null, '/'), h('span', { class: 'crumb-atual' }, a.nome),
+      h('a', { href: `#/a/${id}/ficha`, class: 'acao so-celular crumb-editar' }, 'Editar ficha')),
+    h('div', { class: 'cabeca ficha-cab' },
+      h('h1', null, a.nome),
+      h('div', { class: 'linha cabeca-acoes' },
+        h('a', { href: `#/a/${id}/ficha`, class: 'acao-leve so-desktop' }, 'Editar ficha'),
+        h('a', { class: 'botao criar', href: `#/a/${id}/relatorios/novo`, 'aria-label': 'Novo relatório' }, icone('plus', 16), h('span', { class: 'rot' }, 'Novo relatório')))),
+    h('div', { class: 'status-linha mudo' }, h('i', { class: 'ponto', style: `background:${statusCor}` }), resumo),
+    abasComMais(ABAS_FICHA, ABAS_FICHA_MAIS, aba, `#/a/${id}`),
     corpo);
+  if (mesmo) [...$app.children].forEach((x) => { if (x !== corpo) x.classList.add('sem-entrada'); });
   const mapa = {
+    visao: () => adminVisao(a, corpo),
     ficha: () => adminFicha(a, corpo),
     plano: () => secaoPlanos(a, corpo, true),
     provas: () => secaoProvas(a, corpo, true),
@@ -643,17 +1362,58 @@ async function adminAtleta(id, aba) {
     documentos: () => secaoDocumentos(a, corpo, { podeEnviar: true }),
     checkins: () => secaoCheckins(a, corpo, false),
   };
-  await (mapa[aba] || mapa.ficha)();
+  await (mapa[aba] || mapa.visao)();
 }
+
+// Barra segmentada (check-in): n segmentos, os preenchidos em terra (dor em tinta).
+function barraSeg(valor, max, escura) {
+  return h('span', { class: 'seg' + (max > 5 ? ' fino' : '') }, Array.from({ length: max }, (_, i) => h('i', { class: i < (valor ?? 0) ? (escura ? 'on escuro' : 'on') : '' })));
+}
+
+// ---- Visão geral da ficha: último check-in, relatórios recentes, semana, provas e roteiro
+async function adminVisao(a, corpo) {
+  const ini = segunda(hoje()); const fimD = new Date(ini + 'T12:00:00'); fimD.setDate(fimD.getDate() + 6); const fim = fimD.toISOString().slice(0, 10);
+  const [chks, rels, sess, provas, rot] = await Promise.all([
+    q(sb.from('checkins').select('*').eq('atleta_id', a.id).order('data', { ascending: false }).limit(2)),
+    q(sb.from('relatorios').select('id,area,resumo,alertas,autor_nome,data_atendimento,criado_em').eq('atleta_id', a.id).order('data_atendimento', { ascending: false }).order('criado_em', { ascending: false })),
+    q(sb.from('sessoes_treino').select('data,feito,tipo').eq('atleta_id', a.id).gte('data', ini).lte('data', fim)),
+    q(sb.from('provas').select('*').eq('atleta_id', a.id).gte('data', hoje()).order('data').limit(3)),
+    roteiroAtleta(a),
+  ]);
+  const [c, ant] = chks;
+  const linhaCi = (rot, v, max, escura) => h('div', { class: 'ci-linha' }, h('span', null, rot), barraSeg(v, max, escura), h('span', { class: 'ci-val' }, h('b', null, v ?? '—'), `/${max}`));
+  const checkin = h('section', { class: 'bloco' },
+    h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Último check-in'), c && h('span', { class: 'mudo' }, new Date(c.data + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'short' }).replace('.', ''))),
+    c ? [
+      linhaCi('Sono', c.sono, 5), linhaCi('Energia', c.energia, 5), linhaCi('Motivação', c.motivacao, 5), linhaCi('Esforço da semana', c.carga, 10), linhaCi('Dor', c.dor, 10, true),
+      c.comentario && h('div', { class: 'comentario' }, c.comentario),
+      h('div', { class: 'linha entre', style: 'margin-top:12px' }, h('span', { class: 'mudo', style: 'font-size:12px' }, ant ? `Check-in anterior: dor ${ant.dor ?? '—'} (${fmtData(ant.data)})` : ''), h('a', { class: 'acao', href: `#/a/${a.id}/evolucao` }, 'Ver evolução')),
+    ] : vazio('Ainda não fez check-in.'));
+  const relat = h('section', { class: 'bloco' },
+    h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Relatórios recentes'), rels.length > 3 && h('a', { class: 'acao', href: `#/a/${a.id}/relatorios` }, `Ver os ${rels.length}`)),
+    rels.length ? h('div', { class: 'lista' }, rels.slice(0, 3).map((r) => { const [d, m] = diaMes(r.data_atendimento || r.criado_em.slice(0, 10)); return h('a', { class: 'item prox', href: `#/a/${a.id}/relatorios` },
+      h('span', { class: 'data' }, h('b', null, d), m),
+      h('div', { class: 'item-txt' }, h('div', { class: 'rel-tit' }, h('i', { class: 'ponto', style: `background:${COR_AREA[r.area] || 'var(--cinza)'}` }), h('strong', null, AREAS[r.area] || r.area), h('span', { class: 'mudo' }, r.autor_nome || ''), r.alertas && h('span', { class: 'chip alerta' }, 'alerta')),
+        h('div', { class: 'rel-txt' }, (r.resumo || '').length > 180 ? r.resumo.slice(0, 178) + '…' : r.resumo || ''))); })) : vazio('Nenhum relatório ainda.'));
+  const previstas = sess.filter((x) => x.tipo !== 'descanso'); const feitas = previstas.filter((x) => x.feito === true).length;
+  const semana = h('section', { class: 'bloco' }, h('h2', null, 'Semana de treino'),
+    previstas.length ? [h('span', { class: 'seg largo' }, previstas.map((x) => h('i', { class: x.feito === true ? 'on' : '' }))), h('div', { class: 'mudo', style: 'font-size:13px;margin-top:12px' }, `${feitas} de ${previstas.length} treinos feitos`)]
+      : h('div', { class: 'mudo', style: 'font-size:13px' }, 'Nenhum treino lançado nesta semana.'));
+  const provasB = h('section', { class: 'bloco' }, h('h2', null, 'Próximas provas'),
+    provas.length ? h('div', { class: 'lista-provas' }, provas.map((p) => { const f = funcaoDe(p); return h('a', { class: 'prova-mini', href: `#/a/${a.id}/provas` }, logoProva(p.nome, 48),
+      h('div', null, h('strong', null, p.nome), h('div', { class: f === 'alvo' ? 'alvo' : 'mudo' }, `${fmtCurta(p.data)}${f ? ' · ' + FUNCOES[f].toLowerCase() : ''}`))); })) : h('div', { class: 'mudo', style: 'font-size:13px' }, 'Nenhuma prova marcada.'));
+  poe(limpa(corpo), h('div', { class: 'colunas visao' }, h('div', { class: 'col-principal' }, checkin, relat), h('aside', null, semana, provasB, rot)));
+}
+const fmtCurta = (d) => { const [dd, m] = diaMes(d); return `${Number(dd)} ${m}`; };
 
 async function adminFicha(a, corpo) {
   const { data: dir } = await sb.rpc('direitos', { p_atleta: a.id });
   const servicos = dir || [];
-  const caixaServ = h('div', { class: 'card' + (servicos.length ? '' : ' briefing-box') }, h('div', { class: 'linha entre' },
-    h('div', null, h('strong', null, 'Serviços vigentes'),
-      servicos.length ? h('div', { class: 'linha', style: 'margin-top:.3rem' }, Object.keys(DIREITOS).filter((d) => servicos.includes(d)).map(chipDireito))
-        : h('div', { class: 'mudo' }, 'Nenhum produto vigente. Sem produto, não dá para vincular profissionais.')),
-    h('a', { class: servicos.length ? 'mudo' : 'botao', href: `#/a/${a.id}/servicos` }, servicos.length ? 'Ver em Serviços →' : 'Adicionar produto')));
+  const caixaServ = h('div', { class: 'ficha-serv' + (servicos.length ? '' : ' vazio-serv') },
+    h('div', null, h('div', { class: 'mudo', style: 'font-size:12px;font-weight:500;margin-bottom:4px' }, 'Serviços vigentes'),
+      servicos.length ? h('div', { style: 'font-size:14px' }, Object.keys(DIREITOS).filter((d) => servicos.includes(d)).map((d) => DIREITOS[d]).join(' · '))
+        : h('div', { style: 'font-size:14px' }, 'Nenhum produto vigente. Sem produto, não dá para vincular profissionais.')),
+    h('a', { class: servicos.length ? 'acao' : 'botao mini', href: `#/a/${a.id}/servicos` }, servicos.length ? 'Ver em Serviços' : 'Adicionar produto'));
   const banner = a.status === 'em_analise'
     ? h('div', { class: 'card briefing-box' }, h('h2', null, 'Cadastro enviado pelo atleta'),
         h('p', null, `Recebido em ${fmtDataHora(a.cadastro_enviado_em)}. Revise os dados abaixo, defina o tipo de acompanhamento e a condição, adicione o produto na aba Serviços e aprove.`),
@@ -668,24 +1428,28 @@ async function adminFicha(a, corpo) {
       ? h('div', { class: 'card briefing-box' }, h('strong', null, 'Convite enviado. '), a.usuario_id ? 'O atleta já entrou e está preenchendo o cadastro.' : 'O atleta ainda não entrou.', ' ',
           h('button', { class: 'sec mini', onclick: (ev) => mostrarConvite(a, ev.target.parentElement) }, 'Ver convite'))
       : null;
-  poe(limpa(corpo), banner, caixaServ,
-    h('div', { class: 'card' },
-      h('div', { class: 'linha entre' }, h('h2', null, 'Ficha'),
-        h('span', { class: 'mudo' }, a.usuario_id ? (a.consentimento_lgpd_em ? `Aceite LGPD em ${fmtDataHora(a.consentimento_lgpd_em)}` : 'Entrou, mas ainda não deu o aceite LGPD') : 'Ainda não fez o primeiro acesso')),
-      formulario(camposFicha(), a, async (v) => {
-        if (v.email) v.email = v.email.toLowerCase();
-        v.categoria = categoriaCBAT(v.nascimento, v.sexo)?.cat || null;
-        await q(sb.from('atletas').update(v).eq('id', a.id));
-        toast('Ficha salva.');
-        render();
-      }, 'Salvar ficha',
-      h('button', { type: 'button', class: 'perigo', onclick: async () => {
-        if (!confirm(`Apagar ${a.nome} e TODO o histórico (relatórios, documentos, check-ins)? Não dá para desfazer.`)) return;
+  const acesso = a.usuario_id ? (a.consentimento_lgpd_em ? ['var(--verde)', `Aceite LGPD em ${fmtDataHora(a.consentimento_lgpd_em)}`] : ['var(--dourado)', 'Entrou, mas ainda não deu o aceite LGPD']) : ['var(--cinza)', 'Ainda não fez o primeiro acesso'];
+  const form = formulario(camposFicha(), a, async (v) => {
+    if (v.email) v.email = v.email.toLowerCase();
+    v.categoria = categoriaCBAT(v.nascimento, v.sexo)?.cat || null;
+    await q(sb.from('atletas').update(v).eq('id', a.id));
+    toast('Ficha salva.');
+    render();
+  }, 'Salvar ficha', h('button', { type: 'button', class: 'leve', onclick: () => { location.hash = `#/a/${a.id}`; } }, 'Cancelar'));
+  form.classList.add('form-ficha');
+  poe(limpa(corpo), banner,
+    h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Ficha do atleta'), pontoTexto(acesso)),
+    caixaServ,
+    form,
+    cartaoMarcasAdmin(a),
+    h('div', { class: 'zona-perigo' },
+      h('div', null, h('strong', null, 'Apagar atleta'), h('div', { class: 'mudo' }, 'Apaga a ficha e todo o histórico: relatórios, documentos e check-ins. Não dá para desfazer.')),
+      h('button', { type: 'button', class: 'perigo mini', onclick: async () => {
+        if (!await confirma(`Apagar ${a.nome} e TODO o histórico (relatórios, documentos, check-ins)? Não dá para desfazer.`)) return;
         await apagarArquivosAtleta(a.id);
         await q(sb.from('atletas').delete().eq('id', a.id));
         toast('Atleta apagado.'); location.hash = '#/atletas';
-      } }, 'Apagar atleta'))),
-    cartaoMarcasAdmin(a));
+      } }, 'Apagar atleta')));
 }
 
 // LGPD: ao apagar o atleta, apaga também os arquivos dele no storage (documentos, originais de planilha).
@@ -721,7 +1485,7 @@ async function adminEquipeAtleta(a, corpo) {
     const atual = vinculos.find((v) => v.area === area && v.ativo);
     if (!direitos.includes(area)) {
       poe(corpo, h('div', { class: 'card', style: 'opacity:.6' }, h('div', { class: 'linha entre' }, h('div', { class: 'linha' }, chipArea(area), h('span', { class: 'mudo' }, 'Não contratado')),
-        atual ? h('span', { class: 'chip alerta' }, `Vínculo ativo com ${atual.perfis?.nome || '—'} sem serviço contratado`) : h('a', { href: `#/a/${a.id}/servicos`, class: 'mudo' }, 'Adicionar em Serviços →'))));
+        atual ? h('span', { class: 'chip alerta' }, `Vínculo ativo com ${atual.perfis?.nome || '—'} sem serviço contratado`) : h('a', { href: `#/a/${a.id}/servicos`, class: 'acao' }, 'Adicionar em Serviços'))));
       continue;
     }
     const daArea = profs.filter((p) => areasDe(p).includes(area) && p.id !== atual?.profissional_id);
@@ -743,7 +1507,7 @@ async function adminEquipeAtleta(a, corpo) {
         atual ? h('strong', null, atual.perfis?.nome || '—', atual.perfis?.organizacao ? ` · ${atual.perfis.organizacao}` : '') : h('span', { class: 'mudo' }, 'Sem profissional no sistema'),
         atual && h('span', { class: 'mudo' }, `desde ${fmtData(atual.inicio)}`)),
         atual && h('button', { class: 'leve mini', onclick: async () => {
-          if (!confirm('Encerrar este vínculo sem colocar outro profissional?')) return;
+          if (!await confirma('Encerrar este vínculo sem colocar outro profissional?')) return;
           await q(sb.from('vinculos').update({ ativo: false, fim: hoje(), motivo_troca: motivo.value || 'encerrado' }).eq('id', atual.id));
           adminEquipeAtleta(a, corpo);
         } }, 'Encerrar')),
@@ -777,7 +1541,9 @@ async function questionariosConcluidos(a) {
   return ['riso', 'investigando'].every((k) => r.some((x) => x.questionario === k && x.concluido_em));
 }
 
-async function telaQuestionarios(a) {
+// Questionários de perfil: um de cada vez (Investigando → Riso-Hudson).
+// No primeiro cadastro (onb) aparece como o passo 3; depois de concluídos, volta para o passo da entrevista.
+async function telaQuestionarios(a, { onb = false } = {}) {
   const [itens, resp] = await Promise.all([
     q(sb.from('questionario_itens').select('*').order('questionario').order('ordem').order('letra')),
     q(sb.from('questionario_respostas').select('*').eq('atleta_id', a.id)),
@@ -787,71 +1553,82 @@ async function telaQuestionarios(a) {
   const concluir = async (qq) => {
     const { error } = await sb.from('questionario_respostas').upsert({ atleta_id: a.id, questionario: qq, respostas: R[qq].respostas, concluido_em: new Date().toISOString() }, { onConflict: 'atleta_id,questionario' });
     if (error) return toast(traduzErro(error.message), true);
-    R[qq].concluido_em = new Date().toISOString(); toast('Questionário concluído.'); desenha();
+    R[qq].concluido_em = new Date().toISOString(); toast('Questionário concluído.');
+    if (onb && R.riso.concluido_em && R.investigando.concluido_em) { S.perfil = null; S.atleta = null; return render(); }
+    desenha(); try { $app.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { /* jsdom */ }
   };
-  const corpo = h('div');
+  // uma opção: a letra num círculo + o texto; a linha inteira é clicável
+  const opcao = (tipo, nome, o, marcado, aoMudar) => {
+    const inp = h('input', { type: tipo, name: nome, value: o.letra, checked: marcado, class: 'qz-inp' });
+    inp.addEventListener('change', () => aoMudar(inp));
+    return h('label', { class: 'qz-op' }, inp, h('span', { class: 'qz-letra' }, o.letra), h('span', { class: 'qz-txt' }, o.texto));
+  };
+  const progresso = (feitas, total) => h('div', { class: 'qz-prog' }, h('span', { class: 'qz-barra' }, h('i', { style: `width:${total ? (feitas / total) * 100 : 0}%` })), h('span', null, `${feitas} de ${total}`));
+  const corpo = h('div', { class: 'qz' });
   const desenha = () => {
     limpa(corpo);
-    const ambos = R.riso.concluido_em && R.investigando.concluido_em;
-    if (ambos) poe(corpo, h('div', { class: 'card briefing-box', style: 'text-align:center' }, h('h2', { style: 'margin-top:0' }, 'Pronto, questionários concluídos'),
-      h('p', null, 'Agora escolha um horário para a sua entrevista de perfil com a Daiane.'),
-      h('a', { class: 'botao', href: LINK_AGENDA, target: '_blank', rel: 'noopener' }, 'Agendar minha entrevista de perfil')));
-
-    // Investigando a Personalidade
-    const inv = itens.filter((i) => i.questionario === 'investigando');
-    const perguntas = [...new Set(inv.map((i) => i.ordem))];
-    const cardInv = h('div', { class: 'card' }, h('h2', null, '1. Investigando a Personalidade'));
-    if (R.investigando.concluido_em) poe(cardInv, h('p', { class: 'mudo' }, '✓ Concluído. Obrigado!'));
-    else {
-      poe(cardInv, h('p', { class: 'mudo' }, 'Em cada pergunta, marque a opção com que você mais se identifica. Não existe resposta certa: vá pela primeira impressão.'));
-      for (const n of perguntas) {
+    const atual = !R.investigando.concluido_em ? 'investigando' : !R.riso.concluido_em ? 'riso' : null;
+    // os dois questionários lado a lado, com o atual em destaque
+    poe(corpo, h('ol', { class: 'qz-etapas' },
+      [['investigando', 'Investigando a Personalidade'], ['riso', 'Questionário Riso-Hudson']].map(([k, nome], n) =>
+        h('li', { class: R[k].concluido_em ? 'feito' : k === atual ? 'atual' : '' }, h('span', { class: 'qz-n' }, R[k].concluido_em ? icone('ok', 14) : String(n + 1)), nome))));
+    if (!atual) {
+      poe(corpo, h('div', { class: 'qz-fim' }, h('h2', null, 'Pronto, questionários concluídos'),
+        h('p', null, 'Agora escolha um horário para a sua entrevista de perfil com a Daiane.'),
+        h('a', { class: 'botao', href: LINK_AGENDA, target: '_blank', rel: 'noopener' }, 'Agendar minha entrevista de perfil')));
+      return;
+    }
+    if (atual === 'investigando') {
+      const inv = itens.filter((i) => i.questionario === 'investigando');
+      const perguntas = [...new Set(inv.map((i) => i.ordem))];
+      const feitas = () => perguntas.filter((n) => (R.investigando.respostas[n] || []).length).length;
+      const prog = h('div');
+      const atualizaProg = () => poe(limpa(prog), progresso(feitas(), perguntas.length));
+      poe(corpo, h('p', { class: 'qz-intro' }, 'Em cada pergunta, marque a opção com que você mais se identifica. Não existe resposta certa: vá pela primeira impressão.'));
+      perguntas.forEach((n) => {
         const ops = inv.filter((i) => i.ordem === n);
-        const nome = 'inv' + n;
-        poe(cardInv, h('fieldset', { class: 'questao' }, h('legend', null, `${n}. ${ops[0].rotulo}`),
-          ops.map((o) => { const r = h('input', { type: 'radio', name: nome, value: o.letra, checked: (R.investigando.respostas[n] || [])[0] === o.letra });
-            r.addEventListener('change', () => { R.investigando.respostas[n] = [o.letra]; salvar('investigando'); });
-            return h('label', { class: 'opcao' }, r, h('span', null, o.texto)); })));
-      }
-      poe(cardInv, h('div', { class: 'acoes' }, h('button', { onclick: () => {
+        poe(corpo, h('fieldset', { class: 'questao qz-q' },
+          h('legend', null, h('span', { class: 'qz-num' }, `Pergunta ${n} de ${perguntas.length}`), h('span', { class: 'qz-tit' }, ops[0].rotulo)),
+          h('div', { class: 'qz-ops' }, ops.map((o) => opcao('radio', 'inv' + n, o, (R.investigando.respostas[n] || [])[0] === o.letra, () => { R.investigando.respostas[n] = [o.letra]; salvar('investigando'); atualizaProg(); })))));
+      });
+      atualizaProg();
+      poe(corpo, h('div', { class: 'qz-rodape' }, prog, h('button', { onclick: () => {
         const falta = perguntas.filter((n) => !(R.investigando.respostas[n] || []).length);
         if (falta.length) return toast(`Falta responder: pergunta ${falta.join(', ')}.`, true);
         concluir('investigando');
       } }, 'Concluir este questionário')));
+      return;
     }
-
-    // Riso-Hudson
     const ri = itens.filter((i) => i.questionario === 'riso');
     const instr = ri.find((i) => i.ordem === 0);
-    const cardRiso = h('div', { class: 'card' }, h('h2', null, '2. Questionário Riso-Hudson'));
-    if (R.riso.concluido_em) poe(cardRiso, h('p', { class: 'mudo' }, '✓ Concluído. Obrigado!'));
-    else {
-      if (instr) poe(cardRiso, h('ul', { class: 'instrucoes' }, instr.texto.split('\n').filter(Boolean).map((t) => h('li', null, t))));
-      for (const g of [1, 2]) {
-        const ops = ri.filter((i) => i.ordem === g);
-        if (!ops.length) continue;
-        poe(cardRiso, h('fieldset', { class: 'questao' }, h('legend', null, ops[0].rotulo),
-          ops.map((o) => { const c = h('input', { type: 'checkbox', checked: (R.riso.respostas[g] || []).includes(o.letra) });
-            c.addEventListener('change', () => {
-              let sel = new Set(R.riso.respostas[g] || []);
-              if (c.checked) sel.add(o.letra); else sel.delete(o.letra);
-              const outro = (R.riso.respostas[g === 1 ? 2 : 1] || []).length;
-              if (sel.size > 2 || (sel.size === 2 && outro === 2)) { c.checked = false; sel.delete(o.letra); toast('Escolha um parágrafo por grupo. Só pode marcar dois em um dos grupos.', true); }
-              R.riso.respostas[g] = [...sel]; salvar('riso');
-            });
-            return h('label', { class: 'opcao paragrafo' }, c, h('span', null, h('strong', null, o.letra + '. '), o.texto)); })));
-      }
-      poe(cardRiso, h('div', { class: 'acoes' }, h('button', { onclick: () => {
-        const g1 = (R.riso.respostas[1] || []).length, g2 = (R.riso.respostas[2] || []).length;
-        if (!g1 || !g2) return toast('Escolha um parágrafo no Grupo I e um no Grupo II.', true);
-        concluir('riso');
-      } }, 'Concluir este questionário')));
+    if (instr) poe(corpo, h('div', { class: 'qz-instr' }, h('strong', null, 'Como responder'), h('ul', null, instr.texto.split('\n').filter(Boolean).map((t) => h('li', null, t)))));
+    for (const g of [1, 2]) {
+      const ops = ri.filter((i) => i.ordem === g);
+      if (!ops.length) continue;
+      poe(corpo, h('fieldset', { class: 'questao qz-q' },
+        h('legend', null, h('span', { class: 'qz-num' }, 'Escolha um parágrafo'), h('span', { class: 'qz-tit' }, ops[0].rotulo)),
+        h('div', { class: 'qz-ops' }, ops.map((o) => opcao('checkbox', 'riso' + g, o, (R.riso.respostas[g] || []).includes(o.letra), (c) => {
+          const sel = new Set(R.riso.respostas[g] || []);
+          if (c.checked) sel.add(o.letra); else sel.delete(o.letra);
+          const outro = (R.riso.respostas[g === 1 ? 2 : 1] || []).length;
+          if (sel.size > 2 || (sel.size === 2 && outro === 2)) { c.checked = false; sel.delete(o.letra); toast('Escolha um parágrafo por grupo. Só pode marcar dois em um dos grupos.', true); }
+          R.riso.respostas[g] = [...sel]; salvar('riso');
+        })))));
     }
-    poe(corpo, cardInv, cardRiso);
+    poe(corpo, h('div', { class: 'qz-rodape' }, h('span', { class: 'mudo' }, 'Em dúvida? Pode marcar dois parágrafos em um dos grupos.'), h('button', { onclick: () => {
+      const g1 = (R.riso.respostas[1] || []).length, g2 = (R.riso.respostas[2] || []).length;
+      if (!g1 || !g2) return toast('Escolha um parágrafo no Grupo I e um no Grupo II.', true);
+      concluir('riso');
+    } }, 'Concluir este questionário')));
   };
-  poe(limpa($app), h('div', { style: 'max-width:820px;margin:0 auto' },
-    h('a', { href: '#/eu', class: 'mudo' }, '← Voltar'),
-    h('h1', { style: 'margin-top:.4rem' }, 'Questionários de perfil'),
-    h('p', { class: 'mudo' }, 'As respostas vão só para a Daiane e ficam salvas a cada clique: dá para parar e continuar depois. Depois de concluir, não é possível alterar.'), corpo));
+  const sub = onb
+    ? `Cadastro recebido, ${primeiroNome(a.nome)}. Antes da entrevista com a Daiane, responda dois questionários curtos (uns 10 minutos). As respostas vão só para ela e ficam salvas a cada clique.`
+    : 'As respostas vão só para a Daiane e ficam salvas a cada clique: dá para parar e continuar depois. Depois de concluir, não é possível alterar.';
+  poe(limpa($app), h('div', { class: 'onb onb-largo onb-quest' },
+    onb ? passosOnb(3) : h('a', { href: '#/eu', class: 'acao voltar' }, 'Voltar'),
+    h('h1', null, 'Questionários de perfil'),
+    h('p', { class: 'onb-sub' }, sub), corpo,
+    onb && pularDev(async () => { for (const k of ['investigando', 'riso']) await q(sb.from('questionario_respostas').upsert({ atleta_id: a.id, questionario: k, respostas: {}, concluido_em: new Date().toISOString() }, { onConflict: 'atleta_id,questionario' })); S.perfil = null; S.atleta = null; })));
   if (!itens.length) return poe(corpo, vazio('Os questionários ainda não foram carregados. Avise a Daiane.'));
   desenha();
 }
@@ -934,7 +1711,7 @@ async function cartaoQuestionarios(a, preencher) {
     h('div', { class: 'acoes' },
       (txtInv || txtRiso) && preencher && h('button', { class: 'sec mini', onclick: () => preencher(txtInv, txtRiso) }, 'Copiar para os campos abaixo'),
       [ri, inv].some((r) => r?.concluido_em) && h('button', { class: 'leve mini', onclick: async () => {
-        if (!confirm('Reabrir os questionários para o atleta refazer? As respostas atuais ficam até ele mudar.')) return;
+        if (!await confirma('Reabrir os questionários para o atleta refazer? As respostas atuais ficam até ele mudar.')) return;
         await q(sb.from('questionario_respostas').update({ concluido_em: null }).eq('atleta_id', a.id)); toast('Questionários reabertos.'); render();
       } }, 'Reabrir para refazer')));
   return card;
@@ -943,9 +1720,9 @@ async function cartaoQuestionarios(a, preencher) {
 // ---- Avisos (sino da admin): tudo que a equipe ou o atleta faz chega aqui e por e-mail.
 function sinoAvisos() {
   const n = h('span', { class: 'sino-n', style: 'display:none' });
-  const a = h('a', { href: '#/avisos', class: 'sino', title: 'Avisos', 'aria-label': 'Avisos' }, '🔔', n);
+  const a = h('a', { href: '#/avisos', class: 'sino', title: 'Avisos', 'aria-label': 'Avisos' }, icone('bell'), n);
   sb.from('avisos').select('id', { count: 'exact', head: true }).is('lido_em', null).then(({ count }) => {
-    if (count > 0) { n.textContent = count > 99 ? '99+' : String(count); n.style.display = ''; }
+    if (count > 0) { n.textContent = count > 9 ? '9+' : String(count); n.title = `${count} não lido${count > 1 ? 's' : ''}`; a.setAttribute('aria-label', `Avisos: ${n.title}`); n.style.display = ''; }
   });
   return a;
 }
@@ -981,46 +1758,54 @@ async function secaoMural(a, corpo) {
     ...chks.map((r) => ({ quando: r.criado_em, tipo: 'checkin', r })),
     ...provas.filter((p) => p.data && p.data <= hoje() && p.data >= desde.slice(0, 10)).map((r) => ({ quando: r.data + 'T12:00:00', tipo: 'prova', r })),
   ].sort((x, y) => (x.quando < y.quando ? 1 : -1));
-  const txt = h('textarea', { rows: 3, placeholder: 'Recado para a equipe: o que mudou, o que observar, o que combinar. Ex.: ajustei a carga da semana por causa do joelho esquerdo.' });
+  const txt = h('textarea', { rows: 3, placeholder: 'O que mudou, o que observar, o que combinar. Ex.: ajustei a carga da semana por causa do joelho esquerdo.' });
   const enviar = h('button', { onclick: async () => {
     const t = txt.value.trim(); if (!t) return toast('Escreva o recado.', true);
-    if (!liberaTextoEquipe(t)) return;
+    if (!(await liberaTextoEquipe(t))) return;
     enviar.disabled = true;
     try { await q(sb.from('recados').insert({ atleta_id: a.id, texto: t })); toast('Recado publicado.'); secaoMural(a, corpo); } finally { enviar.disabled = false; }
   } }, 'Publicar no mural');
-  const rotuloArea = (x) => (x === 'admin' ? 'Daiane' : AREAS[x] || '');
+  const quandoTxt = (d) => { const x = new Date(d); if (!d || isNaN(x)) return ''; return `${x.getDate()} ${MESES[x.getMonth()].slice(0, 3)}, ${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`; };
   const item = ({ tipo, r }) => {
     if (tipo === 'recado') {
       const meu = r.autor_id === S.perfil.id;
-      const caixa = h('div', { class: 'mural-item recado' });
+      const caixa = h('div', { class: 'item mural-recado' });
       const ver = () => poe(limpa(caixa),
-        h('div', { class: 'linha entre' }, h('div', { class: 'linha' }, h('strong', null, r.autor_nome || '—'), r.autor_area && r.autor_area !== 'admin' && chipArea(r.autor_area)),
-          h('span', { class: 'mudo', style: 'font-size:.8rem' }, fmtDataHora(r.criado_em) + (r.editado_em ? ' · editado' : ''))),
-        h('div', { class: 'pre', style: 'margin-top:.3rem' }, r.texto),
-        (meu || S.perfil.papel === 'admin') && h('div', { class: 'linha', style: 'margin-top:.3rem' },
-          meu && h('button', { class: 'leve mini', onclick: editar }, 'Editar'),
-          h('button', { class: 'leve mini', onclick: async () => { if (!confirm('Apagar este recado?')) return; await q(sb.from('recados').delete().eq('id', r.id)); secaoMural(a, corpo); } }, 'Apagar')));
+        h('span', { class: 'avatar g36' }, iniciais(r.autor_nome || '—')),
+        h('div', { class: 'item-txt' },
+          h('div', { class: 'rel-tit' }, h('strong', null, r.autor_nome || '—'), r.autor_area && r.autor_area !== 'admin' && h('span', { class: 'mudo' }, AREAS[r.autor_area] || r.autor_area),
+            h('span', { class: 'mural-dir' + ((meu || S.perfil.papel === 'admin') ? ' com-acoes' : '') }, h('span', { class: 'mudo mural-data' }, quandoTxt(r.criado_em) + (r.editado_em ? ' · editado' : '')),
+            (meu || S.perfil.papel === 'admin') && h('span', { class: 'mural-acoes' },
+              meu && h('button', { type: 'button', class: 'icone-bt', title: 'Editar recado', 'aria-label': 'Editar recado', onclick: editar }, icone('edit', 16)),
+              h('button', { type: 'button', class: 'icone-bt perigo-ic', title: 'Apagar recado', 'aria-label': 'Apagar recado', onclick: async () => { if (!await confirma('Apagar este recado?')) return; await q(sb.from('recados').delete().eq('id', r.id)); secaoMural(a, corpo); } }, icone('trash', 16))))),
+          h('div', { class: 'pre mural-txt' }, r.texto)));
       const editar = () => { const e = h('textarea', { rows: 3, value: r.texto });
-        poe(limpa(caixa), e, h('div', { class: 'linha', style: 'margin-top:.4rem' },
-          h('button', { class: 'mini', onclick: async () => { const t = e.value.trim(); if (!t) return; if (!liberaTextoEquipe(t)) return; await q(sb.from('recados').update({ texto: t }).eq('id', r.id)); r.texto = t; r.editado_em = new Date().toISOString(); ver(); } }, 'Salvar'),
-          h('button', { class: 'leve mini', onclick: ver }, 'Cancelar'))); };
+        poe(limpa(caixa), h('span', { class: 'avatar g36' }, iniciais(r.autor_nome || '—')), h('div', { class: 'item-txt' }, e, h('div', { class: 'linha', style: 'margin-top:12px' },
+          h('button', { class: 'mini', onclick: async () => { const t = e.value.trim(); if (!t) return; if (!(await liberaTextoEquipe(t))) return; await q(sb.from('recados').update({ texto: t }).eq('id', r.id)); r.texto = t; r.editado_em = new Date().toISOString(); ver(); } }, 'Salvar'),
+          h('button', { class: 'leve mini', onclick: ver }, 'Cancelar')))); };
       ver(); return caixa;
     }
-    const linha = (icone, titulo, texto, href) => h('a', { class: 'mural-item evento', href },
-      h('div', { class: 'linha entre' }, h('span', null, icone, ' ', h('strong', null, titulo)), h('span', { class: 'mudo', style: 'font-size:.8rem' }, fmtDataHora(r.criado_em || r.data))),
-      texto && h('div', { class: 'mudo', style: 'font-size:.88rem;margin-top:.2rem' }, texto));
+    const linha = (ic, titulo, texto, href, alerta, extra) => h('a', { class: 'item mural-evento', href },
+      h('span', { class: 'mural-ic' + (alerta ? ' alerta' : '') }, icone(ic, 18)),
+      h('div', { class: 'item-txt' },
+        h('div', { class: 'rel-tit' }, alerta && h('i', { class: 'ponto' }), h('strong', null, titulo), h('span', { class: 'mudo mural-data' }, quandoTxt(r.criado_em || r.data + 'T12:00:00'))),
+        texto && h('div', { class: 'mudo', style: 'font-size:13px;margin-top:2px' }, texto),
+        extra));
     const base = `#/a/${a.id}/`;
-    if (tipo === 'relatorio') return linha('📋', `Relatório de ${AREAS[r.area] || r.area}${r.autor_nome ? ' · ' + r.autor_nome : ''}`, [(r.resumo || '').slice(0, 180), r.alertas && '⚠ ' + r.alertas].filter(Boolean).join(' — '), base + 'relatorios');
-    if (tipo === 'documento') return linha('📎', `Documento: ${r.titulo}`, r.enviado_por_nome && `enviado por ${r.enviado_por_nome}`, base + 'documentos');
-    if (tipo === 'checkin') return linha((r.dor ?? 0) >= 5 ? '⚠️' : '✅', `Check-in do atleta${(r.dor ?? 0) >= 5 ? ' · dor ' + r.dor : ''}`, [`sono ${r.sono ?? '–'}`, `energia ${r.energia ?? '–'}`, `motivação ${r.motivacao ?? '–'}`, `dor ${r.dor ?? '–'}`, r.comentario].filter(Boolean).join(' · '), base + 'checkins');
-    if (tipo === 'prova') return linha('🏁', `Prova: ${r.nome}${funcaoDe(r) ? ' (' + FUNCOES[funcaoDe(r)] + ')' : ''}`, r.resultado ? 'Resultado: ' + r.resultado : 'Resultado ainda não registrado', base + 'provas');
+    if (tipo === 'relatorio') return linha('file', `Relatório de ${(AREAS[r.area] || r.area).toLowerCase()}${r.autor_nome ? ' · ' + r.autor_nome : ''}`, (r.resumo || '').slice(0, 180), base + 'relatorios', !!r.alertas,
+      r.alertas && h('div', { class: 'mural-alerta' }, 'Alerta: ', r.alertas));
+    if (tipo === 'documento') return linha('clip', r.titulo, r.enviado_por_nome && `Documento enviado por ${r.enviado_por_nome}`, base + 'documentos');
+    if (tipo === 'checkin') return linha('check', `Check-in do atleta${(r.dor ?? 0) >= 5 ? ' · dor ' + r.dor : ''}`, [`Sono ${r.sono ?? '–'}`, `energia ${r.energia ?? '–'}`, `motivação ${r.motivacao ?? '–'}`, `dor ${r.dor ?? '–'}`, r.comentario && `"${r.comentario}"`].filter(Boolean).join(' · '), base + 'checkins', (r.dor ?? 0) >= 5);
+    if (tipo === 'prova') return linha('flag', `${r.nome}${funcaoDe(r) ? ' · ' + FUNCOES[funcaoDe(r)].toLowerCase() : ''}`, r.resultado ? 'Resultado: ' + r.resultado : 'Resultado ainda não registrado', base + 'provas');
     return null;
   };
+  const campoRecado = h('div', { class: 'campo fixo' }, txt, h('label', null, 'Recado para a equipe'));
   poe(limpa(corpo),
-    h('div', { class: 'card' }, h('h2', null, 'Mural da equipe'),
-      h('p', { class: 'mudo' }, 'Espaço da equipe deste atleta: recados curtos e tudo o que aconteceu nos últimos 90 dias. Só a equipe vinculada e você veem. O atleta não vê. Sem tipo ou termos do Eneagrama.'),
-      txt, h('div', { class: 'acoes' }, enviar)),
-    h('div', { class: 'card' }, itens.length ? itens.map(item) : vazio('Nada por aqui ainda. O primeiro recado abre a conversa da equipe.')));
+    h('section', { class: 'bloco' },
+      h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Mural da equipe'), dica('Quem vê', 'Espaço da equipe deste atleta: recados curtos e tudo o que aconteceu nos últimos 90 dias. Só a equipe vinculada e você veem. O atleta não vê. Sem tipo ou termos do Eneagrama.')),
+      campoRecado, h('div', { class: 'acoes', style: 'margin-top:12px' }, enviar)),
+    h('section', { class: 'bloco' }, h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Últimos 90 dias'), h('span', { class: 'mudo', style: 'font-size:13px' }, `${itens.length} registro${itens.length === 1 ? '' : 's'}`)),
+      itens.length ? h('div', { class: 'lista' }, itens.map(item)) : vazio('Nada por aqui ainda. O primeiro recado abre a conversa da equipe.')));
 }
 
 // ---- História do atleta no esporte: o que a equipe precisa saber de onde ele vem. O atleta não vê.
@@ -1039,7 +1824,7 @@ async function secaoHistoria(a, corpo, admin) {
       h('div', { class: 'linha entre' },
         h('div', { class: 'linha' }, h('span', { class: 'chip' }, m.tipo === 'fase' ? 'Fase' : 'Marco'), m.quando && h('strong', null, m.quando), h('strong', null, m.titulo)),
         admin && h('div', { class: 'linha' }, h('button', { class: 'leve mini', onclick: editar }, 'Editar'),
-          h('button', { class: 'leve mini', onclick: async () => { if (!confirm('Apagar este item da história?')) return; await q(sb.from('historia_marcos').delete().eq('id', m.id)); secaoHistoria(a, corpo, admin); } }, 'Apagar'))),
+          h('button', { class: 'leve mini', onclick: async () => { if (!await confirma('Apagar este item da história?')) return; await q(sb.from('historia_marcos').delete().eq('id', m.id)); secaoHistoria(a, corpo, admin); } }, 'Apagar'))),
       (m.impacto || m.intensidade) && h('div', { class: 'linha', style: 'margin-top:.3rem' },
         m.impacto && h('span', { class: 'chip impacto-' + m.impacto }, 'Impacto emocional: ' + IMPACTOS[m.impacto]),
         m.intensidade && h('span', { class: 'mudo', title: 'Peso emocional para o atleta (1 a 5)' }, 'Peso ' + pontos(m.intensidade))),
@@ -1062,7 +1847,7 @@ async function secaoHistoria(a, corpo, admin) {
       { k: 'importancia', label: 'Por que importa para a equipe', tipo: 'textarea', linhas: 2, ph: 'Ex.: ainda tem medo de repetir a quebra; sair forte no início é gatilho.' },
     ], { ...m, intensidade: m.intensidade ? String(m.intensidade) : '' }, async (v) => {
       v.intensidade = v.intensidade ? parseInt(v.intensidade, 10) : null; v.impacto = v.impacto || null; v.areas = sel.valor();
-      if (!liberaTextoEquipe(v.titulo, v.descricao, v.importancia)) return;
+      if (!(await liberaTextoEquipe(v.titulo, v.descricao, v.importancia))) return;
       await salvar(v);
     }, m.id ? 'Salvar' : 'Adicionar à história', cancelar && h('button', { type: 'button', class: 'leve', onclick: cancelar }, 'Cancelar'));
     f.querySelector('.campos').append(h('div', { class: 'cheio' }, h('label', null, 'Relevante principalmente para (vazio = toda a equipe)'), sel));
@@ -1076,7 +1861,7 @@ async function secaoHistoria(a, corpo, admin) {
         { k: 'resumo', label: 'A história em poucas linhas', tipo: 'textarea', linhas: 5 },
         { k: 'importancia', label: 'O que o esporte significa para ele', tipo: 'textarea', linhas: 3 },
       ], hist || {}, async (v) => {
-        if (!liberaTextoEquipe(v.resumo, v.importancia)) return;
+        if (!(await liberaTextoEquipe(v.resumo, v.importancia))) return;
         await q(sb.from('historia_atleta').upsert({ atleta_id: a.id, ...v, atualizado_em: new Date().toISOString() }, { onConflict: 'atleta_id' })); toast('História salva.');
       }, 'Salvar história')
         : hist ? [hist.resumo && h('div', { class: 'pre' }, hist.resumo), hist.importancia && h('div', { class: 'importa' }, h('strong', null, 'O que o esporte significa para ele: '), hist.importancia)]
@@ -1131,76 +1916,156 @@ function graficoBarras(semanas, valores, { max, cor, sufixo = '', limite, rotulo
   if (limite != null) g.append(svgEl('line', { x1: ml, x2: ml + iw, y1: y(limite), y2: y(limite), class: 'limite' }), svgEl('text', { x: ml + iw, y: y(limite) - 5, class: 'eixo', 'text-anchor': 'end' }, rotuloLimite || ''));
   return g;
 }
-// Linha da temporada (manual de marca), em ziguezague vertical: lê bem no celular e no computador.
-// Traço = prova do ciclo (marco M01, M02…), losango dourado = prova-alvo (A), círculo vermelho = hoje.
-function linhaTemporada(provas) {
-  const limite = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
-  const lista = provas.filter((p) => p.data && p.data >= limite).sort((x, y) => (x.data < y.data ? -1 : 1));
-  if (!lista.length) return null;
-  const hj = hoje(), diasAte = (d) => Math.round((new Date(d + 'T12:00:00') - new Date(hj + 'T12:00:00')) / 864e5);
-  let n = 0;
-  const itens = lista.map((p) => ({ tipo: 'prova', p, marco: funcaoDe(p) === 'alvo' ? 'PROVA-ALVO' : `M${String(++n).padStart(2, '0')}` }));
-  const pos = itens.findIndex((it) => it.p.data >= hj);
-  itens.splice(pos < 0 ? itens.length : pos, 0, { tipo: 'hoje' });
-  const quando = (d) => { const x = diasAte(d); return x === 0 ? 'hoje' : x > 0 ? (x < 14 ? `em ${x} dias` : `em ${Math.round(x / 7)} semanas`) : (x > -14 ? `há ${-x} dias` : `há ${Math.round(-x / 7)} semanas`); };
-  return h('div', { class: 'temporada' }, itens.map((it) => {
-    if (it.tipo === 'hoje') return h('div', { class: 't-item t-hoje' }, h('span', { class: 't-mk mk-hoje' }), h('div', { class: 't-card' }, h('strong', null, 'Hoje'), h('span', { class: 'mudo' }, ' · ' + fmtData(hj))));
-    const p = it.p, alvo = funcaoDe(p) === 'alvo', passou = p.data < hj;
-    return h('div', { class: 't-item' + (alvo ? ' alvo' : '') + (passou ? ' passou' : '') },
-      h('span', { class: 't-mk ' + (alvo ? 'mk-alvo' : 'mk-marco') }),
-      h('div', { class: 't-card' },
-        h('div', { class: 't-rotulo' }, it.marco, funcaoDe(p) && !alvo ? ` · ${FUNCOES[funcaoDe(p)]}` : ''),
-        h('strong', null, p.nome),
-        h('div', { class: 'mudo' }, [fmtData(p.data), quando(p.data), p.distancia_km && `${String(p.distancia_km).replace('.', ',')} km`, p.altimetria_m && `${p.altimetria_m} m D+`].filter(Boolean).join(' · ')),
-        passou && h('div', { style: 'font-size:.85rem;margin-top:.2rem' }, p.resultado ? 'Resultado: ' + p.resultado : h('span', { class: 'mudo' }, 'Resultado não registrado'))));
-  }));
+// ---- Gráficos do guia: uma linha suave (terra) e barras de 3px de canto, mesma altura e grade.
+const ALTURA_GRAF = 240;
+function desenhaNoTamanho(fn) {
+  const box = h('div', { class: 'graf-box' });
+  let ultimo = 0;
+  const vai = () => { const w = Math.round(box.clientWidth) || (box.isConnected ? 640 : 0); if (!w || w === ultimo) return; ultimo = w; limpa(box).append(fn(w)); };
+  requestAnimationFrame(vai);
+  if (window.ResizeObserver) new ResizeObserver(vai).observe(box);
+  return box;
 }
-async function secaoEvolucao(a, corpo, quem) {
+function caminhoSuave(pts) {
+  if (pts.length < 2) return '';
+  let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, y0] = pts[i - 1] || pts[i], [x1, y1] = pts[i], [x2, y2] = pts[i + 1], [x3, y3] = pts[i + 2] || pts[i + 1];
+    const t = 0.18;
+    d += ` C${(x1 + (x2 - x0) * t).toFixed(1)} ${(y1 + (y2 - y0) * t).toFixed(1)}, ${(x2 - (x3 - x1) * t).toFixed(1)} ${(y2 - (y3 - y1) * t).toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+  }
+  return d;
+}
+function graficoLinha(semanas, valores, { min = 1, max = 5, passos = [1, 2, 3, 4, 5], titulo, nome, cor = '#7A3326' }) {
+  return desenhaNoTamanho((W) => {
+    const H = ALTURA_GRAF, ml = 24, mr = 12, mt = 10, mb = 28, iw = W - ml - mr, ih = H - mt - mb;
+    const x = (i) => ml + (semanas.length === 1 ? iw / 2 : (i * iw) / (semanas.length - 1)), y = (v) => mt + ih - ((v - min) / (max - min)) * ih;
+    const g = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'grafico g-linha', role: 'img', 'aria-label': titulo });
+    const id = 'gr' + Math.random().toString(36).slice(2, 7);
+    const defs = svgEl('defs'); const lg = svgEl('linearGradient', { id, x1: 0, x2: 0, y1: 0, y2: 1 });
+    lg.append(svgEl('stop', { offset: '0%', 'stop-color': cor, 'stop-opacity': '.14' }), svgEl('stop', { offset: '100%', 'stop-color': cor, 'stop-opacity': '0' })); defs.append(lg); g.append(defs);
+    passos.forEach((pp) => g.append(svgEl('line', { x1: ml, x2: ml + iw, y1: y(pp), y2: y(pp), class: 'grade-l' }), svgEl('text', { x: ml - 10, y: y(pp) + 4, class: 'eixo', 'text-anchor': 'end' }, String(pp))));
+    semanas.forEach((sm, i) => { if (i % Math.ceil(semanas.length / (W < 420 ? 4 : 6)) === 0) g.append(svgEl('text', { x: x(i), y: H - 6, class: 'eixo', 'text-anchor': 'middle' }, ddmm(sm))); });
+    // trechos contínuos (semanas sem check-in quebram a linha)
+    let trecho = []; const trechos = [];
+    valores.forEach((v, i) => { if (v == null) { if (trecho.length) trechos.push(trecho); trecho = []; } else trecho.push([x(i), y(v), i, v]); });
+    if (trecho.length) trechos.push(trecho);
+    trechos.forEach((t) => {
+      if (t.length > 1) {
+        const d = caminhoSuave(t);
+        g.append(svgEl('path', { d: `${d} L${t[t.length - 1][0]} ${mt + ih} L${t[0][0]} ${mt + ih} Z`, fill: `url(#${id})` }));
+        g.append(svgEl('path', { d, fill: 'none', stroke: cor, 'stroke-width': 2, 'stroke-linecap': 'round', class: 'g-traco' }));
+      }
+    });
+    const ult = valores.reduce((k, v, i) => (v != null ? i : k), -1);
+    valores.forEach((v, i) => { if (v == null) return; g.append(svgEl('circle', { cx: x(i), cy: y(v), r: i === ult ? 5 : 3.5, fill: i === ult ? cor : '#fff', stroke: cor, 'stroke-width': 1.5, class: 'g-ponto' }, svgEl('title', {}, `${nome} · semana de ${ddmm(semanas[i])}: ${String(v).replace('.', ',')}`))); });
+    return g;
+  });
+}
+function graficoTreinos(semanas, feitos, previstos, { titulo }) {
+  return desenhaNoTamanho((W) => {
+    const H = ALTURA_GRAF, ml = 24, mr = 4, mt = 10, mb = 28, iw = W - ml - mr, ih = H - mt - mb;
+    const max = Math.max(4, ...previstos.map((v) => v || 0)); const y = (v) => mt + ih - (v / max) * ih;
+    const g = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'grafico g-barras', role: 'img', 'aria-label': titulo });
+    const passos = max <= 5 ? Array.from({ length: max + 1 }, (_, k) => k) : [0, Math.round(max / 2), max];
+    passos.forEach((pp) => g.append(svgEl('line', { x1: ml, x2: ml + iw, y1: y(pp), y2: y(pp), class: 'grade-l' }), svgEl('text', { x: ml - 10, y: y(pp) + 4, class: 'eixo', 'text-anchor': 'end' }, String(pp))));
+    const passo = iw / semanas.length, bw = Math.max(6, Math.min(16, passo - 8));
+    const barra = (cx, topo, base, cor, cls, t) => { const hg = Math.max(0, base - topo); if (!hg) return; const r = Math.min(3, hg / 2, bw / 2);
+      g.append(svgEl('path', { d: `M${cx - bw / 2} ${base} V${topo + r} q0 -${r} ${r} -${r} H${cx + bw / 2 - r} q${r} 0 ${r} ${r} V${base} Z`, fill: cor, class: cls }, t && svgEl('title', {}, t))); };
+    semanas.forEach((sm, i) => {
+      const cx = ml + (i + 0.5) * passo;
+      if (i % Math.ceil(semanas.length / (W < 420 ? 3 : 5)) === 0) g.append(svgEl('text', { x: cx, y: H - 6, class: 'eixo', 'text-anchor': 'middle' }, ddmm(sm)));
+      const pv = previstos[i] || 0, fe = feitos[i] || 0;
+      if (pv) barra(cx, y(pv), y(0), '#EEE8E1', 'g-prev');
+      if (fe) barra(cx, y(fe), y(0), '#7A3326', 'g-feito', `Semana de ${ddmm(sm)}: ${fe} de ${pv} treinos feitos`);
+    });
+    return g;
+  });
+}
+// Linha da temporada: régua horizontal de hoje até a última prova, com a logo de cada prova na data.
+function linhaTemporada(provas) {
+  const hj = hoje();
+  const lista = provas.filter((p) => p.data && p.data >= hj).sort((x, y) => (x.data < y.data ? -1 : 1));
+  if (!lista.length) return null;
+  const ini = hj, fim = lista[lista.length - 1].data;
+  const dias = (a, b) => (new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5;
+  const total = Math.max(30, dias(ini, fim));
+  const pos = (d) => `${(dias(ini, d) / total) * 100}%`;
+  const meses = []; { const d = new Date(ini + 'T12:00:00'); d.setDate(1); d.setMonth(d.getMonth() + 1); while (d.toISOString().slice(0, 10) <= fim) { meses.push(d.toISOString().slice(0, 10)); d.setMonth(d.getMonth() + 1); } }
+  let n = 0;
+  const itens = lista.map((p) => ({ p, alvo: funcaoDe(p) === 'alvo', marco: funcaoDe(p) === 'alvo' ? 'Prova-alvo' : `M${String(++n).padStart(2, '0')}` }));
+  return h('div', { class: 'temporada2' },
+    h('div', { class: 'tr-regua' },
+      h('span', { class: 'tr-hoje' }, 'hoje'),
+      itens.map((it) => h('span', { class: 'tr-prova' + (it.alvo ? ' alvo' : ''), style: `left:${pos(it.p.data)}`, title: `${it.p.nome} · ${fmtData(it.p.data)}` }, logoProva(it.p.nome, it.alvo ? 40 : 32))),
+      h('div', { class: 'tr-trilho' }, h('i', { class: 'tr-ponto-hoje' }), itens.map((it) => h('i', { class: 'tr-marca' + (it.alvo ? ' alvo' : ''), style: `left:${pos(it.p.data)}` }))),
+      h('div', { class: 'tr-meses' }, meses.map((m) => h('span', { style: `left:${pos(m)}` }, new Date(m + 'T12:00:00').toLocaleDateString('pt-BR', { month: 'short' }).replace('.', ''))))),
+    h('div', { class: 'tr-lista' }, itens.map((it) => h('div', { class: 'tr-item' + (it.alvo ? ' alvo' : '') },
+      h('div', { class: 'tr-rot' }, it.marco, funcaoDe(it.p) && !it.alvo ? ` · ${FUNCOES[funcaoDe(it.p)]}` : ''),
+      h('strong', null, it.p.nome),
+      h('div', { class: 'mudo' }, [fmtCurta(it.p.data), it.p.distancia_km && `${String(it.p.distancia_km).replace('.', ',')} km`, it.p.altimetria_m && `${it.p.altimetria_m} m D+`].filter(Boolean).join(' · '))))));
+}
+async function secaoEvolucao(a, corpo, quem, metrica = 'sono') {
   const N = 12, semanas = semanasRecentes(N), desde = semanas[0];
   const [chks, sess, provas] = await Promise.all([
     q(sb.from('checkins').select('data,sono,energia,motivacao,dor').eq('atleta_id', a.id).gte('data', desde)),
-    q(sb.from('sessoes_treino').select('data,feito').eq('atleta_id', a.id).gte('data', desde).lte('data', hoje())).then((l) => l.filter((r) => r.data < hoje() || r.feito != null)),
+    q(sb.from('sessoes_treino').select('data,feito,tipo').eq('atleta_id', a.id).gte('data', desde).lte('data', hoje())).then((l) => l.filter((r) => r.tipo !== 'descanso' && (r.data < hoje() || r.feito != null))),
     q(sb.from('provas').select('nome,data,prioridade,funcao,resultado,distancia_km,altimetria_m').eq('atleta_id', a.id)),
   ]);
-  const porSemana = (lista) => semanas.map((s) => lista.filter((r) => segunda(r.data) === s));
+  const porSemana = (lista) => semanas.map((sm) => lista.filter((r) => segunda(r.data) === sm));
   const media = (arr, k) => { const v = arr.map((r) => r[k]).filter((n) => n != null); return v.length ? Math.round((v.reduce((x, y) => x + y, 0) / v.length) * 10) / 10 : null; };
   const cs = porSemana(chks), ss = porSemana(sess);
   const dorMax = cs.map((w) => (w.some((r) => r.dor != null) ? Math.max(...w.map((r) => r.dor ?? 0)) : null));
-  const ader = ss.map((w) => (w.length ? (w.filter((r) => r.feito === true).length / w.length) * 100 : null));
+  const feitos = ss.map((w) => w.filter((r) => r.feito === true).length), previstos = ss.map((w) => w.length);
+  const ult4 = ss.slice(-4).flat(); const ader4 = ult4.length ? Math.round((ult4.filter((r) => r.feito === true).length / ult4.length) * 100) : null;
+  const bem = cs.map((w) => { const v = w.flatMap((r) => [r.sono, r.energia, r.motivacao]).filter((n) => n != null); return v.length ? Math.round((v.reduce((x, y) => x + y, 0) / v.length) * 10) / 10 : null; });
+  const bemMedio = (() => { const v = bem.filter((x) => x != null); return v.length ? Math.round((v.reduce((x, y) => x + y, 0) / v.length) * 10) / 10 : null; })();
+  const d14 = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
+  const dor14 = chks.filter((c) => c.data >= d14 && c.dor != null).reduce((m, c) => Math.max(m, c.dor), -1);
   const semanasComCheckin = cs.filter((w) => w.length).length;
-  const ultimas4 = (arr) => arr.slice(-4).filter((v) => v != null);
-  const med4 = (arr) => { const v = ultimas4(arr); return v.length ? Math.round(v.reduce((x, y) => x + y, 0) / v.length) : null; };
-  const proxima = provas.filter((p) => p.data >= hoje()).sort((x, y) => (x.data < y.data ? -1 : 1))[0];
-  const diasProva = proxima ? Math.round((new Date(proxima.data + 'T12:00:00') - new Date(hoje() + 'T12:00:00')) / 864e5) : null;
-  const tile = (pilar, titulo, valor, sub) => h('div', { class: 'card tile-pilar' }, h('div', { class: 'linha' }, iconePilar(pilar, 20), h('span', { class: 'mudo' }, titulo)), h('div', { class: 'num' }, valor ?? '—'), sub && h('div', { class: 'mudo', style: 'font-size:.8rem' }, sub));
+  const num = (v) => (v == null ? '—' : String(v).replace('.', ','));
+  const METRICAS = { sono: ['Sono', (w) => media(w, 'sono'), 1, 5], energia: ['Energia', (w) => media(w, 'energia'), 1, 5], motivacao: ['Motivação', (w) => media(w, 'motivacao'), 1, 5], bem: ['Bem-estar', null, 1, 5], dor: ['Dor (máxima)', null, 0, 10] };
+  const [nomeM, fnM, minM, maxM] = METRICAS[metrica];
+  const serie = metrica === 'bem' ? bem : metrica === 'dor' ? dorMax : cs.map(fnM);
+  const vals = serie.filter((v) => v != null); const mediaM = vals.length ? Math.round((vals.reduce((x, y) => x + y, 0) / vals.length) * 10) / 10 : null;
+  // leitura automática curta (só quando há sinal claro)
+  const queda = (arr) => { const v = arr.filter((x) => x != null); return v.length >= 4 && (v[v.length - 1] + v[v.length - 2]) / 2 <= (v[v.length - 3] + v[v.length - 4]) / 2 - 0.7; };
+  const leituras = [];
+  if (queda(cs.map((w) => media(w, 'sono')))) leituras.push('o sono caiu nas duas últimas semanas');
+  if (queda(cs.map((w) => media(w, 'motivacao')))) leituras.push('a motivação caiu nas duas últimas semanas');
+  if (ader4 != null && ader4 < 60) leituras.push(`foram feitos ${ader4}% dos treinos nas últimas 4 semanas`);
+  if (dor14 >= 5) leituras.push(`apareceu dor ${dor14} nos últimos 14 dias`);
+  const tile = (rot, n, suf, alerta) => h('div', { class: 'tile' }, h('div', { class: 'tile-rot' }, rot), h('div', { class: 'tile-num' }, n, suf && h('span', { class: 'suf' }, suf), alerta && h('i', { class: 'ponto' })));
   const semDados = !chks.length && !sess.length;
-  const tabela = h('details', { class: 'tabela-dados' }, h('summary', null, 'Ver os números em tabela'),
-    h('table', { class: 'tabela' }, h('thead', null, h('tr', null, ['Semana', 'Sono', 'Energia', 'Motivação', 'Dor (máx.)', 'Treinos feitos'].map((t) => h('th', null, t)))),
-      h('tbody', null, semanas.map((s, i) => h('tr', null, h('td', null, ddmm(s)), h('td', null, media(cs[i], 'sono') ?? '—'), h('td', null, media(cs[i], 'energia') ?? '—'), h('td', null, media(cs[i], 'motivacao') ?? '—'), h('td', null, dorMax[i] ?? '—'), h('td', null, ss[i].length ? `${ss[i].filter((r) => r.feito === true).length}/${ss[i].length}` : '—'))))));
+  const comDados = semanas.map((sm, i) => i).filter((i) => cs[i].length || previstos[i]).reverse();
+  const nota5 = (v, max) => v == null ? h('span', { class: 'mudo' }, '—') : h('span', { class: 'nota-n' }, h('b', null, num(v)), `/${max}`);
+  const tabela = h('details', { class: 'tabela-dados' }, h('summary', null, h('span', null, 'Ver os números semana a semana'), h('span', { class: 'mudo', style: 'font-weight:400' }, ` · ${comDados.length} semana${comDados.length === 1 ? '' : 's'} com registro`), icone('chevron', 16)),
+    h('div', { class: 'tabela-box' }, comDados.length ? h('table', { class: 'tabela tabela-num' }, h('thead', null, h('tr', null, ['Semana', 'Sono', 'Energia', 'Motivação', 'Dor máx.', 'Treinos'].map((t) => h('th', null, t)))),
+      h('tbody', null, comDados.map((i) => h('tr', null, h('td', null, h('strong', null, `${fmtCurta(semanas[i])}`), h('span', { class: 'mudo', style: 'font-size:12px' }, ` a ${fmtCurta(somaDias(semanas[i], 6))}`)),
+        h('td', null, nota5(media(cs[i], 'sono'), 5)), h('td', null, nota5(media(cs[i], 'energia'), 5)), h('td', null, nota5(media(cs[i], 'motivacao'), 5)),
+        h('td', null, dorMax[i] == null ? h('span', { class: 'mudo' }, '—') : dorMax[i] >= 5 ? h('span', { class: 'nota-n alerta' }, h('i', { class: 'ponto' }), h('b', null, dorMax[i]), '/10') : nota5(dorMax[i], 10)),
+        h('td', null, previstos[i] ? h('span', { class: 'nota-n' }, h('b', null, feitos[i]), ` de ${previstos[i]}`) : h('span', { class: 'mudo' }, '—')))))) : vazio('Sem registros nas últimas 12 semanas.')));
+  const temporada = linhaTemporada(provas);
   poe(limpa(corpo),
-    h('div', { class: 'card' }, h('h2', null, quem === 'atleta' ? 'Minha evolução' : 'Evolução do atleta'),
-      h('p', { class: 'mudo' }, 'Últimas 12 semanas. Os números vêm dos check-ins e da planilha de treino. Passe o dedo ou o mouse sobre um ponto para ver o valor.')),
-    h('div', { class: 'grade numeros' },
-      tile('direcao', 'Próxima prova', diasProva != null ? `${diasProva} dias` : null, proxima ? proxima.nome : 'Nenhuma no calendário'),
-      tile('corpo', 'Treinos feitos (4 sem.)', med4(ader) != null ? `${med4(ader)}%` : null, 'do que estava na planilha'),
-      tile('mente', 'Motivação (4 sem.)', media(cs.slice(-4).flat(), 'motivacao') != null ? String(media(cs.slice(-4).flat(), 'motivacao')).replace('.', ',') : null, 'média de 1 a 5'),
-      tile('conexao', 'Constância', `${semanasComCheckin}/${N}`, 'semanas com check-in')),
-    linhaTemporada(provas) && h('div', { class: 'card' }, h('h3', null, iconePilar('direcao', 18), ' Linha da temporada'),
-      h('p', { class: 'mudo', style: 'font-size:.8rem' }, 'Traço: prova do ciclo (marco). Losango dourado: prova-alvo. Círculo vermelho: hoje. Mostra as provas dos últimos 60 dias em diante.'), linhaTemporada(provas)),
-    semDados ? h('div', { class: 'card' }, vazio(quem === 'atleta' ? 'Os gráficos aparecem a partir dos seus primeiros check-ins e treinos registrados.' : 'Ainda sem check-ins ou treinos registrados nas últimas 12 semanas.')) : [
-      h('div', { class: 'card' }, h('h3', null, iconePilar('mente', 18), ' Sono, energia e motivação'), h('p', { class: 'mudo', style: 'font-size:.85rem' }, 'Média semanal dos check-ins, de 1 a 5.'),
-        graficoLinhas(semanas, [
-          { nome: 'Sono', cor: '#1F8250', valores: cs.map((w) => media(w, 'sono')) },
-          { nome: 'Energia', cor: '#C08A12', traco: '6 4', valores: cs.map((w) => media(w, 'energia')) },
-          { nome: 'Motivação', cor: '#A81218', traco: '2 4', valores: cs.map((w) => media(w, 'motivacao')) },
-        ], { titulo: 'Sono, energia e motivação por semana' }),
-        h('div', { class: 'legenda' }, [['#1F8250', 'Sono', ''], ['#C08A12', 'Energia', '6 4'], ['#A81218', 'Motivação', '2 4']].map(([c, n, t]) => h('span', null, (() => { const sv = svgEl('svg', { width: 26, height: 10 }); sv.append(svgEl('line', { x1: 1, x2: 25, y1: 5, y2: 5, stroke: c, 'stroke-width': 2, 'stroke-dasharray': t || null })); return sv; })(), ' ', n)))),
-      h('div', { class: 'card' }, h('h3', null, iconePilar('corpo', 18), ' Dor'), h('p', { class: 'mudo', style: 'font-size:.85rem' }, 'Maior dor informada em cada semana, de 0 a 10. Acima de 5 pede atenção da equipe.'),
-        graficoBarras(semanas, dorMax, { max: 10, cor: '#8B5E3C', limite: 5, rotuloLimite: 'atenção', titulo: 'Dor máxima por semana', nome: 'Dor máxima' })),
-      h('div', { class: 'card' }, h('h3', null, iconePilar('corpo', 18), ' Treinos feitos'), h('p', { class: 'mudo', style: 'font-size:.85rem' }, 'Percentual das sessões da planilha marcadas como feitas em cada semana.'),
-        ader.some((v) => v != null) ? graficoBarras(semanas, ader, { max: 100, cor: '#2C7351', sufixo: '%', titulo: 'Treinos feitos por semana', nome: 'Treinos feitos' }) : vazio('Ainda sem planilha com sessões marcadas.')),
-      h('div', { class: 'card' }, tabela),
-    ]);
+    quem !== 'atleta' && h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Evolução do atleta · últimas 12 semanas')),
+    h('div', { class: 'tiles' },
+      tile('Bem-estar médio', num(bemMedio), '/5'),
+      tile('Treinos feitos', ader4 != null ? `${ader4}%` : '—', 'em 4 semanas'),
+      tile('Dor máxima', dor14 >= 0 ? String(dor14) : '—', 'em 14 dias', dor14 >= 5),
+      tile('Check-ins', String(semanasComCheckin), `/${N}`)),
+    semDados ? h('div', { style: 'margin-top:32px' }, vazio(quem === 'atleta' ? 'Os gráficos aparecem a partir dos seus primeiros check-ins e treinos registrados.' : 'Ainda sem check-ins ou treinos registrados nas últimas 12 semanas.')) :
+      h('div', { class: 'graficos' },
+        h('section', null,
+          h('div', { class: 'linha entre', style: 'align-items:flex-start;margin-bottom:12px' },
+            h('div', null, h('h2', { style: 'margin:0' }, quem === 'atleta' ? 'Como você se sentiu' : 'Como se sentiu'), h('div', { class: 'mudo', style: 'font-size:13px;margin-top:4px' }, `${nomeM} · média ${num(mediaM)} nas ${N} semanas`)),
+            dropdown(Object.entries(METRICAS).map(([k, v]) => [k, v[0]]), metrica, (v) => secaoEvolucao(a, corpo, quem, v), { direita: true })),
+          graficoLinha(semanas, serie, { min: minM, max: maxM, passos: maxM === 10 ? [0, 5, 10] : [1, 2, 3, 4, 5], titulo: `${nomeM} por semana`, nome: nomeM })),
+        h('section', null,
+          h('div', { style: 'margin-bottom:12px' }, h('h2', { style: 'margin:0' }, 'Treinos feitos'), h('div', { class: 'mudo', style: 'font-size:13px;margin-top:4px' }, ader4 != null ? `${ader4}% nas últimas 4 semanas` : 'Sem planilha com sessões marcadas')),
+          graficoTreinos(semanas, feitos, previstos, { titulo: 'Treinos feitos por semana' }))),
+    leituras.length > 0 && h('div', { class: 'comentario', style: 'margin-top:24px' }, leituras.join(', e ').replace(/^./, (c) => c.toUpperCase()) + '.' + (quem === 'atleta' ? ' Vale contar para a equipe no próximo check-in.' : '')),
+    temporada && h('section', { class: 'bloco', style: 'margin-top:40px;padding-top:32px;border-top:1px solid var(--linha);border-bottom:0' }, h('h2', null, 'Linha da temporada'), temporada),
+    !semDados && h('div', { style: 'margin-top:24px' }, tabela));
 }
 
 // ---- Visão geral da evolução de todos os atletas (admin): um olhar por pilar e os sinais de falha.
@@ -1261,7 +2126,7 @@ async function quadroEvolucao(ativos) {
   const dados = await dadosEvolucao(ativos);
   if (!dados.length) return null;
   dados.sort((x, y) => y.sinais.filter((s) => s[0] !== 'info').length - x.sinais.filter((s) => s[0] !== 'info').length);
-  return h('div', { class: 'card' }, h('div', { class: 'linha entre' }, h('h2', null, 'Como estão os atletas'), h('a', { href: '#/evolucao', class: 'mudo' }, 'Ver tudo →')),
+  return h('div', { class: 'card' }, h('div', { class: 'linha entre' }, h('h2', null, 'Como estão os atletas'), h('a', { href: '#/evolucao', class: 'acao' }, 'Ver tudo')),
     h('p', { class: 'mudo', style: 'font-size:.85rem' }, 'Quem tem sinal de atenção aparece primeiro. Toque no atleta para abrir os gráficos completos.'),
     h('table', { class: 'tabela' }, h('thead', null, h('tr', null, CABECALHO_EVOLUCAO.map((t) => h('th', null, t)))), h('tbody', null, dados.slice(0, 8).map(linhaEvolucao))));
 }
@@ -1269,24 +2134,41 @@ async function telaEvolucaoGeral() {
   poe(limpa($app), h('p', { class: 'carregando' }, 'Carregando evolução…'));
   const atletas = await q(sb.from('atletas').select('id,nome,status').eq('status', 'ativo').order('nome'));
   const dados = await dadosEvolucao(atletas);
-  const comSinal = dados.filter((x) => x.sinais.some((s) => s[0] !== 'info'));
+  const comSinal = dados.filter((x) => x.sinais.some((s2) => s2[0] !== 'info'));
   const media = (arr) => (arr.length ? Math.round(arr.reduce((x, y) => x + y, 0) / arr.length) : null);
   const aderMedia = media(dados.map((x) => x.ader).filter((v) => v != null));
-  const cartaoPilar = (p, titulo, valor, sub) => h('div', { class: 'card tile-pilar' }, h('div', { class: 'linha' }, iconePilar(p, 20), h('span', { class: 'mudo' }, titulo)), h('div', { class: 'num' }, valor ?? '—'), sub && h('div', { class: 'mudo', style: 'font-size:.8rem' }, sub));
-  dados.sort((x, y) => y.sinais.filter((s) => s[0] !== 'info').length - x.sinais.filter((s) => s[0] !== 'info').length || x.a.nome.localeCompare(y.a.nome));
-  poe(limpa($app), h('h1', null, 'Evolução dos atletas'),
-    h('p', { class: 'mudo' }, 'Um olhar por pilar e os sinais de falha de cada atleta ativo. Os números vêm dos check-ins, da planilha de treino, das provas e dos relatórios da equipe.'),
-    h('div', { class: 'grade numeros' },
-      cartaoPilar('conexao', 'Atletas com sinal de atenção', `${comSinal.length}/${dados.length}`, 'pedem uma conversa'),
-      cartaoPilar('corpo', 'Treinos feitos (média, 4 sem.)', aderMedia != null ? `${aderMedia}%` : null, 'do que estava nas planilhas'),
-      cartaoPilar('corpo', 'Com dor ≥ 5 (14 dias)', String(dados.filter((x) => x.dorMax >= 5).length), 'atletas'),
-      cartaoPilar('direcao', 'Prova nos próximos 30 dias', String(dados.filter((x) => x.prox && (new Date(x.prox.data + 'T12:00:00') - Date.now()) / 864e5 <= 30).length), 'atletas')),
-    h('div', { class: 'card' }, dados.length ? h('table', { class: 'tabela' }, h('thead', null, h('tr', null, CABECALHO_EVOLUCAO.map((t) => h('th', null, t)))), h('tbody', null, dados.map(linhaEvolucao))) : vazio('Nenhum atleta ativo.')),
-    h('div', { class: 'card' }, h('h3', null, 'Como ler os sinais'), h('ul', { class: 'mudo', style: 'font-size:.88rem;margin:.3rem 0 0 1rem;padding:0' },
-      h('li', null, 'Vermelho: dor 5 ou mais nos últimos 14 dias, ou relatório da equipe com alerta.'),
-      h('li', null, 'Amarelo: 8 dias ou mais sem check-in, menos de 60% dos treinos feitos em 4 semanas, ou motivação caindo nos últimos check-ins.'),
-      h('li', null, 'Azul: prova-alvo em até 3 semanas.'),
-      h('li', null, 'Verde ("no eixo"): nenhum sinal.'))));
+  const dor = dados.filter((x) => x.dorMax >= 5).length;
+  const prova30 = dados.filter((x) => x.prox && (new Date(x.prox.data + 'T12:00:00') - Date.now()) / 864e5 <= 30).length;
+  dados.sort((x, y) => y.sinais.filter((s2) => s2[0] !== 'info').length - x.sinais.filter((s2) => s2[0] !== 'info').length || x.a.nome.localeCompare(y.a.nome));
+  const tile = (rot, n, suf, alerta) => h('div', { class: 'tile' }, h('div', { class: 'tile-rot' }, rot), h('div', { class: 'tile-num' }, n ?? '—', suf && h('span', { class: 'suf' }, suf), alerta && h('i', { class: 'ponto' })));
+  const corSinal = (x) => x.sinais.some((s2) => s2[0] === 'critico') ? 'var(--alerta)' : x.sinais.some((s2) => s2[0] === 'alerta') ? 'var(--dourado)' : 'var(--verde)';
+  const textoSinais = (x) => { const t = x.sinais.filter((s2) => s2[0] !== 'info').map((s2) => s2[1]); return t.length ? t.join(' · ').replace(/^./, (c) => c.toUpperCase()) : 'No eixo'; };
+  const legenda = h('span', null,
+    h('span', { class: 'leg' }, h('i', { class: 'ponto', style: 'background:var(--alerta)' }), 'Dor 5 ou mais em 14 dias, ou relatório da equipe com alerta.'),
+    h('span', { class: 'leg' }, h('i', { class: 'ponto', style: 'background:var(--dourado)' }), '8 dias ou mais sem check-in, menos de 60% dos treinos feitos em 4 semanas, ou motivação caindo.'),
+    h('span', { class: 'leg' }, h('i', { class: 'ponto', style: 'background:var(--verde)' }), 'No eixo: nenhum sinal.'),
+    h('span', { class: 'leg' }, 'Prova-alvo em até 3 semanas também aparece como aviso.'));
+  poe(limpa($app),
+    h('div', { class: 'cabeca', style: 'margin-bottom:24px' },
+      h('div', null, h('div', { class: 'mudo eyebrow' }, 'Últimas 4 semanas'), h('h1', null, 'Evolução dos atletas'),
+        h('p', { class: 'mudo', style: 'margin:8px 0 0' }, 'Os números vêm dos check-ins, da planilha de treino, das provas e dos relatórios da equipe.')),
+      dica('Como ler os sinais', legenda)),
+    h('div', { class: 'tiles' }, tile('Pedem conversa', comSinal.length, `/${dados.length}`), tile('Treinos feitos', aderMedia != null ? `${aderMedia}%` : null), tile('Dor 5 ou mais', dor, null, dor > 0), tile('Prova em 30 dias', prova30)),
+    h('p', { class: 'nota' }, 'Treinos feitos: média das últimas 4 semanas. Dor: últimos 14 dias. Prova: próximos 30 dias.'),
+    dados.length ? h('table', { class: 'tabela evol' },
+      h('thead', null, h('tr', null, ['Atleta', 'Bem-estar', 'Treinos', 'Dor máx.', 'Check-in', 'Próxima prova'].map((t) => h('th', null, t)))),
+      h('tbody', null, dados.map((x) => {
+        const dias = x.prox ? Math.round((new Date(x.prox.data + 'T12:00:00') - new Date(hoje() + 'T12:00:00')) / 864e5) : null;
+        return h('tr', { class: 'click', onclick: () => (location.hash = `#/a/${x.a.id}/evolucao`) },
+          h('td', null, h('span', { class: 'quem-linha' }, h('span', { class: 'avatar g36' }, iniciais(x.a.nome)),
+            h('span', null, h('strong', null, x.a.nome), h('span', { class: 'sinal-txt' }, h('i', { class: 'ponto', style: `background:${corSinal(x)}` }), textoSinais(x))))),
+          h('td', null, x.bem.some((v) => v != null) ? miniLinha(x.bem, '#7A3326') : h('span', { class: 'mudo' }, '—')),
+          h('td', null, x.ader != null ? h('strong', null, `${x.ader}%`) : h('span', { class: 'mudo' }, '—')),
+          h('td', null, x.dorMax >= 0 ? h('strong', { style: x.dorMax >= 5 ? 'color:var(--alerta)' : '' }, String(x.dorMax)) : h('span', { class: 'mudo' }, '—')),
+          h('td', { class: x.diasSem == null ? 'mudo' : '' }, x.diasSem == null ? 'nunca' : x.diasSem === 0 ? 'hoje' : `há ${x.diasSem} dia${x.diasSem === 1 ? '' : 's'}`),
+          h('td', null, x.prox ? h('span', { class: 'quem-linha' }, logoProva(x.prox.nome, 40), h('span', null, h('span', { style: 'display:block;font-size:14px' }, x.prox.nome), h('span', { class: 'mudo', style: 'font-size:12px' }, `${dias} dias`))) : h('span', { class: 'mudo' }, '—')));
+      }))) : vazio('Nenhum atleta ativo.'));
+  contaNumeros();
 }
 
 // ---- Lugar fixo para um PDF (Diagnóstico do atleta, Ficha Técnica da equipe). Substituir apaga o anterior.
@@ -1348,7 +2230,7 @@ async function adminBriefings(a, corpo) {
       { k: 'proximos_passos', label: 'Próximos passos no acompanhamento', tipo: 'textarea', linhas: 4 },
       { k: 'instrucao_circulos', label: 'Instrução para os Círculos de Performance', tipo: 'textarea', linhas: 3, ajuda: 'Quem conduz o coletivo vê isto ao lado do nome do atleta na lista de inscritos.' },
     ], pe || {}, async (v) => {
-      if (!liberaTextoEquipe(...Object.values(v).filter((x) => typeof x === 'string'))) return;
+      if (!(await liberaTextoEquipe(...Object.values(v).filter((x) => typeof x === 'string')))) return;
       await q(sb.from('perfil_equipe').upsert({ atleta_id: a.id, ...v }, { onConflict: 'atleta_id' })); toast('Perfil para a equipe salvo.');
     }, 'Salvar perfil para a equipe')),
     h('h2', { style: 'margin-top:1.4rem' }, 'Instruções específicas por profissional'),
@@ -1356,10 +2238,10 @@ async function adminBriefings(a, corpo) {
   for (const area of areasB) {
     const b = lista.find((x) => x.area === area);
     const contratado = (dir || []).includes(area);
-    poe(corpo, h('div', { class: 'card' }, h('div', { class: 'linha entre' }, h('div', { class: 'linha' }, chipArea(area), !contratado && h('span', { class: 'chip' }, 'serviço ainda não contratado')), b && h('span', { class: 'mudo' }, `Atualizado em ${fmtDataHora(b.atualizado_em)}`)),
+    poe(corpo, h('div', { class: 'card' }, h('div', { class: 'linha entre', style: 'margin-bottom:16px' }, h('div', { class: 'linha' }, chipArea(area), !contratado && h('span', { class: 'chip' }, 'serviço ainda não contratado')), b && h('span', { class: 'mudo' }, `Atualizado em ${fmtDataHora(b.atualizado_em)}`)),
       formulario([{ k: 'conteudo', label: 'Briefing', tipo: 'textarea', linhas: 6, ph: 'Ex.: Treinos de alta exigência rendem mais em grupo. Explique o porquê de cada ajuste; ordem sem motivo gera resistência.' }],
         b || {}, async (v) => {
-          if (!liberaTextoEquipe(v.conteudo)) return;
+          if (!(await liberaTextoEquipe(v.conteudo))) return;
           await q(sb.from('briefings').upsert({ atleta_id: a.id, area, conteudo: v.conteudo || '' }, { onConflict: 'atleta_id,area' }));
           toast('Briefing salvo.');
         }, 'Salvar briefing')));
@@ -1380,7 +2262,7 @@ async function adminDiagnostico(a, corpo) {
       { k: 'perguntas_pre', label: 'Perguntas de autorreflexão antes da prova (uma por linha)', tipo: 'textarea', linhas: 4 },
       { k: 'perguntas_pos', label: 'Perguntas de autorreflexão depois da prova (uma por linha)', tipo: 'textarea', linhas: 4 },
     ], pa || {}, async (v) => {
-      if (!liberaTextoAtleta(...Object.values(v).filter((x) => typeof x === 'string'))) return;
+      if (!(await liberaTextoAtleta(...Object.values(v).filter((x) => typeof x === 'string')))) return;
       await q(sb.from('perfil_atleta').upsert({ atleta_id: a.id, ...v }, { onConflict: 'atleta_id' })); toast('Parte do atleta salva.');
     }, 'Salvar parte do atleta'));
   const slotDiag = await slotPdf(a, 'diagnostico');
@@ -1441,37 +2323,65 @@ async function adminEquipe() {
   }, 'Registrar convite');
   formConvite.querySelector('.campos').append(h('div', { class: 'cheio' }, h('label', null, 'Áreas que atende'), selConvite,
     h('div', { class: 'ajuda' }, 'Marque todas. A primeira marcada é a principal. Obrigatório para profissional.')));
-  poe(limpa($app), 
-    h('h1', null, 'Equipe e acessos'),
-    h('p', { class: 'mudo' }, 'Cada pessoa tem um papel (o que pode acessar) e as áreas que atende (o que faz). Os dois se somam: a admin também responde pelas suas áreas, e um profissional pode atender mais de uma.'),
-    h('div', { class: 'card' }, h('h2', null, 'Convidar profissional ou parceiro'),
-      h('p', { class: 'mudo' }, 'Cadastre o e-mail antes. Quando a pessoa entrar pela primeira vez com esse e-mail, o acesso já vem configurado. Atletas não passam por aqui: o cadastro deles fica em Atletas.'),
-      formConvite),
-    convites.some((c) => !c.usado_em) && h('div', { class: 'card rolar' }, h('h3', null, 'Convites aguardando primeiro acesso'),
-      h('table', { class: 'tabela' }, h('tbody', null, convites.filter((c) => !c.usado_em).map((c) => h('tr', null,
-        h('td', null, c.nome), h('td', null, c.email), h('td', null, areasDe(c).length ? areasDe(c).map(chipArea) : c.papel), h('td', null, c.organizacao || ''),
-        h('td', null, h('div', { class: 'linha' },
-          h('button', { class: 'leve mini', onclick: async () => { await q(sb.from('convites').delete().eq('email', c.email)); adminEquipe(); } }, 'Cancelar')))))))),
-    h('div', { class: 'card rolar' }, h('h2', null, 'Pessoas com login'),
-      h('table', { class: 'tabela' },
-        h('thead', null, h('tr', null, ['Nome', 'E-mail', 'Papel', 'Áreas que atende', 'Organização', 'Ativo', ''].map((t) => h('th', null, t)))),
-        h('tbody', null, perfis.map((p) => {
-          const nome = h('input', { value: p.nome || '', style: 'min-width:9rem' });
-          const papel = h('select', { style: 'min-width:9.5rem' }, papeis.map(([v, l]) => h('option', { value: v }, l))); papel.value = p.papel;
-          const area = seletorAreas(areasDe(p));
-          const org = h('input', { value: p.organizacao || '' });
-          const ativo = h('input', { type: 'checkbox', checked: p.ativo });
-          const eu = p.id === S.perfil.id;
-          return h('tr', null, h('td', null, nome), h('td', { class: 'mudo' }, p.email), h('td', null, papel), h('td', null, ['atleta', 'pendente'].includes(p.papel) ? h('span', { class: 'mudo' }, '—') : area), h('td', null, org), h('td', null, ativo),
-            h('td', null, h('button', { class: 'mini', onclick: async () => {
-              if (eu && (papel.value !== 'admin' || !ativo.checked)) return toast('Você não pode tirar o seu próprio acesso de admin.', true);
-              if (papel.value === 'atleta' && p.papel !== 'atleta') return toast('Para virar atleta, cadastre em Atletas com este e-mail.', true);
-              const erro = validaAreas(papel.value, area.valor()); if (erro) return toast(erro, true);
-              await q(sb.from('perfis').update({ nome: nome.value.trim(), papel: papel.value, areas: area.valor(), organizacao: org.value.trim() || null, ativo: ativo.checked }).eq('id', p.id));
-              toast('Atualizado.');
-              if (eu) { S.perfil = null; render(); }
-            } }, 'Salvar')));
-        })))));
+  const PAPEL = Object.fromEntries(papeis);
+  const areasTxt = (x) => areasDe(x).map((a2) => AREAS[a2] || a2).join(', ');
+  const pendentes = convites.filter((c) => !c.usado_em);
+  const caixaConv = h('div', { class: 'card novo-rel', style: 'display:none' }, h('h2', null, 'Convidar profissional ou parceiro'),
+    h('p', { class: 'mudo', style: 'font-size:14px' }, 'Cadastre o e-mail antes. Quando a pessoa entrar pela primeira vez com esse e-mail, o acesso já vem configurado. Atletas não passam por aqui: o cadastro deles fica em Atletas.'),
+    formConvite);
+  formConvite.querySelector('.acoes')?.append(h('button', { type: 'button', class: 'leve', onclick: () => { caixaConv.style.display = 'none'; } }, 'Cancelar'));
+  const pessoa = (p2) => {
+    const el = h('div');
+    const eu = p2.id === S.perfil.id;
+    const ver = () => poe(limpa(el), h('div', { class: 'item' + (p2.ativo ? '' : ' inativo') },
+      h('span', { class: 'avatar g36' }, iniciais(p2.nome || p2.email)),
+      h('div', { class: 'item-txt' }, h('strong', null, p2.nome || p2.email, eu && h('span', { class: 'mudo', style: 'font-weight:400' }, ' · você')),
+        h('div', { class: 'mudo' }, [PAPEL[p2.papel] || p2.papel, !['atleta', 'pendente'].includes(p2.papel) && areasTxt(p2), p2.organizacao, p2.email].filter(Boolean).join(' · '))),
+      !p2.ativo && h('span', { class: 'ponto-txt mudo', style: 'font-size:12px' }, h('i', { class: 'ponto', style: 'background:var(--cinza)' }), 'Sem acesso'),
+      h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); editar(); } }, 'Editar')));
+    const editar = () => {
+      const nome = h('input', { value: p2.nome || '', placeholder: ' ' });
+      const papel = h('select', null, papeis.map(([v, l]) => h('option', { value: v }, l))); papel.value = p2.papel;
+      const area = seletorAreas(areasDe(p2));
+      const org = h('input', { value: p2.organizacao || '', placeholder: ' ' });
+      const ativo = h('input', { type: 'checkbox', checked: p2.ativo });
+      poe(limpa(el), h('div', { class: 'cat-edita' },
+        h('div', { class: 'linha', style: 'gap:12px;margin-bottom:16px' }, h('span', { class: 'avatar g36' }, iniciais(p2.nome || p2.email)), h('div', null, h('strong', null, p2.nome || p2.email), h('div', { class: 'mudo', style: 'font-size:13px' }, p2.email))),
+        h('div', { class: 'campos-grade' },
+          h('div', { class: 'campo' }, nome, h('label', null, 'Nome')),
+          h('div', { class: 'campo fixo' }, papel, h('label', null, 'Papel')),
+          h('div', { class: 'campo' }, org, h('label', null, 'Assessoria / clínica'))),
+        !['atleta', 'pendente'].includes(p2.papel) && h('div', { style: 'margin-top:16px' }, h('label', null, 'Áreas que atende'), area),
+        h('label', { class: 'check', style: 'margin-top:16px' }, ativo, 'Acesso ativo'),
+        h('div', { class: 'acoes' },
+          h('button', { onclick: async () => {
+            if (eu && (papel.value !== 'admin' || !ativo.checked)) return toast('Você não pode tirar o seu próprio acesso de admin.', true);
+            if (papel.value === 'atleta' && p2.papel !== 'atleta') return toast('Para virar atleta, cadastre em Atletas com este e-mail.', true);
+            const erro = validaAreas(papel.value, area.valor()); if (erro) return toast(erro, true);
+            const v = { nome: nome.value.trim(), papel: papel.value, areas: area.valor(), organizacao: org.value.trim() || null, ativo: ativo.checked };
+            await q(sb.from('perfis').update(v).eq('id', p2.id));
+            Object.assign(p2, v); toast('Atualizado.');
+            if (eu) { S.perfil = null; render(); } else ver();
+          } }, 'Salvar'),
+          h('button', { type: 'button', class: 'leve', onclick: ver }, 'Cancelar'))));
+    };
+    ver(); return el;
+  };
+  const equipe = perfis.filter((x) => !['atleta', 'pendente'].includes(x.papel));
+  const outros = perfis.filter((x) => ['atleta', 'pendente'].includes(x.papel));
+  poe(limpa($app),
+    h('div', { class: 'cabeca' },
+      h('div', null, h('div', { class: 'mudo eyebrow' }, `${equipe.length} na equipe${pendentes.length ? ` · ${pendentes.length} convite${pendentes.length === 1 ? '' : 's'} pendente${pendentes.length === 1 ? '' : 's'}` : ''}`), h('h1', null, 'Equipe')),
+      h('div', { class: 'linha cabeca-acoes' }, dica('Papel e áreas', 'Cada pessoa tem um papel (o que pode acessar) e as áreas que atende (o que faz). Os dois se somam: a admin também responde pelas suas áreas, e um profissional pode atender mais de uma.'),
+        h('button', { class: 'criar', 'aria-label': 'Convidar', onclick: () => { caixaConv.style.display = 'block'; } }, icone('plus', 16), h('span', { class: 'rot' }, 'Convidar')))),
+    caixaConv,
+    pendentes.length > 0 && h('section', { class: 'bloco' }, h('h2', null, 'Convites aguardando o primeiro acesso'),
+      h('div', { class: 'lista' }, pendentes.map((c) => h('div', { class: 'item' }, h('span', { class: 'avatar g36' }, iniciais(c.nome || c.email)),
+        h('div', { class: 'item-txt' }, h('strong', null, c.nome), h('div', { class: 'mudo' }, [PAPEL[c.papel] || c.papel, areasTxt(c), c.organizacao, c.email].filter(Boolean).join(' · '))),
+        h('span', { class: 'ponto-txt mudo', style: 'font-size:12px' }, h('i', { class: 'ponto', style: 'background:var(--dourado)' }), 'Aguardando'),
+        h('a', { href: '#', class: 'acao apagar', onclick: async (e) => { e.preventDefault(); if (!await confirma(`Cancelar o convite de ${c.nome || c.email}?`)) return; await q(sb.from('convites').delete().eq('email', c.email)); adminEquipe(); } }, 'Cancelar'))))),
+    h('section', { class: 'bloco' }, h('h2', null, 'Equipe com acesso'), h('div', { class: 'lista' }, equipe.map(pessoa))),
+    outros.length > 0 && h('section', { class: 'bloco' }, h('h2', null, 'Atletas e pendentes com login'), h('div', { class: 'lista' }, outros.map(pessoa))));
 }
 
 // =====================================================================
@@ -1480,10 +2390,10 @@ async function adminEquipe() {
 // ---- Eneagrama: o atleta nunca vê tipo, asa ou subtipo. Só a descrição comportamental.
 // Antes de salvar um texto que o atleta vai ler, procura menções técnicas e pede confirmação.
 const RX_ENEAGRAMA = /\beneagrama\b|\beneatipo|\btipo\s*[1-9]\b|\b[1-9]\s*w\s*[1-9]\b|\basa\s*[1-9]\b|\bsubtipo\b|\bsexual\s*[1-9]|\bsocial\s*[1-9]|\bconservação\s*[1-9]|\bautopreserva|\b(SX|SO|SP|AU)\s*[1-9]\b|\b[1-9]\s*(SX|SO|SP)\b|\bcontratipo/i;
-function liberaTexto(quem, ...textos) {
+async function liberaTexto(quem, ...textos) {
   const achado = textos.filter(Boolean).join('\n').match(RX_ENEAGRAMA);
   if (!achado) return true;
-  return confirm(`Este texto vai aparecer para ${quem} e cita "${achado[0]}".\n\nO perfil exato do Eneagrama (tipo, asa, subtipo) fica só com você. Para atleta e profissionais, só a descrição do comportamento.\n\nOK = salvar assim mesmo. Cancelar = voltar e ajustar.`);
+  return await confirma(`Este texto vai aparecer para ${quem} e cita "${achado[0]}". O perfil exato do Eneagrama (tipo, asa, subtipo) fica só com você. Para atleta e profissionais, só a descrição do comportamento.`, { titulo: 'Salvar mesmo assim?', ok: 'Salvar assim', cancelar: 'Voltar e ajustar', perigo: false });
 }
 const liberaTextoAtleta = (...t) => liberaTexto('o atleta', ...t);
 const liberaTextoEquipe = (...t) => liberaTexto('a equipe', ...t);
@@ -1491,7 +2401,7 @@ const liberaTextoEquipe = (...t) => liberaTexto('a equipe', ...t);
 async function secaoPlanos(a, corpo, admin) {
   const planos = await q(sb.from('planos').select('*').eq('atleta_id', a.id).order('periodo_inicio', { ascending: false, nullsFirst: false }));
   limpa(corpo);
-  if (planos.length) poe(corpo, botaoImprimir(a, 'Planejamento'));
+  if (planos.length) { if (S.perfil?.papel === 'atleta' && S.cabAtleta) poe(limpa(S.cabAtleta.acao), botaoImprimir(a, 'Planejamento')); else poe(corpo, botaoImprimir(a, 'Planejamento')); }
   if (S.perfil?.papel !== 'atleta') { const rm = resumoMarcas(a.marcas, 'Marcas do atleta (base para o planejamento)', a.marcas_cadastro); if (rm) poe(corpo, rm); }
   const camposPlano = [
     { k: 'titulo', label: 'Título', req: true, ph: 'Temporada 2027' },
@@ -1503,14 +2413,20 @@ async function secaoPlanos(a, corpo, admin) {
   if (admin) {
     const novo = h('div', { class: 'card', style: 'display:none' }, h('h2', null, 'Novo planejamento'),
       formulario(camposPlano, { visivel_atleta: true, titulo: PLANOS[a.plano] || '' }, async (v) => {
-        if (v.visivel_atleta && !liberaTextoAtleta(v.titulo, v.conteudo)) return;
+        if (v.visivel_atleta && !(await liberaTextoAtleta(v.titulo, v.conteudo))) return;
         await q(sb.from('planos').insert({ atleta_id: a.id, ...v })); toast('Planejamento criado.'); secaoPlanos(a, corpo, admin);
       }, 'Criar'));
-    poe(corpo, h('div', { class: 'acoes', style: 'margin:0 0 1rem' }, h('button', { onclick: () => (novo.style.display = 'block') }, '+ Novo planejamento')), novo);
+    poe(corpo, h('div', { class: 'acoes', style: 'margin:0 0 1rem' }, h('button', { onclick: () => (novo.style.display = 'block') }, icone('plus', 16), 'Novo planejamento')), novo);
+  }
+  if (!admin && S.perfil?.papel === 'atleta') {
+    const provasA = await q(sb.from('provas').select('nome,data,prioridade,funcao,resultado,distancia_km,altimetria_m').eq('atleta_id', a.id));
+    const lt = linhaTemporada(provasA);
+    if (planos[0] && S.cabAtleta) S.cabAtleta.eyebrow.textContent = `Atualizado em ${fmtCurta((planos[0].atualizado_em || '').slice(0, 10) || hoje())}`;
+    if (lt) poe(corpo, h('section', { class: 'bloco' }, h('h2', null, 'Linha da temporada'), lt));
   }
   if (!planos.length) poe(corpo, vazio(admin ? 'Nenhum planejamento ainda.' : 'O planejamento ainda está sendo preparado.'));
   for (const p of planos) {
-    const card = h('div', { class: 'card' });
+    const card = h('div', { class: 'card plano-card' });
     const ver = () => poe(limpa(card), 
       h('div', { class: 'linha entre' }, h('h2', { style: 'margin:0' }, p.titulo),
         h('div', { class: 'linha' }, h('span', { class: 'mudo' }, `${fmtData(p.periodo_inicio)} a ${fmtData(p.periodo_fim)}`),
@@ -1519,11 +2435,11 @@ async function secaoPlanos(a, corpo, admin) {
       h('div', { class: 'pre', style: 'margin-top:.75rem' }, p.conteudo || ''),
       h('div', { class: 'mudo', style: 'margin-top:.5rem;font-size:.8rem' }, `Atualizado em ${fmtDataHora(p.atualizado_em)}`));
     const editar = () => poe(limpa(card), formulario(camposPlano, p, async (v) => {
-      if (v.visivel_atleta && !liberaTextoAtleta(v.titulo, v.conteudo)) return;
+      if (v.visivel_atleta && !(await liberaTextoAtleta(v.titulo, v.conteudo))) return;
       await q(sb.from('planos').update(v).eq('id', p.id)); Object.assign(p, v); toast('Salvo.'); ver();
     }, 'Salvar', h('span', null,
       h('button', { type: 'button', class: 'leve', onclick: ver }, 'Cancelar'), ' ',
-      h('button', { type: 'button', class: 'perigo', onclick: async () => { if (!confirm('Apagar este planejamento?')) return; await q(sb.from('planos').delete().eq('id', p.id)); secaoPlanos(a, corpo, admin); } }, 'Apagar'))));
+      h('button', { type: 'button', class: 'perigo', onclick: async () => { if (!await confirma('Apagar este planejamento?')) return; await q(sb.from('planos').delete().eq('id', p.id)); secaoPlanos(a, corpo, admin); } }, 'Apagar'))));
     ver();
     poe(corpo, card);
   }
@@ -1541,16 +2457,24 @@ async function secaoProvas(a, corpo, admin) {
     { k: 'resultado', label: 'Resultado', tipo: 'textarea', linhas: 2 },
   ];
   limpa(corpo);
-  if (provas.length) poe(corpo, botaoImprimir(a, "Provas e estratégia"));
-  if (S.perfil.papel === 'atleta') {
-    const pa = await q(sb.from('perfil_atleta').select('perguntas_pre,perguntas_pos').eq('atleta_id', a.id).maybeSingle());
-    const lista = (t) => (t || '').split('\n').map((x) => x.trim()).filter(Boolean);
-    const pre = lista(pa?.perguntas_pre), pos = lista(pa?.perguntas_pos);
-    if (pre.length || pos.length) poe(corpo, h('div', { class: 'card briefing-box' }, h('h2', { style: 'margin-top:0' }, 'Perguntas para cada prova'),
-      h('div', { class: 'grade' },
-        pre.length && h('div', null, h('strong', null, 'Antes da prova'), h('ul', null, pre.map((x) => h('li', null, x)))),
-        pos.length && h('div', null, h('strong', null, 'Depois da prova'), h('ul', null, pos.map((x) => h('li', null, x)))))));
-  }
+  const ehAtletaP = S.perfil.papel === 'atleta';
+  provas.sort((x, y) => (x.data || '9999') < (y.data || '9999') ? -1 : 1);
+  const futuras = provas.filter((p) => !p.data || p.data >= hoje()), passadas = provas.filter((p) => p.data && p.data < hoje()).reverse();
+  const alvo = futuras.find((p) => funcaoDe(p) === 'alvo');
+  const ano = (alvo?.data || futuras.find((p) => p.data)?.data || hoje()).slice(0, 4);
+  const diasAlvo = alvo?.data ? Math.round((new Date(alvo.data + 'T12:00:00') - new Date(hoje() + 'T12:00:00')) / 864e5) : null;
+  const caixaNova = h('div', { class: 'card', style: 'display:none' });
+  if (ehAtletaP && S.cabAtleta) S.cabAtleta.eyebrow.textContent = `Temporada ${ano} · ${futuras.length} prova${futuras.length === 1 ? '' : 's'}`;
+  if (ehAtletaP && alvo) poe(corpo, h('div', { class: 'alvo-destaque' },
+    h('div', null, h('div', { class: 'tile-rot' }, `Prova-alvo · ${alvo.nome}${alvo.data ? ' · ' + new Date(alvo.data + 'T12:00:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\./g, '').replace(/ de /g, ' ') : ''}`),
+      h('div', { class: 'tile-num' }, String(diasAlvo ?? '—'), h('span', { class: 'suf' }, 'dias')),
+      [alvo.distancia_km && `${String(alvo.distancia_km).replace('.', ',')} km`, alvo.altimetria_m && `${alvo.altimetria_m} m D+`, alvo.meta && `Meta: ${alvo.meta}`].filter(Boolean).length > 0 && h('div', { class: 'mudo', style: 'font-size:13px;margin-top:8px' }, [alvo.distancia_km && `${String(alvo.distancia_km).replace('.', ',')} km`, alvo.altimetria_m && `${alvo.altimetria_m} m D+`, alvo.meta && `Meta: ${alvo.meta}`].filter(Boolean).join(' · '))),
+    logoProva(alvo.nome, 72)));
+  if (!ehAtletaP) poe(corpo, h('div', { class: 'linha entre bloco-tit', style: 'align-items:flex-start' },
+    h('div', null, h('h2', { style: 'margin:0' }, `Temporada ${ano}`),
+      h('div', { class: 'mudo', style: 'font-size:13px;margin-top:4px' }, [`${futuras.length} prova${futuras.length === 1 ? '' : 's'}`, diasAlvo != null && `alvo em ${diasAlvo} dias`].filter(Boolean).join(' · '))),
+    h('div', { class: 'linha', style: 'gap:16px' }, provas.length > 0 && botaoImprimir(a, 'Provas e estratégia'),
+      admin && h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); caixaNova.style.display = caixaNova.style.display === 'none' ? 'block' : 'none'; } }, 'Adicionar prova'))), caixaNova);
   const area = h('div');
   if (admin) {
     const fp = formulario(campos, {}, async (v, f) => { if (!(await confirmaMacro(a.id, v))) return; await q(sb.from('provas').insert({ atleta_id: a.id, ...v })); toast('Prova adicionada.'); secaoProvas(a, corpo, admin); }, 'Adicionar');
@@ -1574,81 +2498,106 @@ async function secaoProvas(a, corpo, admin) {
       selDist._lista = lista; dicaDist.textContent = '';
       poe(limpa(selDist), h('option', { value: '' }, 'Escolher a distância…'), lista.map((d, i) => h('option', { value: i }, fmtDistancia(d))));
       campoDist.style.display = lista.length ? '' : 'none'; });
-    poe(corpo, h('div', { class: 'card' }, h('h2', null, 'Adicionar prova'),
+    poe(caixaNova, h('div', null, h('h2', null, 'Adicionar prova'),
       h('p', { class: 'mudo' }, 'Ao digitar, escolha uma prova já cadastrada para outros atletas: assim o Calendário agrupa todo mundo que vai na mesma prova.'),
       h('datalist', { id: 'provas-conhecidas' }, conhecidas.map((p) => h('option', { value: p.nome }))), fp));
   }
   poe(corpo, area);
   if (!provas.length) return poe(area, vazio('Nenhuma prova no calendário.'));
-  for (const p of provas) {
-    const card = h('div', { class: 'card' });
-    const ver = () => poe(limpa(card), h('div', { class: 'linha entre' },
-      h('div', null, h('div', { class: 'linha' }, chipFuncao(p), h('strong', null, p.nome)),
-        h('div', { class: 'mudo' }, [fmtData(p.data), p.local, p.distancia_km && `${p.distancia_km} km`, p.altimetria_m && `${p.altimetria_m} m D+`].filter(Boolean).join(' · '))),
-      admin && h('button', { class: 'leve mini', onclick: editar }, 'Editar')),
-      p.meta && h('p', { class: 'pre', style: 'margin:.5rem 0 0' }, h('strong', null, 'Meta: '), p.meta),
-      p.estrategia && h('div', { class: 'briefing-box pre', style: 'margin-top:.5rem' }, h('strong', null, 'Estratégia de prova'), '\n', p.estrategia),
-      p.resultado && h('p', { class: 'pre', style: 'margin:.25rem 0 0' }, h('strong', null, 'Resultado: '), p.resultado));
-    const editar = () => poe(limpa(card), formulario(campos, p, async (v) => { if (!(await confirmaMacro(a.id, v, p.id))) return; await q(sb.from('provas').update(v).eq('id', p.id)); Object.assign(p, v); ver(); }, 'Salvar',
-      h('span', null, h('button', { type: 'button', class: 'leve', onclick: ver }, 'Cancelar'), ' ',
-        h('button', { type: 'button', class: 'perigo', onclick: async () => { if (!confirm('Apagar prova?')) return; await q(sb.from('provas').delete().eq('id', p.id)); secaoProvas(a, corpo, admin); } }, 'Apagar'))));
-    ver();
-    poe(area, card);
-  }
-}
-
-function cartaoRelatorio(r, { admin, aoMudar }) {
-  const campos = CAMPOS_RELATORIO[r.area] || [];
-  return h('div', { class: 'card' },
-    h('div', { class: 'linha entre' },
-      h('div', { class: 'linha' }, chipArea(r.area), h('strong', null, fmtData(r.data_atendimento)), h('span', { class: 'mudo' }, r.autor_nome || ''),
-        admin && !r.lido_admin_em && h('span', { class: 'chip novo' }, 'novo')),
-      h('div', { class: 'linha' },
-        (admin || r.autor_id === S.perfil.id) && h('span', { class: 'mudo', style: 'font-size:.8rem' },
-          [r.compartilhar_equipe ? 'equipe vê' : 'privado', r.visivel_atleta ? 'atleta vê' : 'atleta não vê'].join(' · ')),
-        admin && !r.lido_admin_em && h('button', { class: 'sec mini', onclick: async () => { await q(sb.from('relatorios').update({ lido_admin_em: new Date().toISOString() }).eq('id', r.id)); aoMudar(); } }, 'Marcar como lido'),
-        admin && h('button', { class: 'leve mini', onclick: async () => { if (!confirm('Apagar relatório?')) return; await q(sb.from('relatorios').delete().eq('id', r.id)); aoMudar(); } }, 'Apagar'))),
-    r.resumo && h('p', { class: 'pre', style: 'margin:.6rem 0' }, r.resumo),
-    campos.filter(([k]) => r.campos?.[k]).map(([k, l]) => h('div', { style: 'margin-top:.4rem' }, h('div', { class: 'mudo', style: 'font-size:.8rem;font-weight:600' }, l), h('div', { class: 'pre' }, r.campos[k]))),
-    r.alertas && h('div', { class: 'alerta-box' }, h('strong', null, 'Alerta para a equipe: '), r.alertas));
-}
-
-async function secaoRelatorios(a, corpo, { podeEscrever, areas, admin = S.perfil.papel === 'admin', soVisiveis = false }) {
-  let qr = sb.from('relatorios').select('*').eq('atleta_id', a.id).order('data_atendimento', { ascending: false }).order('criado_em', { ascending: false });
-  const lista = await q(qr);
-  limpa(corpo);
-  if (lista.length) poe(corpo, botaoImprimir(a, 'Relatórios'));
-  const recarregar = () => secaoRelatorios(a, corpo, { podeEscrever, areas, admin, soVisiveis });
-  if (podeEscrever) {
-    const caixa = h('div', { class: 'card' });
-    const montar = (area) => {
-      poe(limpa(caixa), h('div', { class: 'linha entre' }, h('h2', { style: 'margin:0' }, 'Novo relatório'),
-        areas.length > 1 ? (() => { const s = h('select', { style: 'width:auto', onchange: (e) => montar(e.target.value) }, areas.map((x) => h('option', { value: x }, AREAS[x]))); s.value = area; return s; })() : chipArea(area)));
-      const campos = [
-        { k: 'data_atendimento', label: 'Data do atendimento', tipo: 'date', req: true },
-        { k: 'resumo', label: 'Resumo do atendimento', tipo: 'textarea', linhas: 3, req: true },
-        ...CAMPOS_RELATORIO[area].map(([k, l]) => ({ k: 'c_' + k, label: l, tipo: 'textarea', linhas: 2 })),
-        { k: 'alertas', label: 'Alerta para a equipe (opcional)', tipo: 'textarea', linhas: 2, ph: 'Algo que treinador, fisio ou nutri precisam saber já.' },
-        { k: 'compartilhar_equipe', label: 'A equipe do atleta pode ver', tipo: 'check', padrao: true, ajuda: 'Equipe e atleta veem só a descrição do comportamento, nunca o tipo exato do Eneagrama.' },
-        { k: 'visivel_atleta', label: 'O atleta pode ver', tipo: 'check', padrao: false, ajuda: 'Se marcar, não cite tipo, asa ou subtipo do Eneagrama.' },
-      ];
-      poe(caixa, formulario(campos, { data_atendimento: hoje(), compartilhar_equipe: true, visivel_atleta: false }, async (v) => {
-        const extra = {};
-        for (const [k] of CAMPOS_RELATORIO[area]) if (v['c_' + k]) extra[k] = v['c_' + k];
-        if ((v.visivel_atleta || v.compartilhar_equipe) && !liberaTexto(v.visivel_atleta ? 'o atleta' : 'a equipe', v.resumo, v.alertas, ...Object.values(extra))) return;
-        await q(sb.from('relatorios').insert({
-          atleta_id: a.id, area, data_atendimento: v.data_atendimento, resumo: v.resumo, campos: extra,
-          alertas: v.alertas, compartilhar_equipe: v.compartilhar_equipe, visivel_atleta: v.visivel_atleta,
-        }));
-        toast('Relatório enviado.');
-        recarregar();
-      }, 'Enviar relatório'));
+  const linhaProva = (p) => {
+    const card = h('div', { class: 'prova-linha' + (p.data && p.data < hoje() ? ' passou' : '') });
+    const f = funcaoDe(p);
+    const dataLonga = p.data ? new Date(p.data + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/\./g, '').replace(/ de /g, ' ') : 'sem data';
+    const temDet = p.meta || p.estrategia || p.resultado;
+    const det = h('div', { class: 'prova-det', hidden: true });
+    const ver = () => { poe(limpa(card),
+      h('div', { class: 'prova-row' },
+        logoProva(p.nome, 56),
+        h('div', { class: 'item-txt' }, h('strong', null, p.nome), h('div', { class: 'mudo' }, [p.distancia_km && `${String(p.distancia_km).replace('.', ',')} km`, p.altimetria_m && `${Number(p.altimetria_m).toLocaleString('pt-BR')} m D+`, p.local].filter(Boolean).join(' · ') || '—')),
+        h('div', { class: 'prova-funcao' }, f ? [h('strong', { class: f === 'alvo' ? 'alvo' : '' }, FUNCOES[f]), h('div', { class: 'mudo' }, FUNCAO_DESC[f])] : h('span', { class: 'mudo' }, '—')),
+        h('div', { class: 'prova-data' }, dataLonga),
+        h('div', { class: 'prova-acoes' },
+          temDet && h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); det.hidden = !det.hidden; } }, p.resultado && p.data < hoje() ? 'Resultado' : 'Estratégia'),
+          admin && h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); editar(); } }, 'Editar'))),
+      det);
+      poe(limpa(det),
+        p.meta && h('p', { class: 'pre', style: 'margin:0 0 8px' }, h('strong', null, 'Meta: '), p.meta),
+        p.estrategia && h('div', { class: 'comentario pre', style: 'margin:0 0 8px' }, h('strong', null, 'Estratégia de prova'), '\n', p.estrategia),
+        p.resultado && h('p', { class: 'pre', style: 'margin:0' }, h('strong', null, 'Resultado: '), p.resultado));
     };
-    const abrir = h('button', { onclick: () => { abrir.remove(); corpo.prepend(caixa); montar(areas[0]); } }, '+ Novo relatório');
-    poe(corpo, h('div', { class: 'acoes', style: 'margin:0 0 1rem' }, abrir));
-  }
-  if (!lista.length) return poe(corpo, vazio('Nenhum relatório ainda.'));
-  for (const r of lista) poe(corpo, cartaoRelatorio(r, { admin, aoMudar: recarregar }));
+    const editar = () => poe(limpa(card), h('div', { class: 'prova-edita' }, formulario(campos, p, async (v) => { if (!(await confirmaMacro(a.id, v, p.id))) return; await q(sb.from('provas').update(v).eq('id', p.id)); Object.assign(p, v); ver(); }, 'Salvar',
+      h('span', { class: 'linha' }, h('button', { type: 'button', class: 'leve', onclick: ver }, 'Cancelar'),
+        h('button', { type: 'button', class: 'perigo', onclick: async () => { if (!await confirma('Apagar prova?')) return; await q(sb.from('provas').delete().eq('id', p.id)); secaoProvas(a, corpo, admin); } }, 'Apagar')))));
+    ver();
+    return card;
+  };
+  if (ehAtletaP) poe(area, h('div', { class: 'linha entre bloco-tit', style: 'margin-top:8px' }, h('h2', null, alvo ? 'No caminho' : 'Próximas provas'), provas.length > 0 && botaoImprimir(a, 'Provas e estratégia')));
+  poe(area, h('div', { class: 'lista-provas-full' }, (ehAtletaP && alvo ? futuras.filter((x) => x !== alvo) : futuras).map(linhaProva)),
+    passadas.length > 0 && [h('h2', { style: 'margin:40px 0 8px' }, 'Provas anteriores'), h('div', { class: 'lista-provas-full' }, passadas.map(linhaProva))]);
+}
+
+const visibilidade = (r) => (r.compartilhar_equipe && r.visivel_atleta ? 'Equipe e atleta veem' : r.compartilhar_equipe ? 'Só a equipe vê' : r.visivel_atleta ? 'Só o atleta vê' : 'Privado');
+function cartaoRelatorio(r, { admin, aoMudar }) {
+  const campos = (CAMPOS_RELATORIO[r.area] || []).filter(([k]) => r.campos?.[k]);
+  const [d, m] = diaMes(r.data_atendimento || (r.criado_em || '').slice(0, 10) || hoje());
+  const podeVer = admin || r.autor_id === S.perfil.id;
+  return h('div', { class: 'item rel-item' },
+    h('span', { class: 'data' }, h('b', null, d), m),
+    h('div', { class: 'item-txt' },
+      h('div', { class: 'rel-tit' }, h('i', { class: 'ponto', style: `background:${COR_AREA[r.area] || 'var(--cinza)'}` }), h('strong', null, AREAS[r.area] || r.area), h('span', { class: 'mudo' }, r.autor_nome || ''),
+        admin && !r.lido_admin_em && h('span', { class: 'novo-txt' }, 'novo')),
+      r.resumo && h('div', { class: 'rel-txt pre' }, r.resumo),
+      r.alertas && h('div', { class: 'alerta-box', style: 'margin-top:12px' }, h('strong', null, 'Alerta para a equipe: '), r.alertas),
+      campos.length > 0 && h('details', { class: 'rel-det' }, h('summary', null, 'Ver detalhes'),
+        campos.map(([k, l]) => h('div', { style: 'margin-top:12px' }, h('div', { class: 'mudo', style: 'font-size:12px;font-weight:500' }, l), h('div', { class: 'pre', style: 'font-size:14px' }, r.campos[k])))),
+      h('div', { class: 'rel-meta' },
+        podeVer && h('span', null, visibilidade(r)),
+        admin && !r.lido_admin_em && h('a', { href: '#', class: 'acao', onclick: async (e) => { e.preventDefault(); await q(sb.from('relatorios').update({ lido_admin_em: new Date().toISOString() }).eq('id', r.id)); aoMudar(); } }, 'Marcar como lido'),
+        admin && h('a', { href: '#', class: 'acao apagar', onclick: async (e) => { e.preventDefault(); if (!await confirma('Apagar relatório?')) return; await q(sb.from('relatorios').delete().eq('id', r.id)); aoMudar(); } }, 'Apagar'))));
+}
+
+async function secaoRelatorios(a, corpo, { podeEscrever, areas, admin = S.perfil.papel === 'admin', soVisiveis = false, area: filtroArea = '' }) {
+  let qr = sb.from('relatorios').select('*').eq('atleta_id', a.id).order('data_atendimento', { ascending: false }).order('criado_em', { ascending: false });
+  const todos = await q(qr);
+  const lista = filtroArea ? todos.filter((r) => r.area === filtroArea) : todos;
+  limpa(corpo);
+  const recarregar = (extra = {}) => secaoRelatorios(a, corpo, { podeEscrever, areas, admin, soVisiveis, area: filtroArea, ...extra });
+  const caixa = h('div', { class: 'card novo-rel' });
+  const montar = (area) => {
+    poe(limpa(caixa), h('div', { class: 'linha entre', style: 'margin-bottom:16px' }, h('h2', { style: 'margin:0' }, 'Novo relatório'),
+      areas.length > 1 ? dropdown(areas.map((x) => [x, AREAS[x]]), area, (v) => montar(v), { direita: true }) : chipArea(area)));
+    const campos = [
+      { k: 'data_atendimento', label: 'Data do atendimento', tipo: 'date', req: true },
+      { k: 'resumo', label: 'Resumo do atendimento', tipo: 'textarea', linhas: 3, req: true },
+      ...CAMPOS_RELATORIO[area].map(([k, l]) => ({ k: 'c_' + k, label: l, tipo: 'textarea', linhas: 2 })),
+      { k: 'alertas', label: 'Alerta para a equipe (opcional)', tipo: 'textarea', linhas: 2, ph: 'Algo que treinador, fisio ou nutri precisam saber já.' },
+      { k: 'compartilhar_equipe', label: 'A equipe do atleta pode ver', tipo: 'check', padrao: true, ajuda: 'Equipe e atleta veem só a descrição do comportamento, nunca o tipo exato do Eneagrama.' },
+      { k: 'visivel_atleta', label: 'O atleta pode ver', tipo: 'check', padrao: false, ajuda: 'Se marcar, não cite tipo, asa ou subtipo do Eneagrama.' },
+    ];
+    poe(caixa, formulario(campos, { data_atendimento: hoje(), compartilhar_equipe: true, visivel_atleta: false }, async (v) => {
+      const extra = {};
+      for (const [k] of CAMPOS_RELATORIO[area]) if (v['c_' + k]) extra[k] = v['c_' + k];
+      if ((v.visivel_atleta || v.compartilhar_equipe) && !(await liberaTexto(v.visivel_atleta ? 'o atleta' : 'a equipe', v.resumo, v.alertas, ...Object.values(extra)))) return;
+      await q(sb.from('relatorios').insert({
+        atleta_id: a.id, area, data_atendimento: v.data_atendimento, resumo: v.resumo, campos: extra,
+        alertas: v.alertas, compartilhar_equipe: v.compartilhar_equipe, visivel_atleta: v.visivel_atleta,
+      }));
+      toast('Relatório enviado.');
+      if (rota()[3] === 'novo') history.replaceState(null, '', location.href.replace(/\/novo$/, ''));
+      recarregar();
+    }, 'Enviar relatório', h('button', { type: 'button', class: 'leve', onclick: () => { caixa.remove(); } }, 'Cancelar')));
+  };
+  const abrirNovo = () => { if (!caixa.isConnected) corpo.prepend(caixa); montar(areas[0]); caixa.scrollIntoView({ block: 'nearest' }); };
+  const areasPresentes = [...new Set(todos.map((r) => r.area))];
+  poe(corpo, h('div', { class: 'linha entre bloco-tit' },
+    h('h2', null, `${lista.length} relatório${lista.length === 1 ? '' : 's'}`),
+    h('div', { class: 'linha', style: 'gap:12px' },
+      todos.length > 0 && botaoImprimir(a, 'Relatórios'),
+      areasPresentes.length > 1 && dropdown([['', 'Todas as áreas'], ...areasPresentes.map((x) => [x, AREAS[x] || x])], filtroArea, (v) => recarregar({ area: v }), { rotulo: 'Todas as áreas', direita: true }),
+      podeEscrever && !admin && h('button', { class: 'criar mini-criar', onclick: abrirNovo }, icone('plus', 16), h('span', { class: 'rot' }, 'Novo relatório')))));
+  if (podeEscrever && rota()[3] === 'novo') abrirNovo();
+  if (!lista.length) return poe(corpo, vazio(todos.length ? 'Nenhum relatório dessa área.' : 'Nenhum relatório ainda.'));
+  poe(corpo, h('div', { class: 'lista' }, lista.map((r) => cartaoRelatorio(r, { admin, aoMudar: () => recarregar() }))));
 }
 
 async function secaoDocumentos(a, corpo, { podeEnviar, admin = S.perfil.papel === 'admin' }) {
@@ -1656,6 +2605,7 @@ async function secaoDocumentos(a, corpo, { podeEnviar, admin = S.perfil.papel ==
   limpa(corpo);
   const recarregar = () => secaoDocumentos(a, corpo, { podeEnviar, admin });
   const ehAtleta = S.perfil.papel === 'atleta';
+  if (ehAtleta && S.cabAtleta) limpa(S.cabAtleta.acao);
   if (podeEnviar) {
     const arquivo = h('input', { type: 'file' });
     const campos = [
@@ -1671,7 +2621,7 @@ async function secaoDocumentos(a, corpo, { podeEnviar, admin = S.perfil.papel ==
     const f = formulario(campos, { tipo: ehAtleta ? 'exame' : 'outro', area: minhasAreas()[0] || '', visivel_atleta: true, visivel_equipe: true }, async (v) => {
       const file = arquivo.files[0];
       if (!file && !v.link) return toast('Escolha um arquivo ou cole um link.', true);
-      if (!ehAtleta && (v.visivel_atleta || v.visivel_equipe) && !liberaTexto(v.visivel_atleta ? 'o atleta' : 'a equipe', v.titulo, file?.name)) return;
+      if (!ehAtleta && (v.visivel_atleta || v.visivel_equipe) && !(await liberaTexto(v.visivel_atleta ? 'o atleta' : 'a equipe', v.titulo, file?.name))) return;
       if (v.link && !seguroHttps(v.link)) return toast('O link precisa começar com https://', true);
       if (file && file.size > 20 * 1024 * 1024) return toast('Arquivo maior que 20 MB.', true);
       let caminho = null;
@@ -1688,43 +2638,54 @@ async function secaoDocumentos(a, corpo, { podeEnviar, admin = S.perfil.papel ==
       toast('Documento enviado.');
       recarregar();
     }, 'Enviar');
-    f.querySelector('.campos').prepend(h('div', { class: 'cheio' }, h('label', null, 'Arquivo (PDF, imagem, planilha — até 20 MB)'), arquivo));
-    poe(corpo, h('div', { class: 'card' }, h('h2', null, ehAtleta ? 'Enviar exame ou documento' : 'Enviar documento'), f));
+    f.querySelector('.campos').prepend(h('div', { class: 'cheio' }, arquivo));
+    f.querySelector('.acoes')?.append(h('button', { type: 'button', class: 'leve', onclick: () => { caixa.style.display = 'none'; } }, 'Cancelar'));
+    var caixa = h('div', { class: 'card novo-rel', style: 'display:none' }, h('h2', null, ehAtleta ? 'Enviar exame ou documento' : 'Enviar documento'), f);
+    const abrirEnvio = () => { caixa.style.display = 'block'; };
+    const bt = h('button', { class: 'criar', 'aria-label': 'Enviar documento', onclick: abrirEnvio }, icone('plus', 16), h('span', { class: 'rot' }, 'Enviar documento'));
+    if (ehAtleta && S.cabAtleta) poe(limpa(S.cabAtleta.acao), bt);
+    else poe(corpo, h('div', { class: 'linha entre bloco-tit' }, h('h2', null, `${lista.length} documento${lista.length === 1 ? '' : 's'}`), bt));
+    poe(corpo, caixa);
   }
+  if (ehAtleta && S.cabAtleta) S.cabAtleta.eyebrow.textContent = `${lista.length} documento${lista.length === 1 ? '' : 's'}`;
   if (!lista.length) return poe(corpo, vazio('Nenhum documento.'));
-  poe(corpo, h('div', { class: 'card rolar' }, h('table', { class: 'tabela' },
-    h('thead', null, h('tr', null, ['Documento', 'Tipo', 'Área', 'Enviado por', 'Data', ''].map((t) => h('th', null, t)))),
+  const quemVe = (d) => (d.visivel_atleta && d.visivel_equipe ? (ehAtleta ? 'Equipe e você' : 'Equipe e atleta') : d.visivel_equipe ? 'Só a equipe' : d.visivel_atleta ? (ehAtleta ? 'Você' : 'Só o atleta') : 'Só a admin');
+  const abrirDoc = async (d) => {
+    if (d.link) { const u = seguroHttps(d.link); if (u) window.open(u, '_blank', 'noopener'); return; }
+    const { data, error } = await sb.storage.from('documentos').createSignedUrl(d.caminho, 120);
+    if (error) return toast(traduzErro(error.message), true);
+    window.open(data.signedUrl, '_blank', 'noopener');
+  };
+  poe(corpo, h('table', { class: 'tabela docs' },
+    h('thead', null, h('tr', null, ['Documento', 'Enviado por', 'Data', 'Quem vê', ''].map((t) => h('th', null, t)))),
     h('tbody', null, lista.map((d) => h('tr', null,
-      h('td', null, h('strong', null, d.titulo), !ehAtleta && h('div', { class: 'mudo', style: 'font-size:.78rem' }, [d.visivel_atleta ? 'atleta vê' : 'atleta não vê', d.visivel_equipe ? 'equipe vê' : 'só admin'].join(' · '))),
-      h('td', null, TIPOS_DOC[d.tipo] || d.tipo), h('td', null, d.area ? chipArea(d.area) : '—'), h('td', { class: 'mudo' }, d.enviado_por_nome || ''), h('td', { class: 'mudo' }, fmtData(d.criado_em)),
-      h('td', null, h('div', { class: 'linha' },
-        h('button', { class: 'sec mini', onclick: async () => {
-          if (d.link) { const u = seguroHttps(d.link); if (u) window.open(u, '_blank', 'noopener'); return; }
-          const { data, error } = await sb.storage.from('documentos').createSignedUrl(d.caminho, 120);
-          if (error) return toast(traduzErro(error.message), true);
-          window.open(data.signedUrl, '_blank', 'noopener');
-        } }, 'Abrir'),
-        (admin || d.enviado_por === S.perfil.id) && h('button', { class: 'leve mini', onclick: async () => {
-          if (!confirm('Apagar documento?')) return;
+      h('td', null, h('span', { class: 'quem-linha' }, h('span', { class: 'mural-ic' }, icone(d.link ? 'abrir' : 'file', 18)),
+        h('span', null, h('strong', { style: 'display:block;font-size:14px' }, d.titulo), h('span', { class: 'mudo', style: 'font-size:12px' }, [TIPOS_DOC[d.tipo] || d.tipo, d.area && AREAS[d.area], d.link && 'link'].filter(Boolean).join(' · '))))),
+      h('td', null, d.enviado_por === S.perfil.id ? 'Você' : d.enviado_por_nome || '—'), h('td', { class: 'mudo' }, fmtCurta((d.criado_em || '').slice(0, 10) || hoje())), h('td', { class: 'mudo' }, quemVe(d)),
+      h('td', { class: 'docs-acoes' },
+        h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); abrirDoc(d); } }, 'Abrir'),
+        (admin || d.enviado_por === S.perfil.id) && h('button', { type: 'button', class: 'icone-bt perigo-ic', title: 'Apagar documento', 'aria-label': 'Apagar documento', onclick: async () => {
+          if (!await confirma('Apagar documento?')) return;
           await q(sb.from('documentos').delete().eq('id', d.id));
           if (d.caminho) await sb.storage.from('documentos').remove([d.caminho]);
           recarregar();
-        } }, 'Apagar')))))))));
+        } }, icone('trash', 16))))))));
 }
 
 async function secaoCheckins(a, corpo, podeEnviar) {
   const lista = await q(sb.from('checkins').select('*').eq('atleta_id', a.id).order('data', { ascending: false }).limit(60));
   limpa(corpo);
   if (podeEnviar) {
-    const escala = (nome, min, max, rotulo, dica) => h('div', { class: 'cheio', style: 'margin-bottom:.75rem' }, h('label', null, rotulo), dica && h('div', { class: 'ajuda', style: 'margin:-.15rem 0 .35rem' }, dica),
-      h('div', { class: 'escala' }, Array.from({ length: max - min + 1 }, (_, i) => min + i).map((n) => h('label', null, h('input', { type: 'radio', name: nome, value: n }), h('span', null, n)))));
-    const f = h('form', null,
-      escala('sono', 1, 5, 'Sono', '1 = péssimo · 5 = excelente'),
-      escala('energia', 1, 5, 'Energia', '1 = esgotado · 5 = cheio de energia'),
-      escala('motivacao', 1, 5, 'Motivação', '1 = zero · 5 = máxima'),
-      escala('carga', 1, 10, 'Esforço da semana', '1 = muito leve · 10 = máximo'),
-      escala('dor', 0, 10, 'Dor ou desconforto', '0 = nenhuma · 10 = impede de treinar'),
-      h('label', null, 'Comentário (opcional)'), h('textarea', { name: 'comentario', rows: 3, placeholder: 'Como foi a semana? Algo mudou na rotina, no corpo, na cabeça?' }),
+    if (S.cabAtleta) { const sm = segunda(hoje()); S.cabAtleta.eyebrow.textContent = `Semana de ${fmtCurta(sm)} a ${fmtCurta(somaDias(sm, 6))}`; }
+    const escala = (nome, min, max, rotulo, dica) => h('div', { class: 'ci-grupo' + (max > 5 ? ' longa' : '') }, h('div', { class: 'ci-rot' }, rotulo), dica && h('div', { class: 'ci-dica' }, dica),
+      h('div', { class: 'escala' }, Array.from({ length: max - min + 1 }, (_, k) => min + k).map((n) => h('label', null, h('input', { type: 'radio', name: nome, value: n }), h('span', null, n)))));
+    const coment = h('textarea', { name: 'comentario', rows: 3, placeholder: 'Como foi a semana? Algo mudou na rotina, no corpo, na cabeça?' });
+    const f = h('form', { class: 'ci-form' },
+      h('p', { class: 'mudo', style: 'margin:-16px 0 28px' }, 'Leva 1 minuto. Sua equipe usa isso para ajustar o plano.'),
+      h('div', { class: 'ci-linha3' }, escala('sono', 1, 5, 'Sono', '1 péssimo · 5 excelente'), escala('energia', 1, 5, 'Energia', '1 esgotado · 5 cheio de energia'), escala('motivacao', 1, 5, 'Motivação', '1 zero · 5 máxima')),
+      escala('carga', 1, 10, 'Esforço da semana', '1 muito leve · 10 máximo'),
+      escala('dor', 0, 10, 'Dor ou desconforto', '0 nenhuma · 10 impede de treinar'),
+      h('div', { class: 'campo fixo', style: 'margin-top:8px' }, coment, h('label', null, 'Comentário (opcional)')),
       h('div', { class: 'acoes' }, h('button', { type: 'submit' }, 'Enviar check-in')));
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1735,13 +2696,23 @@ async function secaoCheckins(a, corpo, podeEnviar) {
       toast('Check-in enviado. Obrigado.');
       secaoCheckins(a, corpo, podeEnviar);
     });
-    poe(corpo, h('div', { class: 'card' }, h('h2', null, 'Check-in da semana'), h('p', { class: 'mudo' }, 'Leva 1 minuto. A sua equipe usa isso para ajustar o plano.'), f));
+    const anteriores = h('aside', null, h('h2', null, 'Anteriores'), lista.length ? h('div', { class: 'lista' }, lista.slice(0, 6).map((c) => h('div', { class: 'item ci-ant' },
+      h('div', { class: 'item-txt' }, h('strong', null, fmtCurta(c.data)), h('div', { class: 'mudo', style: 'font-size:11px;margin-top:2px' }, 'sono · energia · motiv. · esforço · dor'),
+        h('div', { class: 'ci-nums' }, [c.sono, c.energia, c.motivacao, c.carga].map((v) => v ?? '–').join(' · '), ' · ', h('span', { style: (c.dor ?? 0) >= 5 ? 'color:var(--alerta)' : '' }, c.dor ?? '–'), (c.dor ?? 0) >= 5 && h('i', { class: 'ponto', style: 'margin-left:6px' })),
+        c.comentario && h('div', { style: 'font-size:13px;color:var(--texto-2);margin-top:4px' }, c.comentario))))) : h('div', { class: 'mudo', style: 'font-size:13px' }, 'Este será o seu primeiro.'));
+    return poe(corpo, h('div', { class: 'colunas' }, h('div', { class: 'col-principal' }, f), anteriores));
   }
   if (!lista.length) return poe(corpo, vazio('Nenhum check-in ainda.'));
-  poe(corpo, h('div', { class: 'card rolar' }, h('table', { class: 'tabela' },
-    h('thead', null, h('tr', null, ['Data', 'Sono', 'Energia', 'Motivação', 'Esforço', 'Dor', 'Comentário'].map((t) => h('th', null, t)))),
-    h('tbody', null, lista.map((c) => h('tr', null, h('td', null, fmtData(c.data)), h('td', null, c.sono), h('td', null, c.energia), h('td', null, c.motivacao), h('td', null, c.carga),
-      h('td', null, (c.dor ?? 0) >= 5 ? h('span', { class: 'chip alerta' }, c.dor) : c.dor), h('td', { class: 'pre' }, c.comentario || '')))))));
+  const d28 = new Date(Date.now() - 28 * 864e5).toISOString().slice(0, 10);
+  const n4 = lista.filter((c) => c.data >= d28).length;
+  const nota = (v, max) => h('span', { class: 'nota-n' }, h('b', null, v ?? '—'), `/${max}`);
+  poe(corpo, h('div', { class: 'linha entre bloco-tit' }, h('h2', null, `${n4} check-in${n4 === 1 ? '' : 's'} nas últimas 4 semanas`),
+      h('a', { class: 'acao', href: podeEnviar ? '#/eu/evolucao' : `#/a/${a.id}/evolucao` }, 'Ver evolução')),
+    h('div', { class: 'rolar' }, h('table', { class: 'tabela com-rotulos checkins' },
+      h('thead', null, h('tr', null, ['Semana', 'Sono', 'Energia', 'Motivação', 'Esforço', 'Dor', 'Comentário'].map((t) => h('th', null, t)))),
+      h('tbody', null, lista.map((c) => h('tr', null, h('td', null, h('strong', null, fmtCurta(c.data))), h('td', null, nota(c.sono, 5)), h('td', null, nota(c.energia, 5)), h('td', null, nota(c.motivacao, 5)), h('td', null, nota(c.carga, 10)),
+        h('td', null, (c.dor ?? 0) >= 5 ? h('span', { class: 'nota-n alerta' }, h('i', { class: 'ponto' }), h('b', null, c.dor), '/10') : nota(c.dor, 10)), h('td', { class: 'pre coment' }, c.comentario || '—')))))));
+  rotulaTabelas(corpo);
 }
 
 async function cartaoEquipe(a) {
@@ -1780,7 +2751,7 @@ async function profAtleta(id, aba) {
   const a = await q(sb.from('atletas').select('*').eq('id', id).maybeSingle());
   if (!a) { poe(limpa($app), vazio('Atleta não encontrado ou sem vínculo com você.')); return; }
   const corpo = h('div');
-  poe(limpa($app), h('a', { href: '#/', class: 'mudo' }, '← Meus atletas'), h('h1', { style: 'margin-top:.4rem' }, a.nome),
+  poe(limpa($app), h('a', { href: '#/', class: 'acao voltar' }, 'Meus atletas'), h('h1', { style: 'margin-top:.4rem' }, a.nome),
     abas([['visao', 'Visão geral'], ['evolucao', 'Evolução'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['treino', 'Planilha de treino'], ['relatorios', 'Relatórios'], ['plano', 'Planejamento'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']], aba, `#/a/${id}`), corpo);
   if (aba === 'avaliacao') return secaoAvaliacoes(a, corpo, minhasAreas().some((x) => ['nutri', 'fisio'].includes(x)));
   if (aba === 'mural') return secaoMural(a, corpo);
@@ -1836,8 +2807,9 @@ async function rotasAtleta() {
   if (rota()[1] === 'questionarios' && !a.entrevista_em) return telaQuestionarios(a);
   if (a.status === 'em_analise') {
     const qok = await questionariosConcluidos(a);
-    poe(limpa($app), h('div', { class: 'card login' }, h('h2', null, 'Cadastro recebido'),
-      h('p', null, `Obrigado, ${a.nome.split(' ')[0]}. Agora faltam dois passos antes da sua entrevista de perfil com a Daiane, que é onde o seu planejamento começa.`),
+    if (!qok) return telaQuestionarios(a, { onb: true });
+    poe(limpa($app), h('div', { class: 'onb onb-recebido' }, passosOnb(qok ? 4 : 3), h('h1', null, 'Cadastro recebido'),
+      h('p', null, `Obrigado, ${primeiroNome(a.nome)}. Agora faltam dois passos antes da sua entrevista de perfil com a Daiane, que é onde o seu planejamento começa.`),
       h('ol', { class: 'passos' },
         h('li', { class: 'feito' }, 'Cadastro'),
         h('li', { class: qok ? 'feito' : 'atual' }, 'Questionários de perfil'),
@@ -1847,14 +2819,18 @@ async function rotasAtleta() {
         : h('a', { class: 'botao', href: '#/eu/questionarios' }, 'Responder os questionários')),
       h('p', { class: 'mudo' }, qok ? 'Depois da entrevista, a Daiane libera o seu acesso completo.' : 'São dois questionários curtos. O agendamento aparece assim que você concluir os dois.'),
       h('p', { class: 'mudo' }, 'Dúvidas: WhatsApp (21) 96591-9904.'),
-      h('div', { class: 'acoes', style: 'justify-content:center' }, h('button', { class: 'sec', onclick: () => { S.perfil = null; S.atleta = null; render(); } }, 'Atualizar'))));
+      h('div', { class: 'acoes', style: 'justify-content:center' }, h('button', { class: 'sec', onclick: () => { S.perfil = null; S.atleta = null; render(); } }, 'Atualizar')), pularDev(async () => { await q(sb.from('atletas').update({ status: 'ativo', entrevista_em: hoje() }).eq('id', a.id)); a.status = 'ativo'; a.entrevista_em = hoje(); })));
     return;
   }
   const [, aba] = rota();
   const atual = aba || 'inicio';
   const corpo = h('div');
-  poe(limpa($app), h('h1', null, `Olá, ${a.nome.split(' ')[0]}`),
-    abas([['inicio', 'Início'], ['evolucao', 'Minha evolução'], ['perfil', 'Meu perfil'], ['treino', 'Meu treino'], ['plano', 'Meu planejamento'], ['provas', 'Provas'], ['checkin', 'Check-in'], ['coletivos', 'Coletivos'], ['avaliacao', 'Avaliação física'], ['relatorios', 'Relatórios'], ['documentos', 'Documentos']], atual, '#/eu'), corpo);
+  const TITULOS = { inicio: `Olá, ${primeiroNome(a.nome)}`, evolucao: 'Minha evolução', perfil: 'Meu perfil', treino: 'Meu treino', plano: 'Meu planejamento', provas: 'Minhas provas', checkin: 'Check-in da semana', coletivos: 'Treinos coletivos', avaliacao: 'Avaliação física', relatorios: 'Relatórios', documentos: 'Documentos' };
+  const eyebrow = h('div', { class: 'mudo eyebrow' }, atual === 'inicio' ? dataLonga() : atual === 'evolucao' ? 'Últimas 12 semanas' : '');
+  const acao = h('div', { class: 'linha cabeca-acoes' });
+  S.cabAtleta = { eyebrow, acao };
+  poe(limpa($app), h('div', { class: 'cabeca' }, h('div', null, eyebrow, h('h1', null, TITULOS[atual] || TITULOS.inicio)), acao), corpo);
+  corpo.classList.add('entra-filhos');
   if (atual === 'avaliacao') return secaoAvaliacoes(a, corpo, false);
   if (atual === 'evolucao') return secaoEvolucao(a, corpo, 'atleta');
   if (atual === 'treino') return secaoTreino(a, corpo);
@@ -1865,34 +2841,70 @@ async function rotasAtleta() {
   if (atual === 'checkin') return secaoCheckins(a, corpo, true);
   if (atual === 'relatorios') return secaoRelatorios(a, corpo, { podeEscrever: false, areas: [], admin: false });
   if (atual === 'documentos') return secaoDocumentos(a, corpo, { podeEnviar: true, admin: false });
-  const [provas, ultimo, planos] = await Promise.all([
-    q(sb.from('provas').select('*').eq('atleta_id', a.id).gte('data', hoje()).order('data').limit(3)),
-    q(sb.from('checkins').select('data').eq('atleta_id', a.id).order('data', { ascending: false }).limit(1)),
-    q(sb.from('planos').select('titulo,periodo_inicio,periodo_fim').eq('atleta_id', a.id).order('periodo_inicio', { ascending: false, nullsFirst: false }).limit(1)),
-  ]);
-  const dias = ultimo[0] ? Math.floor((Date.now() - new Date(ultimo[0].data + 'T12:00:00')) / 864e5) : null;
-  const diag = await cartaoPdf(a, 'diagnostico', 'O seu perfil de performance e as orientações para este ciclo.');
-  const qok = a.entrevista_em ? true : await questionariosConcluidos(a);
-  poe(limpa(corpo), diag,
-    !a.entrevista_em && h('div', { class: 'card briefing-box', style: 'display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap' },
-      h('div', null, h('strong', null, 'Sua entrevista de perfil'), h('div', { class: 'mudo' }, qok ? 'É nela que o seu planejamento começa. Escolha um horário com a Daiane.' : 'Antes de agendar, responda os dois questionários de perfil.')),
-      qok ? h('a', { class: 'botao', href: LINK_AGENDA, target: '_blank', rel: 'noopener' }, 'Agendar entrevista') : h('a', { class: 'botao', href: '#/eu/questionarios' }, 'Responder questionários')),
-    (dias == null || dias >= 7) && h('div', { class: 'card briefing-box', style: 'display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap' },
-      h('span', null, dias == null ? 'Faça o seu primeiro check-in. Leva 1 minuto.' : `Seu último check-in foi há ${dias} dias.`),
-      h('a', { class: 'botao', href: '#/eu/checkin' }, 'Fazer check-in')),
-    h('div', { class: 'grade' },
-      h('div', { class: 'card' }, h('h3', null, 'Planejamento'),
-        planos[0] ? [h('strong', null, planos[0].titulo), h('div', { class: 'mudo' }, `${fmtData(planos[0].periodo_inicio)} a ${fmtData(planos[0].periodo_fim)}`), h('div', { style: 'margin-top:.6rem' }, h('a', { href: '#/eu/plano' }, 'Ver planejamento →'))]
-          : vazio('Em preparação.')),
-      h('div', { class: 'card' }, h('h3', null, 'Próximas provas'),
-        provas.length ? provas.map((p) => h('div', { style: 'margin-bottom:.4rem' }, h('strong', null, p.nome), h('div', { class: 'mudo' }, fmtData(p.data)))) : vazio('Nenhuma prova no calendário.')),
-      await cartaoEquipe(a)),
-    await cartaoServicos(a));
+  return atletaInicio(a, corpo);
 }
 
+// ---- Início do atleta: o que fazer agora, a semana e o que vem por aí
+async function atletaInicio(a, corpo) {
+  const ini = segunda(hoje()), fim = somaDias(ini, 6);
+  const [provas, ultimo, planos, sess, eq] = await Promise.all([
+    q(sb.from('provas').select('*').eq('atleta_id', a.id).gte('data', hoje()).order('data').limit(10)),
+    q(sb.from('checkins').select('data').eq('atleta_id', a.id).order('data', { ascending: false }).limit(1)),
+    q(sb.from('planos').select('titulo,periodo_inicio,periodo_fim').eq('atleta_id', a.id).order('periodo_inicio', { ascending: false, nullsFirst: false }).limit(1)),
+    q(sb.from('sessoes_treino').select('*').eq('atleta_id', a.id).gte('data', ini).lte('data', fim).order('data')),
+    sb.rpc('equipe', { p_atleta: a.id }),
+  ]);
+  const dias = ultimo[0] ? Math.floor((Date.now() - new Date(ultimo[0].data + 'T12:00:00')) / 864e5) : null;
+  const diag = (await q(sb.from('documentos').select('*').eq('atleta_id', a.id).eq('tipo', 'diagnostico').order('criado_em', { ascending: false }).limit(1)))[0];
+  const qok = a.entrevista_em ? true : await questionariosConcluidos(a);
+  const alvo = provas.find((p2) => funcaoDe(p2) === 'alvo');
+  const diasAlvo = alvo ? Math.round((new Date(alvo.data + 'T12:00:00') - new Date(hoje() + 'T12:00:00')) / 864e5) : null;
+  const previstas = sess.filter((x) => x.tipo !== 'descanso'); const feitas = previstas.filter((x) => x.feito === true).length;
+  const tile = (rot, n, suf, extra) => h('div', { class: 'tile' + (extra ? ' tile-logo' : '') }, h('div', null, h('div', { class: 'tile-rot' }, rot), h('div', { class: 'tile-num' }, n, suf && h('span', { class: 'suf' }, suf))), extra);
+  const fazer = [
+    !a.entrevista_em && itemLista({ avatar: false, titulo: 'Sua entrevista de perfil', sub: qok ? 'É nela que o seu planejamento começa. Escolha um horário com a Daiane.' : 'Antes de agendar, responda os dois questionários de perfil. Levam uns 10 minutos.',
+      acao: qok ? h('a', { class: 'botao mini', href: LINK_AGENDA, target: '_blank', rel: 'noopener' }, 'Agendar entrevista') : h('a', { class: 'botao mini', href: '#/eu/questionarios' }, 'Responder questionários') }),
+    (dias == null || dias >= 7) && itemLista({ avatar: false, titulo: 'Check-in da semana', sub: dias == null ? 'Faça o seu primeiro check-in. Leva 1 minuto.' : `O último foi há ${dias} dias.`, acao: h('a', { class: 'botao sec mini', href: '#/eu/checkin' }, 'Fazer check-in') }),
+    diag && itemLista({ avatar: false, titulo: SLOTS_PDF.diagnostico.titulo, sub: 'O seu perfil de performance e as orientações para este ciclo.', acao: h('button', { class: 'sec mini', onclick: () => abrirArquivo(diag) }, 'Abrir PDF') }),
+  ].filter(Boolean);
+  const lista = eq.data || [];
+  const externo = a.treinador_nome || a.treinador_assessoria;
+  const equipe = [...lista.map((m) => [AREAS[m.area] || m.area, [m.nome, m.organizacao].filter(Boolean).join(' · ')]), ...(externo && !lista.some((m) => m.area === 'treino') ? [['Treino', [a.treinador_nome, a.treinador_assessoria].filter(Boolean).join(' · ')]] : [])];
+  poe(limpa(corpo),
+    h('div', { class: 'tiles tiles-inicio' },
+      alvo ? tile(`Prova-alvo · ${alvo.nome}`, String(diasAlvo), 'dias', logoProva(alvo.nome, 52)) : tile('Prova-alvo', '—', null),
+      tile('Treinos da semana', String(feitas), `/${previstas.length}`),
+      tile('Último check-in', dias == null ? '—' : dias === 0 ? 'hoje' : String(dias), dias ? (dias === 1 ? 'dia atrás' : 'dias atrás') : null)),
+    h('div', { class: 'colunas', style: 'margin-top:40px' },
+      h('div', { class: 'col-principal' },
+        h('section', { class: 'bloco' }, h('h2', null, 'Para fazer'), fazer.length ? h('div', { class: 'lista' }, fazer) : vazio('Tudo em dia por aqui.')),
+        h('section', { class: 'bloco' }, h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Esta semana'), h('a', { class: 'acao', href: '#/eu/treino' }, 'Meu treino')),
+          previstas.length ? h('div', { class: 'lista' }, previstas.map((x) => { const dt = new Date(x.data + 'T12:00:00'); return h('a', { class: 'item prox', href: '#/eu/treino' },
+            h('span', { class: 'data' }, h('b', null, String(dt.getDate()).padStart(2, '0')), DIAS[(dt.getDay() + 6) % 7].toLowerCase()),
+            h('div', { class: 'item-txt' }, h('strong', null, TIPOS_TREINO[x.tipo] || x.tipo || 'Treino'), h('div', { class: 'mudo' }, [x.descricao, x.volume, x.intensidade].filter(Boolean).join(' · '))),
+            x.feito === true && pontoTexto(['var(--verde)', 'Feito'])); })) : vazio('Nenhum treino lançado nesta semana.')),
+        await cartaoServicos(a)),
+      h('aside', null,
+        h('section', { class: 'bloco' }, h('h2', null, 'Próximas provas'),
+          provas.length ? h('div', { class: 'lista-provas' }, provas.slice(0, 3).map((p2) => { const f = funcaoDe(p2); return h('a', { class: 'prova-mini', href: '#/eu/provas' }, logoProva(p2.nome, 48),
+            h('div', null, h('strong', null, p2.nome), h('div', { class: f === 'alvo' ? 'alvo' : 'mudo' }, `${fmtCurta(p2.data)}${f ? ' · ' + FUNCOES[f].toLowerCase() : ''}`))); })) : h('div', { class: 'mudo', style: 'font-size:13px' }, 'Nenhuma prova no calendário.')),
+        planos[0] && h('section', { class: 'bloco' }, h('h2', null, 'Planejamento'), h('strong', { style: 'font-size:14px' }, planos[0].titulo), h('div', { class: 'mudo', style: 'font-size:13px;margin:2px 0 8px' }, `${fmtCurta(planos[0].periodo_inicio || hoje())} a ${fmtCurta(planos[0].periodo_fim || hoje())}`), h('a', { class: 'acao', href: '#/eu/plano' }, 'Ver planejamento')),
+        h('section', { class: 'bloco' }, h('h2', null, 'Sua equipe'), equipe.length ? h('div', { class: 'equipe-lista' }, equipe.map(([ar, nome]) => h('div', null, h('div', { class: 'mudo', style: 'font-size:12px' }, ar), h('div', { style: 'font-size:14px' }, nome)))) : h('div', { class: 'mudo', style: 'font-size:13px' }, 'Equipe em formação.')))));
+}
+
+// Cabeçalho dos passos de entrada do atleta (aceite, cadastro, questionários, entrevista)
+const PASSOS_ONB = ['Seus dados', 'Cadastro', 'Questionários', 'Entrevista'];
+// Modo dev (só na prévia): pula a etapa sem preencher nada
+const modoDev = () => !!window.APRUMO_DEV;
+const pularDev = (fn) => modoDev() && h('a', { href: '#', class: 'pular-dev', onclick: async (e) => { e.preventDefault(); await fn(); render(); } }, 'Pular etapa (modo dev)');
+const primeiroNome = (n = '') => { const x = n.trim().split(/\s+/)[0] || ''; return x.charAt(0).toUpperCase() + x.slice(1); };
+function passosOnb(n) {
+  return h('div', { class: 'onb-passos' }, h('span', { class: 'seg largo' }, PASSOS_ONB.map((_, i) => h('i', { class: i < n ? 'on' : '' }))),
+    h('div', { class: 'mudo eyebrow' }, `Passo ${n} de ${PASSOS_ONB.length} · ${PASSOS_ONB[n - 1]}`));
+}
 function atletaConsentimento(a) {
   const chk = h('input', { type: 'checkbox', id: 'aceite' });
-  const bt = h('button', { onclick: async () => {
+  const bt = h('button', { class: 'onb-bt', onclick: async () => {
     if (!chk.checked) return toast('Marque a caixa para continuar.', true);
     bt.disabled = true;
     try {
@@ -1902,12 +2914,13 @@ function atletaConsentimento(a) {
       render();
     } finally { bt.disabled = false; }
   } }, 'Continuar');
-  poe(limpa($app), h('div', { class: 'card', style: 'max-width:640px;margin:2rem auto' },
-    h('h2', null, `Bem-vindo à Aprumo, ${a.nome.split(' ')[0]}`),
-    h('p', null, 'Antes de começar, precisamos da sua autorização para usar os seus dados.'),
-    h('div', { class: 'briefing-box pre', style: 'margin:1rem 0' }, TEXTO_LGPD),
-    h('label', { class: 'check', for: 'aceite' }, chk, 'Li e autorizo o uso dos meus dados nas condições acima.'),
-    h('div', { class: 'acoes' }, bt)));
+  poe(limpa($app), h('div', { class: 'onb' },
+    passosOnb(1),
+    h('h1', null, `Bem-vindo à Aprumo, ${primeiroNome(a.nome)}`),
+    h('p', { class: 'onb-sub' }, 'Antes de começar, precisamos da sua autorização para usar os seus dados. Leia com calma: é curto.'),
+    h('div', { class: 'onb-termo pre' }, TEXTO_LGPD),
+    h('label', { class: 'onb-aceite', for: 'aceite' }, chk, h('span', null, 'Li e autorizo o uso dos meus dados nas condições acima.')),
+    bt, pularDev(async () => { const agora = new Date().toISOString(); await q(sb.from('atletas').update({ consentimento_lgpd_em: agora }).eq('id', a.id)); a.consentimento_lgpd_em = agora; })));
 }
 
 
@@ -1939,7 +2952,7 @@ async function adminServicos(a, corpo) {
       ], { inicio: hoje() }, async (v) => {
         await q(sb.from('atleta_produtos').insert({ atleta_id: a.id, ...v }));
         toast('Produto adicionado.'); adminServicos(a, corpo);
-      }, 'Adicionar') : h('p', null, 'Nenhum produto cadastrado. ', h('a', { href: '#/produtos' }, 'Cadastrar produtos →'))),
+      }, 'Adicionar') : h('p', null, 'Nenhum produto cadastrado. ', h('a', { href: '#/produtos', class: 'acao' }, 'Cadastrar produtos'))),
     h('div', { class: 'card rolar' }, h('h2', null, 'Histórico'),
       lista.length ? h('table', { class: 'tabela' },
         h('thead', null, h('tr', null, ['Produto', 'Serviços', 'Período', 'Obs.', ''].map((t) => h('th', null, t)))),
@@ -1963,37 +2976,46 @@ async function adminProdutos() {
     { k: 'preco', label: 'Preço (R$)', tipo: 'number' },
     { k: 'ordem', label: 'Ordem na vitrine', tipo: 'number' },
     { k: 'descricao', label: 'Descrição (aparece na vitrine do atleta)', tipo: 'textarea', linhas: 2 },
-    ...Object.keys(DIREITOS).map((d) => ({ k: 'd_' + d, label: DIREITOS[d], tipo: 'check' })),
-    { k: 'ativo', label: 'Ativo (aparece para venda)', tipo: 'check', padrao: true },
+    ...Object.keys(DIREITOS).map((d, i) => ({ k: 'd_' + d, label: DIREITOS[d], tipo: 'check', ...(i === 0 ? { sec: 'Serviços que este produto libera' } : {}) })),
+    { k: 'ativo', label: 'Ativo (aparece para venda)', tipo: 'check', padrao: true, sec: 'Venda' },
   ];
   const valores = (p) => ({ ...p, ...Object.fromEntries(Object.keys(DIREITOS).map((d) => ['d_' + d, (p.direitos || []).includes(d)])) });
   const montar = (v) => {
     const out = { nome: v.nome, tipo: v.tipo, preco: v.preco, ordem: v.ordem ?? 0, descricao: v.descricao, ativo: v.ativo, direitos: Object.keys(DIREITOS).filter((d) => v['d_' + d]) };
     return out;
   };
-  const novo = h('div', { class: 'card', style: 'display:none' }, h('h2', null, 'Novo produto'),
+  const novo = h('div', { class: 'card novo-rel', style: 'display:none' }, h('h2', null, 'Novo produto'),
     formulario(camposProd(), { tipo: 'pacote', ativo: true, d_planejamento: true }, async (v) => {
       const m = montar(v); if (!m.direitos.length) return toast('Marque ao menos um serviço.', true);
       await q(sb.from('produtos').insert(m)); toast('Produto criado.'); adminProdutos();
-    }, 'Criar produto'));
+    }, 'Criar produto', h('button', { type: 'button', class: 'leve', onclick: () => { novo.style.display = 'none'; } }, 'Cancelar')));
+  const preco = (v) => (v != null ? `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : '');
+  const nPac = lista.filter((x) => x.tipo === 'pacote').length, nAv = lista.filter((x) => x.tipo === 'avulso').length;
   poe(limpa($app),
-    h('div', { class: 'linha entre' }, h('h1', null, 'Produtos'), h('button', { onclick: () => (novo.style.display = 'block') }, '+ Novo produto')),
-    h('p', { class: 'mudo' }, 'Pacotes (tiers) e avulsos. Cada produto libera serviços. Você altera aqui sem precisar de programador; o que mudar vale para todos os atletas com aquele produto.'),
+    h('div', { class: 'cabeca' },
+      h('div', null, h('div', { class: 'mudo eyebrow' }, `${nPac} pacote${nPac === 1 ? '' : 's'} · ${nAv} avulso${nAv === 1 ? '' : 's'}`), h('h1', null, 'Produtos')),
+      h('div', { class: 'linha cabeca-acoes' }, dica('Como funciona', 'Pacotes (tiers) e avulsos. Cada produto libera serviços para o atleta. Você altera aqui, sem programador; o que mudar vale para todos os atletas com aquele produto.'),
+        h('button', { class: 'criar', 'aria-label': 'Novo produto', onclick: () => { novo.style.display = 'block'; } }, icone('plus', 16), h('span', { class: 'rot' }, 'Novo produto')))),
     novo,
-    ['pacote', 'avulso'].map((tipo) => h('div', null, h('h2', { style: 'margin-top:1.2rem' }, tipo === 'pacote' ? 'Pacotes' : 'Avulsos'),
-      lista.filter((p) => p.tipo === tipo).map((p) => {
-        const card = h('div', { class: 'card' });
-        const ver = () => poe(limpa(card), h('div', { class: 'linha entre' },
-          h('div', null, h('div', { class: 'linha' }, h('strong', null, p.nome), !p.ativo && h('span', { class: 'chip' }, 'inativo'), p.preco != null && h('span', { class: 'mudo' }, `R$ ${Number(p.preco).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`)),
-            p.descricao && h('div', { class: 'mudo' }, p.descricao),
-            h('div', { class: 'linha', style: 'margin-top:.4rem' }, (p.direitos || []).map(chipDireito))),
-          h('button', { class: 'leve mini', onclick: editar }, 'Editar')));
-        const editar = () => poe(limpa(card), formulario(camposProd(p), valores(p), async (v) => {
-          const m = montar(v); if (!m.direitos.length) return toast('Marque ao menos um serviço.', true);
-          await q(sb.from('produtos').update(m).eq('id', p.id)); Object.assign(p, m); toast('Salvo.'); ver();
-        }, 'Salvar', h('button', { type: 'button', class: 'leve', onclick: ver }, 'Cancelar')));
-        ver(); return card;
-      }), !lista.some((p) => p.tipo === tipo) && vazio('Nenhum.'))));
+    ['pacote', 'avulso'].map((tipo) => h('section', { class: 'bloco' }, h('h2', null, tipo === 'pacote' ? 'Pacotes' : 'Avulsos'),
+      h('div', { class: 'prod-grade ' + tipo }, lista.filter((p2) => p2.tipo === tipo).map((p2) => {
+        const el = h('div', { class: 'prod-cel' });
+        const ver = () => { el.classList.remove('editando'); poe(limpa(el), h('article', { class: 'prod-card' + (p2.ativo ? '' : ' inativo') },
+          h('div', { class: 'prod-topo' },
+            h('h3', null, p2.nome),
+            !p2.ativo && h('span', { class: 'prod-tag' }, 'Inativo'),
+            h('button', { type: 'button', class: 'icone-bt', title: 'Editar produto', 'aria-label': `Editar ${p2.nome}`, onclick: editar }, icone('edit', 16))),
+          p2.descricao && h('p', { class: 'prod-desc' }, p2.descricao),
+          h('div', { class: 'prod-libera' },
+            h('span', { class: 'prod-rot' }, 'Libera'),
+            h('div', { class: 'prod-chips' }, (p2.direitos || []).length ? p2.direitos.map((d) => h('span', { class: 'chip' }, DIREITOS[d] || d)) : h('span', { class: 'mudo' }, '—'))),
+          p2.preco != null && h('div', { class: 'prod-preco' }, preco(p2.preco)))); };
+        const editar = () => { el.classList.add('editando'); poe(limpa(el), h('div', { class: 'cat-edita' }, h('h3', null, p2.nome), formulario(camposProd(p2), valores(p2), async (v) => {
+          const m2 = montar(v); if (!m2.direitos.length) return toast('Marque ao menos um serviço.', true);
+          await q(sb.from('produtos').update(m2).eq('id', p2.id)); Object.assign(p2, m2); toast('Salvo.'); ver();
+        }, 'Salvar', h('button', { type: 'button', class: 'leve', onclick: ver }, 'Cancelar')))); };
+        ver(); return el;
+      })), !lista.some((p2) => p2.tipo === tipo) && vazio('Nenhum.'))));
 }
 
 // ---- Admin: parceiros externos do atleta (na aba Equipe)
@@ -2010,7 +3032,7 @@ async function secaoParceirosAtleta(a, corpo) {
       h('div', { class: 'linha entre' }, h('div', { class: 'linha' }, v.perfis?.area && chipArea(v.perfis.area), h('strong', null, v.perfis?.nome || '—'), v.perfis?.organizacao && h('span', { class: 'mudo' }, v.perfis.organizacao), !v.ativo && h('span', { class: 'chip' }, 'desativado')),
         h('button', { class: 'leve mini', onclick: async () => { await q(sb.from('parceiros_atleta').update({ ativo: !v.ativo }).eq('id', v.id)); adminEquipeAtleta(a, corpo); } }, v.ativo ? 'Desativar acesso' : 'Reativar')),
       formulario([{ k: 'resumo', label: 'Resumo que o parceiro vê', tipo: 'textarea', linhas: 4, ph: 'Objetivo, fase atual, provas-alvo, o que você precisa que ele observe.' }], v, async (val) => {
-        if (!liberaTexto('o parceiro externo', val.resumo)) return;
+        if (!(await liberaTexto('o parceiro externo', val.resumo))) return;
         await q(sb.from('parceiros_atleta').update({ resumo: val.resumo || '' }).eq('id', v.id)); toast('Resumo salvo.');
       }, 'Salvar resumo')));
   }
@@ -2087,23 +3109,48 @@ async function telaColetivos() {
   const eventos = await q(sb.from('eventos').select('*').order('data', { ascending: false }));
   let condutores = [];
   if (admin) condutores = await q(sb.from('perfis').select('id,nome,papel,area,areas,organizacao').eq('ativo', true).in('papel', ['admin', 'profissional']).order('nome'));
-  const opcoesCondutor = condutores.filter((p) => p.papel === 'admin' || areasDe(p).includes('treino')).map((p) => [p.id, p.nome + (p.organizacao ? ` (${p.organizacao})` : '')]);
-  const novo = admin && h('div', { class: 'card', style: 'display:none' }, h('h2', null, 'Novo treino coletivo'),
+  const opcoesCondutor = condutores.filter((p2) => p2.papel === 'admin' || areasDe(p2).includes('treino')).map((p2) => [p2.id, p2.nome + (p2.organizacao ? ` (${p2.organizacao})` : '')]);
+  const novo = admin && h('div', { class: 'card novo-rel', style: 'display:none' }, h('h2', null, 'Novo treino coletivo'),
     formulario(camposEvento(opcoesCondutor), { publicado: true, condutor_id: S.perfil.id, ...(S.prefillEvento || {}) }, async (v) => {
       if (v.vagas != null && v.vagas < 1) return toast('Vagas precisa ser 1 ou mais.', true);
       const ev = await q(sb.from('eventos').insert(v).select().single()); toast('Coletivo criado.'); location.hash = `#/ev/${ev.id}`;
-    }, 'Criar coletivo'));
+    }, 'Criar coletivo', h('button', { type: 'button', class: 'leve', onclick: () => { novo.style.display = 'none'; } }, 'Cancelar')));
   if (admin && S.prefillEvento) { novo.style.display = 'block'; S.prefillEvento = null; }
   const futuros = eventos.filter((e) => e.data >= hoje()).reverse();
   const passados = eventos.filter((e) => e.data < hoje());
-  const linha = (e) => h('tr', { class: 'click', onclick: () => (location.hash = `#/ev/${e.id}`) },
-    h('td', null, fmtData(e.data), e.hora && ` · ${e.hora.slice(0, 5)}`), h('td', null, h('strong', null, e.titulo), (e.tema || kmAlt(e)) && h('div', { class: 'mudo' }, [e.tema, kmAlt(e)].filter(Boolean).join(' · '))),
-    h('td', { class: 'mudo' }, e.local || ''), h('td', null, !e.publicado && h('span', { class: 'chip' }, 'rascunho')));
+  // inscritos por coletivo (para mostrar quem vai)
+  const contagem = {};
+  await Promise.all(eventos.slice(0, 20).map(async (e) => { const { data } = await sb.rpc('lista_inscritos', { p_evento: e.id }); contagem[e.id] = (data || []).filter((x) => x.status === 'confirmado'); }));
+  const quem = (e) => { const c = contagem[e.id] || []; return h('div', { class: 'col-quem' },
+    c.length ? h('span', { class: 'pilha' }, c.slice(0, 4).map((x) => h('span', { class: 'avatar', title: x.nome }, iniciais(x.nome)))) : null,
+    h('span', { class: 'mudo' }, e.data < hoje() ? `${c.filter((x) => x.presente === true).length || c.length} foram` : e.vagas ? `${c.length} de ${e.vagas} vagas` : `${c.length} confirmado${c.length === 1 ? '' : 's'}`)); };
+  const diasAte = (d) => Math.round((new Date(d + 'T12:00:00') - new Date(hoje() + 'T12:00:00')) / 864e5);
+  const quando = (e) => { const n = diasAte(e.data); return n === 0 ? 'Hoje' : n === 1 ? 'Amanhã' : n > 1 ? `Em ${n} dias` : null; };
+  const destaque = futuros[0];
+  const linha = (e) => { const [d, m] = diaMes(e.data); return h('a', { class: 'item col-linha', href: `#/ev/${e.id}` },
+    h('span', { class: 'data-quadro' }, h('b', null, d), m),
+    h('div', { class: 'item-txt' }, h('strong', null, e.titulo, !e.publicado && h('span', { class: 'rascunho' }, 'Rascunho')),
+      h('div', { class: 'mudo' }, [e.hora && e.hora.slice(0, 5), e.local].filter(Boolean).join(' · ')),
+      (e.tema || kmAlt(e)) && h('div', { class: 'col-extra' }, [e.tema, kmAlt(e)].filter(Boolean).join(' · '))),
+    quem(e),
+    h('span', { class: 'seta-item' }, icone('chevron-right', 18))); };
   poe(limpa($app),
-    h('div', { class: 'linha entre' }, h('h1', null, admin ? 'Treinos coletivos' : 'Coletivos que você conduz'), admin && h('button', { onclick: () => (novo.style.display = 'block') }, '+ Novo coletivo')),
+    h('div', { class: 'cabeca' },
+      h('div', null, h('div', { class: 'mudo eyebrow' }, `${futuros.length} marcado${futuros.length === 1 ? '' : 's'} · ${passados.length} realizado${passados.length === 1 ? '' : 's'}`), h('h1', null, admin ? 'Treinos coletivos' : 'Coletivos que você conduz')),
+      admin && h('button', { class: 'criar', 'aria-label': 'Novo coletivo', onclick: () => { novo.style.display = 'block'; } }, icone('plus', 16), h('span', { class: 'rot' }, 'Novo coletivo'))),
     novo,
-    h('div', { class: 'card rolar' }, h('h2', null, 'Próximos'), futuros.length ? h('table', { class: 'tabela' }, h('tbody', null, futuros.map(linha))) : vazio('Nenhum coletivo marcado.')),
-    passados.length > 0 && h('div', { class: 'card rolar' }, h('h2', null, 'Realizados'), h('table', { class: 'tabela' }, h('tbody', null, passados.map(linha)))));
+    destaque && (() => { const [d, m] = diaMes(destaque.data); return h('a', { class: 'col-destaque', href: `#/ev/${destaque.id}` },
+      h('span', { class: 'data-quadro grande' }, h('b', null, d), m),
+      h('div', { class: 'item-txt' },
+        h('div', { class: 'eyebrow-terra' }, ['Próximo coletivo', quando(destaque)].filter(Boolean).join(' · ')),
+        h('h2', null, destaque.titulo),
+        h('div', { class: 'mudo' }, [new Date(destaque.data + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long' }), destaque.hora && destaque.hora.slice(0, 5), destaque.local].filter(Boolean).join(' · ')),
+        (destaque.tema || kmAlt(destaque)) && h('div', { class: 'col-extra' }, [destaque.tema, kmAlt(destaque)].filter(Boolean).join(' · '))),
+      quem(destaque),
+      h('span', { class: 'seta-item' }, icone('chevron-right', 18))); })(),
+    futuros.length > 1 && h('section', { class: 'bloco' }, h('h2', null, 'Depois'), h('div', { class: 'lista' }, futuros.slice(1).map(linha))),
+    !futuros.length && h('section', { class: 'bloco' }, vazio('Nenhum coletivo marcado.')),
+    passados.length > 0 && h('section', { class: 'bloco passados' }, h('h2', null, 'Realizados'), h('div', { class: 'lista' }, passados.map(linha))));
 }
 
 const kmAlt = (e) => [e.distancia_km && `${String(e.distancia_km).replace('.', ',')} km`, e.altimetria_m != null && e.altimetria_m !== '' && `${e.altimetria_m} m D+`].filter(Boolean).join(' · ');
@@ -2131,36 +3178,51 @@ async function telaEvento(id) {
   const [{ data: inscritos }, { data: restantes }] = await Promise.all([sb.rpc('lista_inscritos', { p_evento: id }), sb.rpc('vagas_restantes', { p_evento: id })]);
   const lista = inscritos || [];
   const confirmados = lista.filter((i) => i.status === 'confirmado');
-  const card = h('div', { class: 'card' });
-  const ver = async () => {
-    let condutor = e.condutor_nome || '';
-    if (e.condutor_id && admin) { const c = await q(sb.from('perfis').select('nome').eq('id', e.condutor_id).maybeSingle()); condutor = c?.nome || condutor; }
-    poe(limpa(card), h('div', { class: 'linha entre' }, h('div', null,
-      h('div', { class: 'mudo' }, [fmtData(e.data), e.hora?.slice(0, 5), e.local].filter(Boolean).join(' · ')),
-      e.tema && h('p', { style: 'margin:.3rem 0' }, h('strong', null, 'Tema: '), e.tema),
-      kmAlt(e) && h('p', { style: 'margin:.3rem 0' }, h('strong', null, 'Percurso: '), kmAlt(e)),
-      condutor && h('p', { style: 'margin:.3rem 0' }, h('strong', null, 'Conduz: '), condutor),
-      h('p', { style: 'margin:.3rem 0' }, h('strong', null, 'Vagas: '), e.vagas ? `${confirmados.length} de ${e.vagas} (${restantes ?? 0} livres)` : `${confirmados.length} confirmados · sem limite`),
-      e.descricao && h('p', { class: 'pre mudo' }, e.descricao)),
-      admin && h('button', { class: 'leve mini', onclick: editar }, 'Editar')));
-  };
+  let condutor = e.condutor_nome || '';
+  if (e.condutor_id && admin) { const c = await q(sb.from('perfis').select('nome,organizacao').eq('id', e.condutor_id).maybeSingle()); condutor = c?.nome ? c.nome + (c.organizacao ? ` · ${c.organizacao}` : '') : condutor; }
+  const passou = e.data < hoje();
+  const corpo = h('div', { class: 'entra-filhos' });
+  const fato = (rot, val, sub) => h('div', { class: 'tile' }, h('div', { class: 'tile-rot' }, rot), h('div', { class: 'fato-val' }, val || '—'), sub && h('div', { class: 'mudo', style: 'font-size:12px;margin-top:4px' }, sub));
+  const ver = () => poe(limpa(corpo),
+    h('div', { class: 'tiles' },
+      fato('Quando', `${new Date(e.data + 'T12:00:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '')}${e.hora ? ' · ' + e.hora.slice(0, 5) : ''}`, new Date(e.data + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long' })),
+      fato('Onde', e.local),
+      fato('Percurso', kmAlt(e) || null, kmAlt(e) ? `Percurso: ${kmAlt(e)}` : 'sem distância definida'),
+      fato('Vagas', e.vagas ? `${confirmados.length} de ${e.vagas}` : `${confirmados.length}`, e.vagas ? `${restantes ?? 0} livres` : 'sem limite')),
+    h('div', { class: 'colunas', style: 'margin-top:40px' },
+      h('section', null,
+        h('div', { class: 'linha entre bloco-tit' }, h('h2', null, passou ? 'Presença' : 'Inscritos'), h('span', { class: 'mudo', style: 'font-size:13px' }, `${confirmados.length} confirmado${confirmados.length === 1 ? '' : 's'}`)),
+        lista.length ? h('div', { class: 'lista' }, lista.map((i) => h('div', { class: 'item' + (i.status !== 'confirmado' ? ' inativo' : '') },
+          h('span', { class: 'avatar g36' }, iniciais(i.nome)),
+          h('div', { class: 'item-txt' }, h('strong', null, i.nome), h('div', { class: 'mudo' }, i.status === 'confirmado' ? 'Confirmado' : 'Cancelou'),
+            i.instrucao && h('div', { class: 'pre', style: 'font-size:13px;margin-top:4px;color:var(--texto-2)' }, i.instrucao)),
+          i.status === 'confirmado' && indicador(h('div', { class: 'abas seg mini-seg' },
+            [[true, 'Veio'], [false, 'Faltou']].map(([val, rot]) => h('button', { type: 'button', class: i.presente === val ? 'ativo' : '', onclick: async () => {
+              await q(sb.from('inscricoes').update({ presente: val }).eq('evento_id', e.id).eq('atleta_id', i.atleta_id)); i.presente = val;
+            } }, rot))), 'presenca:' + i.atleta_id)))) : vazio('Ninguém inscrito ainda.')),
+      h('aside', null,
+        h('section', { class: 'bloco' }, h('h2', null, 'Conduz'), condutor ? h('div', { class: 'quem-linha' }, h('span', { class: 'avatar g36' }, iniciais(condutor)), h('span', null, condutor)) : h('div', { class: 'mudo' }, 'A definir')),
+        e.tema && h('section', { class: 'bloco' }, h('h2', null, 'Tema'), h('div', null, e.tema)),
+        e.descricao && h('section', { class: 'bloco' }, h('h2', null, 'O que levar'), h('div', { class: 'pre', style: 'font-size:14px' }, e.descricao)))));
   const editar = async () => {
     const cond = await q(sb.from('perfis').select('id,nome,papel,area,areas,organizacao').eq('ativo', true).in('papel', ['admin', 'profissional']).order('nome'));
-    const ops = cond.filter((p) => p.papel === 'admin' || areasDe(p).includes('treino')).map((p) => [p.id, p.nome + (p.organizacao ? ` (${p.organizacao})` : '')]);
-    poe(limpa(card), formulario(camposEvento(ops), e, async (v) => {
-      await q(sb.from('eventos').update(v).eq('id', e.id)); Object.assign(e, v); toast('Salvo.'); ver();
-    }, 'Salvar', h('span', null, h('button', { type: 'button', class: 'leve', onclick: ver }, 'Cancelar'), ' ',
-      h('button', { type: 'button', class: 'perigo', onclick: async () => { if (!confirm('Apagar este coletivo e as inscrições?')) return; await q(sb.from('eventos').delete().eq('id', e.id)); location.hash = '#/coletivos'; } }, 'Apagar'))));
+    const ops = cond.filter((p2) => p2.papel === 'admin' || areasDe(p2).includes('treino')).map((p2) => [p2.id, p2.nome + (p2.organizacao ? ` (${p2.organizacao})` : '')]);
+    poe(limpa(corpo), h('div', { class: 'cat-edita' }, h('h2', null, 'Editar coletivo'), formulario(camposEvento(ops), e, async (v) => {
+      await q(sb.from('eventos').update(v).eq('id', e.id)); toast('Salvo.'); telaEvento(id);
+    }, 'Salvar', h('span', { class: 'linha' }, h('button', { type: 'button', class: 'leve', onclick: ver }, 'Cancelar'),
+      h('button', { type: 'button', class: 'perigo', onclick: async () => { if (!await confirma('Apagar este coletivo e as inscrições?')) return; await q(sb.from('eventos').delete().eq('id', e.id)); location.hash = '#/coletivos'; } }, 'Apagar')))));
   };
-  await ver();
-  poe(limpa($app), h('a', { href: '#/coletivos', class: 'mudo' }, '← Coletivos'), h('h1', { style: 'margin-top:.4rem' }, e.titulo), card,
-    h('div', { class: 'card rolar' }, h('h2', null, 'Inscritos e presença'),
-      lista.length ? h('table', { class: 'tabela' }, h('thead', null, h('tr', null, ['Atleta', 'Inscrição', 'Presença'].map((t) => h('th', null, t)))),
-        h('tbody', null, lista.map((i) => h('tr', null, h('td', null, i.nome, i.instrucao && h('div', { class: 'mudo pre', style: 'font-size:.8rem;max-width:28rem' }, i.instrucao)), h('td', null, i.status === 'confirmado' ? 'Confirmado' : h('span', { class: 'mudo' }, 'Cancelou')),
-          h('td', null, i.status === 'confirmado' && h('div', { class: 'linha' },
-            [[true, 'Veio'], [false, 'Faltou']].map(([val, rot]) => h('button', { class: i.presente === val ? 'mini' : 'leve mini', onclick: async () => {
-              await q(sb.from('inscricoes').update({ presente: val }).eq('evento_id', e.id).eq('atleta_id', i.atleta_id)); telaEvento(id);
-            } }, rot)))))))) : vazio('Ninguém inscrito ainda.')));
+  const [d, m] = diaMes(e.data);
+  poe(limpa($app),
+    h('nav', { class: 'crumbs' }, h('a', { href: '#/coletivos', class: 'acao' }, 'Coletivos'), h('span', null, '/'), h('span', { class: 'crumb-atual' }, e.titulo),
+      admin && h('a', { href: '#', class: 'acao so-celular crumb-editar', onclick: (ev2) => { ev2.preventDefault(); editar(); } }, 'Editar')),
+    h('div', { class: 'cabeca ficha-cab' },
+      h('div', { class: 'linha', style: 'gap:20px;flex-wrap:nowrap;align-items:center' }, h('span', { class: 'data-quadro grande' }, h('b', null, d), m), h('h1', null, e.titulo)),
+      admin && h('a', { href: '#', class: 'acao-leve so-desktop', onclick: (ev2) => { ev2.preventDefault(); editar(); } }, 'Editar coletivo')),
+    h('div', { class: 'status-linha mudo' }, h('i', { class: 'ponto', style: `background:${passou ? 'var(--cinza)' : e.publicado ? 'var(--verde)' : 'var(--dourado)'}` }),
+      [passou ? 'Realizado' : e.publicado ? 'Publicado para os atletas' : 'Rascunho', 'Treino coletivo'].join(' · ')),
+    corpo);
+  ver();
 }
 
 // ---- Atleta: coletivos e vitrine
@@ -2198,18 +3260,15 @@ async function atletaColetivos(a, corpo) {
 async function cartaoServicos(a) {
   const [{ data: dir }, produtos] = await Promise.all([sb.rpc('direitos', { p_atleta: a.id }), q(sb.from('produtos').select('nome,tipo,direitos,descricao').eq('ativo', true).order('ordem'))]);
   const tem = dir || [];
-  const falta = Object.keys(DIREITOS).filter((d) => !tem.includes(d) && produtos.some((p) => p.direitos.includes(d)));
-  return h('div', { class: 'card' }, h('h3', null, 'Seus serviços'),
-    tem.length ? h('div', { class: 'linha' }, Object.keys(DIREITOS).filter((d) => tem.includes(d)).map(chipDireito)) : vazio('Nenhum serviço ativo no momento.'),
-    falta.length > 0 && h('div', { style: 'margin-top:1rem' }, h('h3', null, 'Disponível para você'),
-      falta.map((d) => {
-        const onde = produtos.filter((p) => p.direitos.includes(d));
-        const avulso = onde.find((p) => p.tipo === 'avulso');
-        return h('div', { class: 'linha entre', style: 'padding:.5rem 0;border-top:1px solid var(--linha)' },
-          h('div', null, chipDireito(d), h('div', { class: 'mudo', style: 'font-size:.85rem;margin-top:.2rem' },
-            avulso ? `Avulso: ${avulso.nome}` : `Nos pacotes: ${onde.map((p) => p.nome).join(', ')}`)),
-          null);
-      })));
+  const falta = Object.keys(DIREITOS).filter((d) => !tem.includes(d) && produtos.some((p2) => p2.direitos.includes(d)));
+  return h('section', { class: 'bloco' }, h('h2', null, 'Seus serviços'),
+    tem.length ? h('div', { style: 'font-size:14px' }, Object.keys(DIREITOS).filter((d) => tem.includes(d)).map((d) => DIREITOS[d]).join(' · ')) : vazio('Nenhum serviço ativo no momento.'),
+    falta.length > 0 && h('div', { style: 'margin-top:24px' }, h('h3', null, 'Disponível para você'),
+      h('div', { class: 'lista' }, falta.map((d) => {
+        const onde = produtos.filter((p2) => p2.direitos.includes(d));
+        const avulso = onde.find((p2) => p2.tipo === 'avulso');
+        return h('div', { class: 'item' }, h('div', { class: 'item-txt' }, h('strong', null, DIREITOS[d]), h('div', { class: 'mudo' }, avulso ? `Avulso: ${avulso.nome}` : `Nos pacotes: ${onde.map((p2) => p2.nome).join(', ')}`)));
+      }))));
 }
 
 
@@ -2235,10 +3294,16 @@ async function roteiroAtleta(a) {
     ['provas', 'Provas e estratégia', provas],
     tem('mentoria') && ['relatorios', 'Pilar Mental e acompanhamento', rel],
   ].filter(Boolean);
-  return h('div', { class: 'card nao-imprime roteiro', style: 'margin-top:.75rem' }, h('div', { class: 'mudo', style: 'font-size:.8rem;font-weight:600;margin-bottom:.4rem' }, 'ROTEIRO DO ATLETA'),
-    h('div', { class: 'linha' }, passos.map(([aba, rot, ok], i) => h('a', { href: `#/a/${a.id}/${aba}`, class: 'chip', style: `text-decoration:none;${ok ? 'background:#E2EFE8;color:var(--verde)' : ''}` }, `${ok ? '✓' : i + 1 + '.'} ${rot}`))),
-    !a.entrevista_em && h('div', { class: 'linha', style: 'margin-top:.6rem' }, h('span', { class: 'mudo', style: 'font-size:.85rem' }, 'Entrevista feita? Marque para tirar o convite de agendamento da tela do atleta.'),
-      h('button', { class: 'sec mini', onclick: async () => { await q(sb.from('atletas').update({ entrevista_em: hoje() }).eq('id', a.id)); toast('Entrevista registrada.'); render(); } }, 'Marcar entrevista realizada')));
+  const feitos = passos.filter((x) => x[2]).length;
+  const faltam = passos.filter((x) => !x[2]);
+  const nomes = faltam.map((x) => x[1].toLowerCase());
+  const txtFalta = nomes.length <= 2 ? nomes.join(' e ') : `${nomes.slice(0, 2).join(', ')} e mais ${nomes.length - 2}`;
+  return h('section', { class: 'bloco roteiro nao-imprime' },
+    h('h2', null, `Roteiro ${String(feitos).padStart(2, '0')} de ${String(passos.length).padStart(2, '0')}`),
+    h('span', { class: 'seg largo' }, passos.map((x) => h('i', { class: x[2] ? 'on verde' : '', title: x[1] }))),
+    faltam.length ? h('div', { class: 'mudo', style: 'font-size:13px;margin-top:12px' }, 'Falta: ', txtFalta) : h('div', { class: 'mudo', style: 'font-size:13px;margin-top:12px' }, 'Roteiro completo.'),
+    faltam.length > 0 && h('a', { class: 'acao', style: 'display:inline-block;margin-top:8px', href: `#/a/${a.id}/${faltam[0][0]}` }, `Ir para ${faltam[0][1].toLowerCase()}`),
+    !a.entrevista_em && h('div', { style: 'margin-top:16px' }, h('button', { class: 'sec mini', onclick: async () => { await q(sb.from('atletas').update({ entrevista_em: hoje() }).eq('id', a.id)); toast('Entrevista registrada.'); render(); } }, 'Marcar entrevista realizada')));
 }
 
 
@@ -2288,10 +3353,11 @@ function atletaCadastro(a) {
   }, 'Enviar cadastro');
   f.querySelector('.acoes').before(em.el);
   anexaSeletorProvas(f);
-  poe(limpa($app), h('div', { class: 'card', style: 'max-width:760px;margin:1rem auto' },
+  poe(limpa($app), h('div', { class: 'onb onb-largo' },
+    passosOnb(2),
     h('h1', null, 'Seu cadastro na Aprumo'),
-    h('p', { class: 'mudo' }, 'Leva uns 3 minutos. O restante a gente conversa na sua entrevista de perfil. Só a Daiane e a sua equipe têm acesso.'),
-    f));
+    h('p', { class: 'onb-sub' }, 'Leva uns 3 minutos. O restante a gente conversa na sua entrevista de perfil. Só a Daiane e a sua equipe têm acesso.'),
+    f, pularDev(async () => { await q(sb.from('atletas').update({ status: 'em_analise' }).eq('id', a.id)); a.status = 'em_analise'; })));
 }
 
 
@@ -2302,52 +3368,126 @@ async function enviarAcessoPorEmail(email, botao) {
     const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: 'https://app.aprumoendurance.com.br/', shouldCreateUser: true } });
     if (error) return toast(traduzErro(error.message), true);
     toast(`Link de acesso enviado para ${email}.`);
-    if (botao) botao.textContent = 'E-mail enviado ✓';
+    if (botao) botao.textContent = 'E-mail enviado';
   } finally { if (botao) setTimeout(() => (botao.disabled = false), 4000); }
 }
 
 // ---- Calendário: todas as provas dos atletas, cruzadas
-async function adminCalendario() {
-  const provas = await q(sb.from('provas').select('*,atletas(nome,status)').order('data', { nullsFirst: false }));
-  const futuras = provas.filter((p) => !p.data || p.data >= hoje());
-  const grupos = new Map();
-  for (const p of futuras) {
-    const k = `${p.data || 'sem data'}|${p.nome.trim().toLowerCase()}`;
-    if (!grupos.has(k)) grupos.set(k, { nome: p.nome.trim(), data: p.data, local: p.local, itens: [] });
-    grupos.get(k).itens.push(p);
+async function adminCalendario(mes, filtroAtleta = '', diaSel, dir) {
+  mes = mes || hoje().slice(0, 7);
+  const [ano, m] = mes.split('-').map(Number);
+  const primeiro = `${mes}-01`;
+  const ultimoD = new Date(ano, m, 0).getDate();
+  const ini = segunda(primeiro);
+  const fimMes = `${mes}-${String(ultimoD).padStart(2, '0')}`;
+  const ultDom = somaDias(segunda(fimMes), 6);
+  const [provas, eventos, atletas] = await Promise.all([
+    q(sb.from('provas').select('*,atletas(nome,status)').order('data', { nullsFirst: false })),
+    q(sb.from('eventos').select('*').gte('data', ini).lte('data', ultDom)),
+    q(sb.from('atletas').select('id,nome,status').eq('status', 'ativo').order('nome')),
+  ]);
+  let sess = [];
+  { const { data } = await sb.from('sessoes_treino').select('id,atleta_id,data,tipo,descricao,volume,atletas(nome)').gte('data', ini).lte('data', ultDom); sess = (data || []).filter((x) => x.tipo !== 'descanso'); }
+  const nomeDe = (id) => (atletas.find((x) => x.id === id)?.nome || '').split(' ')[0];
+  const provasF = provas.filter((p) => !filtroAtleta || p.atleta_id === filtroAtleta);
+  const sessF = sess.filter((x) => !filtroAtleta || x.atleta_id === filtroAtleta);
+  // provas agrupadas por dia + nome (várias atletas na mesma prova)
+  const gruposDia = new Map();
+  for (const p of provasF.filter((p) => p.data && p.data >= ini && p.data <= ultDom)) {
+    const k = `${p.data}|${p.nome.trim().toLowerCase()}`;
+    if (!gruposDia.has(k)) gruposDia.set(k, { tipo: 'prova', data: p.data, nome: p.nome.trim(), itens: [] });
+    gruposDia.get(k).itens.push(p);
   }
-  const lista = [...grupos.values()];
-  const porMes = new Map();
-  for (const g of lista) { const m = g.data ? g.data.slice(0, 7) : 'sem data'; if (!porMes.has(m)) porMes.set(m, []); porMes.get(m).push(g); }
-  const nomeMes = (m) => m === 'sem data' ? 'Sem data definida' : new Date(m + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-  const coincidentes = lista.filter((g) => g.itens.length > 1).sort((a, b) => b.itens.length - a.itens.length);
+  const itensDo = (d) => [
+    ...[...gruposDia.values()].filter((g) => g.data === d),
+    ...eventos.filter((e) => e.data === d).map((e) => ({ tipo: 'coletivo', data: d, e })),
+    ...sessF.filter((x) => x.data === d).map((x) => ({ tipo: 'treino', data: d, x })),
+  ];
+  const rotuloItem = (it) => it.tipo === 'prova' ? `${it.nome} · ${it.itens.length > 1 ? `${it.itens.length} atletas` : (it.itens[0].atletas?.nome || '').split(' ')[0]}`
+    : it.tipo === 'coletivo' ? [it.e.titulo, it.e.local].filter(Boolean).join(' · ')
+      : `${(it.x.atletas?.nome || nomeDe(it.x.atleta_id)).split(' ')[0]} · ${(TIPOS_TREINO[it.x.tipo] || it.x.tipo || 'treino').toLowerCase()}${it.x.volume ? ' ' + it.x.volume : ''}`;
+  const ir = (novoMes, dia, d2) => adminCalendario(novoMes, filtroAtleta, dia, d2);
+  const somaMes = (k) => { const d = new Date(ano, m - 1 + k, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+  const hrefDe = (it) => it.tipo === 'prova' ? `#/a/${it.itens[0].atleta_id}/provas` : it.tipo === 'coletivo' ? `#/ev/${it.e.id}` : `#/a/${it.x.atleta_id}/treino`;
+  const dataLonga2 = (d) => new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase());
+  const linhaPop = (ic, ...txt) => txt.filter(Boolean).length ? h('div', { class: 'pop-linha' }, icone(ic, 18), h('span', null, txt.filter(Boolean).join(' · '))) : null;
+  const popItem = (it) => {
+    const titulo = it.tipo === 'prova' ? it.nome : it.tipo === 'coletivo' ? it.e.titulo : `${(it.x.atletas?.nome || nomeDe(it.x.atleta_id)).split(' ')[0]} · ${(TIPOS_TREINO[it.x.tipo] || it.x.tipo || 'treino').toLowerCase()}`;
+    const p0 = it.itens?.[0];
+    return [
+      h('div', { class: 'pop-acoes' },
+        h('a', { class: 'icone-bt', href: hrefDe(it), title: 'Abrir completo', 'aria-label': 'Abrir completo' }, icone('abrir', 18)),
+        h('button', { type: 'button', class: 'icone-bt', title: 'Fechar', 'aria-label': 'Fechar', onclick: fechaPopover }, icone('x', 18))),
+      h('div', { class: 'pop-tit' }, h('i', { class: 'pop-cor ' + it.tipo }), h('div', null, h('h3', null, titulo), h('div', { class: 'mudo' }, dataLonga2(it.data)))),
+      it.tipo === 'prova' && logoProva(it.nome, 48) && h('div', { class: 'pop-logo' }, logoProva(it.nome, 56)),
+      it.tipo === 'prova' ? [
+        linhaPop('users', `Prova de ${it.itens.map((x) => (x.atletas?.nome || '').split(' ')[0]).join(', ')}`),
+        linhaPop('flag', p0.distancia_km && `${String(p0.distancia_km).replace('.', ',')} km`, p0.altimetria_m && `${p0.altimetria_m} m D+`, p0.local),
+        linhaPop('target', it.itens.map((x) => funcaoDe(x) && `${(x.atletas?.nome || '').split(' ')[0]}: ${FUNCOES[funcaoDe(x)].toLowerCase()}`).filter(Boolean).join(' · ')),
+      ] : it.tipo === 'coletivo' ? [
+        linhaPop('clock', it.e.hora && it.e.hora.slice(0, 5), it.e.local),
+        linhaPop('flag', kmAlt(it.e)),
+        linhaPop('info', it.e.tema),
+      ] : [
+        linhaPop('user', it.x.atletas?.nome || nomeDe(it.x.atleta_id)),
+        linhaPop('activity', it.x.descricao, it.x.volume),
+        linhaPop('check', it.x.feito === true ? 'Feito' : it.x.feito === false ? 'Não feito' : 'Ainda não marcado'),
+      ],
+      h('div', { class: 'pop-dica' }, 'Dois cliques no evento abrem a página completa.'),
+    ];
+  };
+  const popDia = (d) => {
+    const its = itensDo(d);
+    return [
+      h('div', { class: 'pop-acoes' }, h('button', { type: 'button', class: 'icone-bt', 'aria-label': 'Fechar', onclick: fechaPopover }, icone('x', 18))),
+      h('div', { class: 'pop-tit' }, h('div', null, h('h3', null, dataLonga2(d)), h('div', { class: 'mudo' }, its.length ? `${its.length} ${its.length === 1 ? 'item' : 'itens'}` : 'Nada marcado'))),
+      its.map((it) => h('a', { class: 'pop-item', href: hrefDe(it), onclick: (e) => { e.preventDefault(); abrePopover(e.currentTarget.closest('.popover') ? document.querySelector(`.cal-dia[data-d="${d}"]`) : e.currentTarget, popItem(it)); } },
+        h('i', { class: 'ponto ' + it.tipo }), rotuloItem(it))),
+    ];
+  };
+  const semanas = [];
+  for (let d = ini; d <= ultDom; d = somaDias(d, 7)) semanas.push(Array.from({ length: 7 }, (_, k) => somaDias(d, k)));
+  const celula = (d) => {
+    const its = itensDo(d); const fora = d.slice(0, 7) !== mes;
+    const visiveis = its.slice(0, 3);
+    const cel = h('div', { class: 'cal-dia' + (fora ? ' fora' : '') + (d === hoje() ? ' hoje' : ''), 'data-d': d, onclick: () => abrePopover(cel, popDia(d)) },
+      h('span', { class: 'cal-num' }, String(Number(d.slice(8)))),
+      h('div', { class: 'cal-itens' }, visiveis.map((it) => {
+        const ev = { onclick: (e) => { e.stopPropagation(); abrePopover(e.currentTarget, popItem(it)); }, ondblclick: (e) => { e.stopPropagation(); fechaPopover(); location.hash = hrefDe(it); }, title: 'Clique para ver · dois cliques para abrir' };
+        if (it.tipo === 'prova') { const m2 = LOGOS_PROVAS.find(([rx]) => rx.test(it.nome));
+          return h('div', { class: 'cal-ev prova', ...ev }, m2 && h('span', { class: 'cal-banner' + (m2[2] ? ' escuro' : '') }, h('img', { src: (typeof BASE_IMG === 'string' ? BASE_IMG : '') + 'img/provas/' + m2[1], alt: '' })), h('span', { class: 'cal-txt' }, !m2 && h('i', { class: 'ponto' }), rotuloItem(it))); }
+        return h('div', { class: 'cal-ev ' + it.tipo, ...ev }, h('span', { class: 'cal-txt' }, h('i', { class: 'ponto' }), rotuloItem(it)));
+      }), its.length > 3 && h('div', { class: 'cal-mais' }, `+${its.length - 3}`)),
+      h('span', { class: 'cal-pontos' }, its.slice(0, 4).map((it) => h('i', { class: 'ponto ' + it.tipo }))));
+    return cel;
+  };
+  // onde vale um coletivo: provas futuras com 2 ou mais atletas
+  const futuras = provas.filter((p) => p.data && p.data >= hoje());
+  const grupos = new Map();
+  for (const p of futuras) { const k = `${p.data}|${p.nome.trim().toLowerCase()}`; if (!grupos.has(k)) grupos.set(k, { nome: p.nome.trim(), data: p.data, local: p.local, itens: [] }); grupos.get(k).itens.push(p); }
+  const coincidentes = [...grupos.values()].filter((g) => g.itens.length > 1).sort((a, b) => b.itens.length - a.itens.length);
+  const tituloMes = new Date(ano, m - 1, 15).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }).replace(' de ', ' ').replace(/^./, (c) => c.toUpperCase());
   poe(limpa($app),
-    h('h1', null, 'Calendário de provas'),
-    h('p', { class: 'mudo' }, 'Todas as provas cadastradas nos planejamentos, cruzadas. Use para decidir coletivos, presença da equipe e logística.'),
-    h('div', { class: 'grade' },
-      h('div', { class: 'card' }, h('div', { class: 'num' }, lista.length), h('div', { class: 'mudo' }, 'provas no calendário')),
-      h('div', { class: 'card' }, h('div', { class: 'num' }, new Set(futuras.map((p) => p.atleta_id)).size), h('div', { class: 'mudo' }, 'atletas com prova marcada')),
-      h('div', { class: 'card' }, h('div', { class: 'num' }, coincidentes.length), h('div', { class: 'mudo' }, 'provas com 2 ou mais atletas'))),
-    coincidentes.length > 0 && h('div', { class: 'card briefing-box' }, h('h2', null, 'Onde vale um coletivo'),
-      coincidentes.map((g) => h('div', { class: 'linha entre', style: 'padding:.5rem 0;border-bottom:1px solid var(--linha)' },
-        h('div', null, h('strong', null, `${g.nome} · ${g.itens.length} atletas`), h('div', { class: 'mudo' }, [fmtData(g.data), g.local].filter(Boolean).join(' · ')),
-          h('div', { style: 'font-size:.9rem' }, g.itens.map((p) => p.atletas?.nome).join(', '))),
-        h('button', { class: 'mini', onclick: () => { S.prefillEvento = { titulo: `Preparação ${g.nome}`, tema: `Treino específico para ${g.nome}`, descricao: `Atletas com esta prova: ${g.itens.map((p) => p.atletas?.nome).join(', ')}.` }; location.hash = '#/coletivos'; } }, 'Criar coletivo')))),
-    lista.length ? [...porMes.entries()].map(([m, gs]) => h('div', { class: 'card rolar' }, h('h2', { style: 'text-transform:capitalize' }, nomeMes(m)),
-      h('table', { class: 'tabela' }, h('thead', null, h('tr', null, ['Data', 'Prova', 'Atletas', 'Prioridade'].map((t) => h('th', null, t)))),
-        h('tbody', null, gs.map((g) => h('tr', null,
-          h('td', null, fmtData(g.data)),
-          h('td', null, h('strong', null, g.nome), h('div', { class: 'mudo', style: 'font-size:.85rem' }, [g.local, [...new Set(g.itens.map((p) => p.distancia_km).filter(Boolean))].map((d) => d + ' km').join(' / ')].filter(Boolean).join(' · '))),
-          h('td', null, g.itens.map((p) => h('div', null, h('a', { href: `#/a/${p.atleta_id}/provas` }, p.atletas?.nome || '—')))),
-          h('td', null, g.itens.map((p) => h('div', null, chipFuncao(p) || '—')))))))))
-      : h('div', { class: 'card' }, vazio('Nenhuma prova cadastrada ainda. As provas entram pela aba Provas de cada atleta.')),
-    await secaoCatalogoProvas());
-}
+    h('div', { class: 'cabeca cal-cabeca', style: 'margin-bottom:16px;align-items:center' }, h('h1', null, tituloMes),
+      h('div', { class: 'linha', style: 'gap:8px;flex-wrap:nowrap' },
+        h('div', { class: 'nav-mes' }, h('button', { type: 'button', 'aria-label': 'Mês anterior', onclick: () => ir(somaMes(-1), null, 'esq') }, h('span', { class: 'ic', style: 'transform:rotate(180deg)' }, icone('chevron-right', 16))),
+          h('button', { type: 'button', class: 'hoje-bt', onclick: () => ir(hoje().slice(0, 7), hoje(), hoje().slice(0, 7) < mes ? 'esq' : hoje().slice(0, 7) > mes ? 'dir' : null) }, 'Hoje'),
+          h('button', { type: 'button', 'aria-label': 'Próximo mês', onclick: () => ir(somaMes(1), null, 'dir') }, icone('chevron-right', 16))),
+        dropdown([['', 'Todos os atletas'], ...atletas.map((x) => [x.id, x.nome])], filtroAtleta, (v) => adminCalendario(mes, v), { rotulo: 'Todos os atletas', direita: true }))),
+    h('div', { class: 'cal-topo2' }, h('div', { class: 'cal-legenda', style: 'margin:0' }, h('span', null, h('i', { class: 'ponto prova' }), 'Prova'), h('span', null, h('i', { class: 'ponto coletivo' }), 'Treino coletivo'), h('span', null, h('i', { class: 'ponto treino' }), 'Treino da planilha')),
+      h('a', { href: '#/calendario/catalogo', class: 'acao-leve' }, 'Catálogo de provas')),
+    h('div', { class: 'cal' + (dir ? ' vem-' + dir : '') }, h('div', { class: 'cal-sem' }, ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map((d) => h('span', null, d))),
+      semanas.map((w) => h('div', { class: 'cal-linha' }, w.map(celula)))),
+    coincidentes.length > 0 && h('section', { class: 'bloco', style: 'margin-top:40px' }, h('h2', null, 'Onde vale um coletivo'),
+      h('div', { class: 'lista' }, coincidentes.map((g) => h('div', { class: 'item' }, logoProva(g.nome, 48),
+        h('div', { class: 'item-txt' }, h('strong', null, `${g.nome} · ${g.itens.length} atletas`), h('div', { class: 'mudo' }, [fmtData(g.data), g.local, g.itens.map((p) => p.atletas?.nome).join(', ')].filter(Boolean).join(' · '))),
+        h('button', { class: 'sec mini', onclick: () => { S.prefillEvento = { titulo: `Preparação ${g.nome}`, tema: `Treino específico para ${g.nome}`, descricao: `Atletas com esta prova: ${g.itens.map((p) => p.atletas?.nome).join(', ')}.` }; location.hash = '#/coletivos'; } }, 'Criar coletivo'))))));
 
+}
 
 // Distâncias de uma prova do catálogo (km e altimetria), editáveis pela admin.
 function editorDistancias(c) {
-  const caixa = h('div', { style: 'margin-top:1rem' });
+  const caixa = h('div', { class: 'dist-caixa' });
   const desenha = () => {
     const lista = (c.provas_distancias = (c.provas_distancias || []).sort((x, y) => x.ordem - y.ordem));
     const linha = (d) => {
@@ -2360,11 +3500,11 @@ function editorDistancias(c) {
         else { const r = await q(sb.from('provas_distancias').insert(v).select().single()); lista.push(r); }
         toast('Distância salva.'); desenha();
       };
-      return h('div', { class: 'linha', style: 'margin:.3rem 0' }, i.nome, i.km, i.dplus, i.fonte,
+      return h('div', { class: 'dist-linha' }, i.nome, i.km, i.dplus, i.fonte,
         h('button', { type: 'button', class: 'sec mini', onclick: salvar }, d ? 'Salvar' : 'Adicionar'),
         d && h('button', { type: 'button', class: 'leve mini', onclick: async () => { await q(sb.from('provas_distancias').delete().eq('id', d.id)); c.provas_distancias = lista.filter((x) => x !== d); desenha(); } }, 'Tirar'));
     };
-    poe(limpa(caixa), h('strong', null, 'Distâncias desta prova'), h('div', { class: 'mudo', style: 'font-size:.85rem' }, 'Ao escolher a prova na aba Provas, a distância escolhida preenche km e altimetria sozinha.'),
+    poe(limpa(caixa), h('h3', { style: 'margin:0 0 4px' }, 'Distâncias desta prova'), h('div', { class: 'mudo', style: 'font-size:13px;margin-bottom:12px' }, 'Ao escolher a prova na aba Provas, a distância escolhida preenche km e altimetria sozinha.'),
       lista.map(linha), linha(null));
   };
   desenha();
@@ -2372,30 +3512,39 @@ function editorDistancias(c) {
 }
 
 // ---- Catálogo de provas (aparece como lista de escolha para atleta e admin)
-async function secaoCatalogoProvas() {
+async function telaCatalogo(filtro = 'todas') {
   const cat = await q(sb.from('provas_catalogo').select('*,provas_distancias(*)').order('data_proxima', { nullsFirst: false }).order('nome'));
   const campos = [
     { k: 'nome', label: 'Prova', req: true }, { k: 'local', label: 'Local' }, { k: 'distancias', label: 'Distâncias', ph: '21k · 42k' },
     { k: 'modalidade', label: 'Modalidade', tipo: 'select', opcoes: opcoes(MODALIDADES) }, { k: 'data_proxima', label: 'Próxima edição', tipo: 'date' },
     { k: 'ativo', label: 'Aparece na lista de escolha', tipo: 'check', padrao: true },
   ];
-  const card = h('div', { class: 'card rolar' }, h('h2', null, 'Catálogo de provas'),
-    h('p', { class: 'mudo' }, 'Provas frequentes que aparecem como opção para o atleta no cadastro e para você na aba Provas. Ele ainda pode escrever outra. Confira e preencha a data da próxima edição de cada uma.'));
-  const tabelaDe = (lista) => h('table', { class: 'tabela', style: 'margin-bottom:1rem' }, h('thead', null, h('tr', null, ['Prova', 'Local', 'Distâncias', 'Próxima edição', ''].map((t) => h('th', null, t)))),
-    h('tbody', null, lista.map((c) => {
-      const tr = h('tr');
-      const ver = () => poe(limpa(tr), h('td', null, h('strong', null, c.nome), !c.ativo && h('span', { class: 'chip', style: 'margin-left:.4rem' }, 'oculta')), h('td', { class: 'mudo' }, c.local || ''), h('td', { class: 'mudo' }, c.distancias || '', (c.provas_distancias || []).length > 0 && h('div', { style: 'font-size:.8rem' }, `${c.provas_distancias.length} distâncias · ${c.provas_distancias.filter((d) => d.dplus != null).length} com altimetria`)),
-        h('td', null, c.data_proxima ? fmtData(c.data_proxima) : h('span', { class: 'chip alerta' }, 'sem data')), h('td', null, h('button', { class: 'leve mini', onclick: editar }, 'Editar')));
-      const editar = () => { const { provas_distancias: _pd, ...dados } = c; poe(limpa(tr), h('td', { colspan: 5 }, formulario(campos, dados, async (v) => { await q(sb.from('provas_catalogo').update(v).eq('id', c.id)); Object.assign(c, v); toast('Salvo.'); ver(); }, 'Salvar',
-        h('button', { type: 'button', class: 'leve', onclick: ver }, 'Cancelar')), editorDistancias(c))); };
-      ver(); return tr;
-    })));
-  const grupos = [['asfalto', 'Asfalto'], ['trail', 'Trail'], [null, 'Outras']].map(([m, rot]) => {
-    const lista = cat.filter((c) => (m ? c.modalidade === m : !['asfalto', 'trail'].includes(c.modalidade)));
-    return lista.length ? [h('h3', { style: 'margin-top:1rem' }, `${rot} (${lista.length})`), tabelaDe(lista)] : null;
-  });
-  return poe(card, grupos, h('h3', { style: 'margin-top:1rem' }, 'Adicionar prova ao catálogo'),
-    formulario(campos, { ativo: true }, async (v) => { await q(sb.from('provas_catalogo').insert(v)); toast('Prova adicionada ao catálogo.'); adminCalendario(); }, 'Adicionar'));
+  const nova = h('div', { class: 'card novo-rel', style: 'display:none' }, h('h2', null, 'Adicionar prova ao catálogo'),
+    formulario(campos, { ativo: true }, async (v) => { await q(sb.from('provas_catalogo').insert(v)); toast('Prova adicionada ao catálogo.'); telaCatalogo(filtro); }, 'Adicionar',
+      h('button', { type: 'button', class: 'leve', onclick: () => { nova.style.display = 'none'; } }, 'Cancelar')));
+  const lista = cat.filter((c) => filtro === 'todas' || (filtro === 'outras' ? !['asfalto', 'trail'].includes(c.modalidade) : c.modalidade === filtro));
+  const semData = cat.filter((c) => !c.data_proxima).length;
+  const linha = (c) => {
+    const el = h('div', { class: 'cat-item' });
+    const ver = () => poe(limpa(el), h('div', { class: 'item' }, logoProva(c.nome, 48),
+      h('div', { class: 'item-txt' }, h('strong', null, c.nome, !c.ativo && h('span', { class: 'mudo', style: 'font-weight:400' }, ' · oculta')),
+        h('div', { class: 'mudo' }, [c.local, c.distancias, (c.provas_distancias || []).length > 0 && `${c.provas_distancias.length} distâncias · ${c.provas_distancias.filter((d) => d.dplus != null).length} com altimetria`].filter(Boolean).join(' · '))),
+      h('div', { class: 'cat-data' }, c.data_proxima ? fmtCurta(c.data_proxima) + ' ' + c.data_proxima.slice(0, 4) : h('span', { class: 'ponto-txt', style: 'color:var(--alerta)' }, h('i', { class: 'ponto' }), 'sem data')),
+      h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); editar(); } }, 'Editar')));
+    const editar = () => { const { provas_distancias: _pd, ...dados } = c; poe(limpa(el), h('div', { class: 'cat-edita' }, h('div', { class: 'linha', style: 'gap:12px;margin-bottom:16px' }, logoProva(c.nome, 40), h('strong', null, c.nome)),
+      formulario(campos, dados, async (v) => { await q(sb.from('provas_catalogo').update(v).eq('id', c.id)); Object.assign(c, v); toast('Salvo.'); ver(); }, 'Salvar', h('button', { type: 'button', class: 'leve', onclick: ver }, 'Cancelar')),
+      editorDistancias(c))); };
+    ver(); return el;
+  };
+  poe(limpa($app),
+    h('nav', { class: 'crumbs' }, h('a', { href: '#/calendario', class: 'acao' }, 'Calendário'), h('span', null, '/'), h('span', null, 'Catálogo de provas')),
+    h('div', { class: 'cabeca' },
+      h('div', null, h('div', { class: 'mudo eyebrow' }, `${cat.length} provas${semData ? ` · ${semData} sem data` : ''}`), h('h1', null, 'Catálogo de provas')),
+      h('div', { class: 'linha cabeca-acoes' }, dica('Para que serve', 'Provas frequentes que aparecem como opção para o atleta no cadastro e para você na aba Provas. O atleta ainda pode escrever outra. Preencha a data da próxima edição e as distâncias: ao escolher a distância, km e altimetria entram sozinhos.'),
+        h('button', { class: 'criar', 'aria-label': 'Adicionar prova', onclick: () => { nova.style.display = 'block'; nova.querySelector('input')?.focus(); } }, icone('plus', 16), h('span', { class: 'rot' }, 'Adicionar prova')))),
+    nova,
+    h('div', { class: 'filtros' }, segmentado([['todas', 'Todas'], ['asfalto', 'Asfalto'], ['trail', 'Trail'], ['outras', 'Outras']], filtro, (v) => telaCatalogo(v), 'catalogo')),
+    lista.length ? h('div', { class: 'lista' }, lista.map(linha)) : vazio('Nenhuma prova nesse filtro.'));
 }
 
 // ---- Avaliação física (7 dobras)
@@ -2428,7 +3577,7 @@ async function secaoAvaliacoes(a, corpo, podeLancar) {
       h('tbody', null, lista.map((av) => { const g = gorduraJP7(av, a); return h('tr', null,
         h('td', null, fmtData(av.data)), h('td', null, av.peso_kg ? av.peso_kg + ' kg' : '—'), h('td', null, g ? g.soma.toFixed(1) + ' mm' : '—'), h('td', null, g ? h('strong', null, g.pct.toFixed(1) + '%') : '—'),
         DOBRAS.map(([k]) => h('td', { class: 'mudo' }, av[k] ?? '—')), h('td', { class: 'mudo' }, av.avaliador_nome || ''),
-        h('td', null, (S.perfil.papel === 'admin' || av.avaliador_id === S.perfil.id) && h('button', { class: 'leve mini', onclick: async () => { if (!confirm('Apagar esta avaliação?')) return; await q(sb.from('avaliacoes_fisicas').delete().eq('id', av.id)); secaoAvaliacoes(a, corpo, podeLancar); } }, 'Apagar'))); })))),
+        h('td', null, (S.perfil.papel === 'admin' || av.avaliador_id === S.perfil.id) && h('button', { class: 'leve mini', onclick: async () => { if (!await confirma('Apagar esta avaliação?')) return; await q(sb.from('avaliacoes_fisicas').delete().eq('id', av.id)); secaoAvaliacoes(a, corpo, podeLancar); } }, 'Apagar'))); })))),
     lista.some((x) => x.observacoes) && h('div', { class: 'card' }, h('h3', null, 'Observações'), lista.filter((x) => x.observacoes).map((x) => h('p', { class: 'pre' }, h('strong', null, fmtData(x.data) + ': '), x.observacoes))));
 }
 
@@ -2477,8 +3626,7 @@ function cartaoRelogio(a, ehDono) {
 
 // Imprimir / salvar PDF da seção atual (o navegador oferece "Salvar como PDF").
 function botaoImprimir(a, titulo) {
-  return h('div', { class: 'acoes nao-imprime', style: 'margin:0 0 .75rem;justify-content:flex-end' },
-    h('button', { class: 'sec mini', onclick: () => imprimir(a, titulo) }, 'Imprimir / salvar PDF'));
+  return h('button', { class: 'leve imprimir nao-imprime', title: 'Imprimir ou salvar em PDF', onclick: () => imprimir(a, titulo) }, 'Imprimir');
 }
 function imprimir(a, titulo) {
   document.querySelectorAll('.cabecalho-impressao').forEach((x) => x.remove());
@@ -2488,48 +3636,68 @@ function imprimir(a, titulo) {
   setTimeout(() => { window.print(); document.title = antes; cab.remove(); }, 50);
 }
 
-async function secaoTreino(a, corpo) {
+async function secaoTreino(a, corpo, idx, focoId) {
   const papel = S.perfil.papel;
   const ehDono = papel === 'atleta' && S.atleta?.id === a.id;
   const podeLancar = papel === 'admin' || (papel === 'profissional' && minhasAreas().includes('treino')) || (ehDono && a.treino_origem === 'autoprescrito');
   const semanas = await q(sb.from('semanas_treino').select('*').eq('atleta_id', a.id).order('inicio', { ascending: false }).limit(12));
   const sessoes = semanas.length ? await q(sb.from('sessoes_treino').select('*').in('semana_id', semanas.map((x) => x.id)).order('data')) : [];
   limpa(corpo);
-  poe(corpo, cartaoRelogio(a, ehDono), semanas.length ? botaoImprimir(a, 'Planilha de treino') : null);
-  const aviso = !a.treino_origem && papel === 'admin' ? h('div', { class: 'card briefing-box' }, 'Defina quem prescreve o treino deste atleta na aba ', h('a', { href: `#/a/${a.id}/equipe` }, 'Equipe'), '.') : null;
-  if (aviso) poe(corpo, aviso);
-  if (podeLancar) {
-    const caixa = h('div', { class: 'card', style: 'display:none' });
-    poe(corpo, h('div', { class: 'acoes', style: 'margin:0 0 1rem' }, h('button', { onclick: () => { caixa.style.display = 'block'; formSemana(a, caixa, null, [], () => secaoTreino(a, corpo)); } }, '+ Lançar semana')), caixa);
-  } else if (ehDono) {
-    poe(corpo, h('p', { class: 'mudo' }, a.treino_origem ? 'A sua planilha é prescrita pelo seu treinador. Marque o que fez e comente: a equipe acompanha por aqui.'
-      : 'A forma como o seu treino entra aqui ainda está sendo definida com a Daiane.'));
-  }
-  if (!semanas.length) return poe(corpo, vazio('Nenhuma semana de treino lançada ainda.'));
-  for (const sem of semanas) poe(corpo, cartaoSemana(a, sem, sessoes.filter((x) => x.semana_id === sem.id), { podeLancar, ehDono, recarregar: () => secaoTreino(a, corpo) }));
+  const recarregar = (k) => secaoTreino(a, corpo, typeof k === 'number' ? k : idx);
+  poe(corpo, cartaoRelogio(a, ehDono));
+  if (!a.treino_origem && papel === 'admin') poe(corpo, h('div', { class: 'card briefing-box' }, 'Defina quem prescreve o treino deste atleta na aba ', h('a', { href: `#/a/${a.id}/equipe`, class: 'acao' }, 'Equipe'), '.'));
+  const caixa = h('div', { class: 'card', style: 'display:none' });
+  const lancar = podeLancar && h('button', { class: 'criar mini-criar', onclick: () => { caixa.style.display = 'block'; formSemana(a, caixa, null, [], (salvo) => secaoTreino(a, corpo, undefined, salvo?.id)); } }, icone('plus', 16), h('span', { class: 'rot' }, 'Lançar semana'));
+  if (!podeLancar && ehDono) poe(corpo, h('p', { class: 'mudo' }, a.treino_origem ? 'A sua planilha é prescrita pelo seu treinador. Marque o que fez e comente: a equipe acompanha por aqui.'
+    : 'A forma como o seu treino entra aqui ainda está sendo definida com a Daiane.'));
+  if (!semanas.length) return poe(corpo, h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Planilha de treino'), lancar), caixa, vazio('Nenhuma semana de treino lançada ainda.'));
+  // semana mostrada: a da data de hoje ou a mais recente que já começou
+  if (focoId) idx = semanas.findIndex((x) => x.id === focoId);
+  if (idx == null || idx < 0) { idx = semanas.findIndex((x) => x.inicio <= hoje()); if (idx < 0) idx = semanas.length - 1; }
+  idx = Math.max(0, Math.min(idx, semanas.length - 1));
+  const sem = semanas[idx];
+  poe(corpo, caixa, cartaoSemana(a, sem, sessoes.filter((x) => x.semana_id === sem.id), { podeLancar, ehDono, recarregar,
+    nav: h('div', { class: 'linha', style: 'gap:16px' },
+      idx < semanas.length - 1 && h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); recarregar(idx + 1); } }, 'Semana anterior'),
+      idx > 0 && h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); recarregar(idx - 1); } }, 'Próxima semana'),
+      botaoImprimir(a, 'Planilha de treino'), lancar) }));
 }
 
-function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar }) {
-  const card = h('div', { class: 'card rolar' });
+const fmtSemana = (ini) => { const fim = somaDias(ini, 6); const a = new Date(ini + 'T12:00:00'), b = new Date(fim + 'T12:00:00');
+  const mes = (x) => x.toLocaleDateString('pt-BR', { month: 'long' });
+  return a.getMonth() === b.getMonth() ? `${a.getDate()} a ${b.getDate()} de ${mes(b)}` : `${a.getDate()} de ${mes(a)} a ${b.getDate()} de ${mes(b)}`; };
+function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) {
+  const card = h('div', { class: 'semana' });
+  const previstas = sessoes.filter((x) => x.tipo !== 'descanso');
+  const feitas = previstas.filter((x) => x.feito === true).length;
   const ver = () => poe(limpa(card),
-    h('div', { class: 'linha entre' },
-      h('div', null, h('h2', { style: 'margin:0' }, `Semana de ${fmtData(sem.inicio)} a ${fmtData(somaDias(sem.inicio, 6))}`),
-        h('div', { class: 'mudo', style: 'font-size:.85rem' }, `Prescrito por: ${sem.prescrito_por || '—'} · ${ORIGEM[sem.prescrito_tipo] || ''}${sem.lancado_por_nome && sem.lancado_por_nome !== sem.prescrito_por ? ` · lançado por ${sem.lancado_por_nome}` : ''}`)),
-      h('div', { class: 'linha' }, (sem.caminho || sem.link) && h('button', { class: 'sec mini', onclick: () => abrirArquivo(sem) }, 'Ver original'),
-        podeLancar && h('button', { class: 'leve mini', onclick: () => formSemana(a, card, sem, sessoes, recarregar) }, 'Editar'))),
-    sem.observacoes && h('p', { class: 'pre', style: 'margin:.5rem 0' }, sem.observacoes),
-    sessoes.length ? h('table', { class: 'tabela', style: 'margin-top:.5rem' },
-      h('thead', null, h('tr', null, ['Dia', 'Treino', 'Volume', 'Intensidade', 'Feito', 'Comentário do atleta'].map((t) => h('th', null, t)))),
-      h('tbody', null, sessoes.map((x) => {
-        const dia = DIAS[(new Date(x.data + 'T12:00:00').getDay() + 6) % 7];
-        const feito = h('input', { type: 'checkbox', checked: !!x.feito, disabled: !ehDono });
-        const coment = ehDono ? h('input', { value: x.comentario_atleta || '', placeholder: 'Como foi?' }) : null;
-        const salvar = async () => { await q(sb.from('sessoes_treino').update({ feito: feito.checked, comentario_atleta: coment ? coment.value.trim() || null : x.comentario_atleta }).eq('id', x.id)); x.feito = feito.checked; if (coment) x.comentario_atleta = coment.value.trim(); toast('Registrado.'); };
-        if (ehDono) { feito.addEventListener('change', salvar); coment.addEventListener('change', salvar); }
-        return h('tr', null, h('td', null, h('strong', null, dia), h('div', { class: 'mudo', style: 'font-size:.8rem' }, fmtData(x.data))),
-          h('td', null, x.tipo && h('span', { class: 'chip treino' }, TIPOS_TREINO[x.tipo] || x.tipo), h('div', { class: 'pre' }, x.descricao || '')),
-          h('td', null, x.volume || ''), h('td', null, x.intensidade || ''), h('td', null, feito), h('td', null, coment || h('span', { class: 'pre mudo' }, x.comentario_atleta || '')));
-      }))) : vazio('Semana sem sessões.'));
+    h('div', { class: 'linha entre bloco-tit', style: 'align-items:flex-start' },
+      h('div', null, h('h2', { style: 'margin:0' }, `Semana de ${fmtSemana(sem.inicio)}`),
+        h('div', { class: 'mudo', style: 'font-size:13px;margin-top:4px' }, [`Prescrito por ${sem.prescrito_por || '—'}`, ORIGEM[sem.prescrito_tipo], sem.lancado_por_nome && sem.lancado_por_nome !== sem.prescrito_por && `lançado por ${sem.lancado_por_nome}`, previstas.length && `${feitas} de ${previstas.length} feitos`].filter(Boolean).join(' · ')),
+        h('div', { class: 'linha', style: 'gap:16px;margin-top:8px' },
+          (sem.caminho || sem.link) && h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); abrirArquivo(sem); } }, 'Ver original'),
+          podeLancar && h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); formSemana(a, card, sem, sessoes, recarregar); } }, 'Editar semana'))),
+      nav || null),
+    sem.observacoes && h('div', { class: 'comentario', style: 'margin:0 0 16px' }, sem.observacoes),
+    sessoes.length ? h('div', { class: 'lista' }, sessoes.map((x) => {
+      const dt = new Date(x.data + 'T12:00:00');
+      const status = x.feito === true ? ['var(--verde)', 'Feito'] : x.feito === false ? ['var(--cinza)', 'Não feito'] : ['#E4DED6', 'Não marcado'];
+      let direita;
+      if (ehDono) {
+        const feito = h('input', { type: 'checkbox', checked: !!x.feito, 'aria-label': `Marcar ${TIPOS_TREINO[x.tipo] || 'treino'} como feito` });
+        const coment = h('input', { value: x.comentario_atleta || '', placeholder: 'Como foi? (opcional)', class: 'coment-atleta' });
+        const salvar = async () => { await q(sb.from('sessoes_treino').update({ feito: feito.checked, comentario_atleta: coment.value.trim() || null }).eq('id', x.id)); x.feito = feito.checked; x.comentario_atleta = coment.value.trim(); comentBox.hidden = !feito.checked; toast(feito.checked ? 'Treino marcado como feito.' : 'Registrado.'); };
+        feito.addEventListener('change', salvar); coment.addEventListener('change', salvar);
+        const comentBox = h('div', { class: 'coment-box', hidden: !x.feito }, coment);
+        direita = h('div', { class: 'sessao-dono' }, deslize(feito, { aoDesfazer: true }), comentBox);
+      } else direita = h('span', { class: 'sessao-status' + (x.feito == null ? ' fraco' : '') }, pontoTexto(status));
+      return h('div', { class: 'item rel-item sessao' },
+        h('span', { class: 'data' }, h('b', null, String(dt.getDate()).padStart(2, '0')), DIAS[(dt.getDay() + 6) % 7].toLowerCase()),
+        h('div', { class: 'item-txt' }, h('strong', null, TIPOS_TREINO[x.tipo] || x.tipo || 'Treino'),
+          [x.descricao, x.volume, x.intensidade].filter(Boolean).length > 0 && h('div', { class: 'mudo pre', style: 'font-size:13px;margin-top:2px' }, [x.descricao, x.volume, x.intensidade].filter(Boolean).join(' · ')),
+          !ehDono && x.comentario_atleta && h('div', { style: 'font-size:14px;margin-top:6px' }, `"${x.comentario_atleta}"`)),
+        direita);
+    })) : vazio('Semana sem sessões.'));
   ver();
   return card;
 }
@@ -2559,7 +3727,7 @@ function formSemana(a, onde, sem, sessoes, aoSalvar) {
       h('thead', null, h('tr', null, ['Dia', 'Tipo', 'Treino', 'Volume', 'Intensidade'].map((t) => h('th', null, t)))),
       h('tbody', null, linhas.map((l) => h('tr', null, h('td', null, h('strong', null, l.d)), h('td', null, l.tipo), h('td', { style: 'min-width:240px' }, l.desc), h('td', null, l.vol), h('td', null, l.int)))))),
     h('div', { class: 'acoes' }, bt, h('button', { type: 'button', class: 'leve', onclick: aoSalvar }, 'Cancelar'),
-      sem && h('button', { type: 'button', class: 'perigo', onclick: async () => { if (!confirm('Apagar esta semana?')) return; await q(sb.from('semanas_treino').delete().eq('id', sem.id)); aoSalvar(); } }, 'Apagar semana')));
+      sem && h('button', { type: 'button', class: 'perigo', onclick: async () => { if (!await confirma('Apagar esta semana?')) return; await q(sb.from('semanas_treino').delete().eq('id', sem.id)); aoSalvar(); } }, 'Apagar semana')));
   f.addEventListener('submit', async (e) => {
     e.preventDefault(); bt.disabled = true;
     try {
@@ -2577,7 +3745,7 @@ function formSemana(a, onde, sem, sessoes, aoSalvar) {
           feito: antes?.feito ?? null, comentario_atleta: antes?.comentario_atleta ?? null };
       });
       if (novas.length) await q(sb.from('sessoes_treino').insert(novas));
-      toast('Semana salva.'); aoSalvar();
+      toast('Semana salva.'); aoSalvar(salvo);
     } finally { bt.disabled = false; }
   });
   poe(limpa(onde), f);
@@ -2591,7 +3759,7 @@ function anexaSeletorProvas(f) {
     if (!data?.length || !f.elements.provas_alvo) return;
     const opc = (c, i) => h('option', { value: i }, c.nome + (c.distancias ? ` (${c.distancias})` : ''));
     const grupo = (rot, lista) => lista.length ? h('optgroup', { label: rot }, lista.map((c) => opc(c, data.indexOf(c)))) : null;
-    const sel = h('select', { style: 'margin-bottom:.4rem' }, h('option', { value: '' }, 'Escolher uma prova da lista…'),
+    const sel = h('select', null, h('option', { value: '' }, 'Escolher uma prova da lista'),
       grupo('Asfalto', data.filter((c) => c.modalidade === 'asfalto')),
       grupo('Trail', data.filter((c) => c.modalidade === 'trail')),
       grupo('Outras', data.filter((c) => !['asfalto', 'trail'].includes(c.modalidade))));
@@ -2611,8 +3779,10 @@ function anexaSeletorProvas(f) {
       const d = selD._lista?.[selD.value]; if (!d || !escolhida) return;
       anota(`${titulo(escolhida)} — ${fmtDistancia(d)}`); selD.style.display = 'none'; escolhida = null;
     });
-    f.elements.provas_alvo.before(sel, selD);
-    const aj = f.elements.provas_alvo.parentElement.querySelector('label'); if (aj) aj.textContent = 'Próximas provas: escolha da lista ou escreva (nome, data, distância)';
+    sel.removeAttribute('style'); selD.style.display = 'none'; selD.style.marginBottom = '';
+    const campo = f.elements.provas_alvo.closest('.campo') || f.elements.provas_alvo.parentElement;
+    campo.before(h('div', { class: 'seletor-provas' }, h('div', { class: 'mudo', style: 'font-size:12px;margin-bottom:8px' }, 'Escolha da lista para adicionar, ou escreva direto no campo abaixo.'), h('div', { class: 'seletor-provas-linha' }, sel, selD)));
+    const aj = campo.querySelector('label'); if (aj) aj.textContent = 'Próximas provas (nome, data, distância)';
   });
 }
 
@@ -2666,10 +3836,8 @@ function editorMarcas(m) {
     sub('Melhores provas de trail', 'Até três, as que melhor mostram o seu nível hoje.'),
     tab(th('Prova', 'Km', 'D+ (m)', 'Tempo', 'Colocação', 'Quando'), trail.map((r) => h('tr', null, h('td', { style: 'min-width:180px' }, r.prova), h('td', null, r.km), h('td', null, r.dplus), h('td', null, r.tempo), h('td', null, r.colocacao), h('td', null, r.data)))),
     sub('Índices e frequência cardíaca', 'Se souber. UTMB Index e ITRA aparecem no seu perfil em utmb.world e itra.run.'),
-    h('div', { class: 'campos' },
-      h('div', null, h('label', null, 'UTMB Index'), utmb), h('div', null, h('label', null, 'ITRA (performance index)'), itra),
-      h('div', null, h('label', null, 'FC máxima'), fcMax), h('div', null, h('label', null, 'FC de limiar'), fcLim),
-      h('div', null, h('label', null, 'Pace de limiar'), paceLim)));
+    h('div', { class: 'campos-linha' }, [['UTMB Index', utmb], ['ITRA (performance index)', itra], ['FC máxima', fcMax], ['FC de limiar', fcLim], ['Pace de limiar', paceLim]]
+      .map(([rot, inp]) => h('div', { class: 'campo fixo' }, inp, h('label', null, rot)))));
   const ler = () => {
     const t = (x) => x.value.trim();
     const num = (x) => (x.value === '' ? null : Number(x.value));
@@ -2766,7 +3934,7 @@ async function atletaMeuPerfil(a, corpo) {
   const pa = await q(sb.from('perfil_atleta').select('*').eq('atleta_id', a.id).maybeSingle());
   const itens = [['motivacao', 'Motivação central'], ['tendencia_pressao', 'Tendência automática sob pressão'], ['recurso', 'Recurso mais elevado'], ['padrao_atencao', 'Padrão de atenção'], ['reacao_sobrecarga', 'Como tende a reagir sob sobrecarga'], ['sinal_abertura', 'Sinal de que está se abrindo']].filter(([k]) => pa?.[k]);
   const ficha = itens.length ? h('div', { class: 'card' }, h('h2', null, 'Ficha rápida do seu perfil'),
-    h('div', { class: 'ficha-rapida' }, itens.map(([k, l]) => h('div', null, h('div', { class: 'mudo', style: 'font-size:.75rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em' }, l), h('div', { class: 'pre' }, pa[k]))))) : null;
+    h('div', { class: 'ficha-rapida' }, itens.map(([k, l]) => h('div', null, h('div', { class: 'mudo', style: 'font-size:13px;font-weight:500;margin-bottom:4px' }, l), h('div', { class: 'pre' }, pa[k]))))) : null;
   poe(limpa(corpo), ficha, h('div', { class: 'card' }, h('h2', null, 'Meu perfil'),
     h('p', { class: 'mudo' }, 'Mudou alguma coisa? Atualize aqui. A Daiane é avisada da alteração. Plano e serviços são ajustados com ela.'), fp));
 }

@@ -4,23 +4,47 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Aprumo Endurance</title>
-  <meta name="theme-color" content="#7A3326">
+  <meta name="description" content="O app da Aprumo Endurance: planejamento de temporada, treino, check-ins e a equipe de cada atleta em um lugar só.">
+  <meta name="application-name" content="Aprumo">
+  <meta name="theme-color" content="#F6F2EC">
+  <meta name="color-scheme" content="light">
   <meta name="robots" content="noindex, nofollow">
-  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="format-detection" content="telephone=no">
+
+  <!-- Compartilhamento (WhatsApp, iMessage, e-mail) -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Aprumo Endurance">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:title" content="Aprumo Endurance">
+  <meta property="og:description" content="Entre uma conquista e outra, existe um plano. Entre com o seu e-mail para acessar.">
+  <meta property="og:url" content="https://app.aprumoendurance.com.br/">
+  <meta property="og:image" content="https://app.aprumoendurance.com.br/img/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="[ aprumo ] — Entre uma conquista e outra, existe um plano.">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <!-- Ícones -->
+  <link rel="icon" href="favicon.ico" sizes="48x48">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Aprumo">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/app.css?v=0.18.0">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css?v=0.19.0">
 </head>
 <body>
   <header id="topo"></header>
   <main id="app"><p class="carregando">Carregando…</p></main>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="js/app.js?v=0.18.0"></script>
+  <script type="module" src="js/app.js?v=0.19.0"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
