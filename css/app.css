@@ -1619,3 +1619,8 @@ svg.grafico .g-vazio { fill: #E6DFD6; }
 @media (min-width: 900px) { .lista .item.rel-item.sessao { align-items: center; } }
 /* marcado continua marcado no hover: o hover só vale para os que ainda não foram escolhidos */
 .escala label:hover input:checked + span, .escala input:checked + span { background: var(--terra); color: #fff; }
+
+/* ---- v0.20 · "Você vai" no mesmo tamanho do botão Cancelar ao lado ---- */
+.chip.chip-vai { display: inline-flex; align-items: center; height: 36px; padding: 0 16px; border-radius: 999px; font-size: 13px; font-weight: 600; box-sizing: border-box; }
+/* pontos do gráfico sem a entrada subindo: aparecem já no lugar */
+.g-ponto { opacity: 1; animation: none; }

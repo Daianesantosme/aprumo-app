@@ -3421,7 +3421,7 @@ async function atletaColetivos(a, corpo) {
         h('div', null, h('strong', null, e.titulo), h('div', { class: 'mudo' }, [fmtData(e.data), e.hora?.slice(0, 5), e.local].filter(Boolean).join(' · ')),
           e.tema && h('div', null, e.tema), kmAlt(e) && h('div', { class: 'mudo' }, kmAlt(e)), e.vagas && h('div', { class: 'mudo', style: 'font-size:.85rem' }, `${Math.max(vagas[e.id] ?? 0, 0)} vagas livres`)),
         temDireito && (confirmado
-          ? h('div', { class: 'linha' }, h('span', { class: 'chip fisio' }, 'Você vai'), h('button', { class: 'leve mini', onclick: async () => { await q(sb.from('inscricoes').update({ status: 'cancelado' }).eq('evento_id', e.id).eq('atleta_id', a.id)); atletaColetivos(a, corpo); } }, 'Cancelar'))
+          ? h('div', { class: 'linha' }, h('span', { class: 'chip fisio chip-vai' }, 'Você vai'), h('button', { class: 'leve mini', onclick: async () => { await q(sb.from('inscricoes').update({ status: 'cancelado' }).eq('evento_id', e.id).eq('atleta_id', a.id)); atletaColetivos(a, corpo); } }, 'Cancelar'))
           : h('button', { disabled: lotado, onclick: async () => {
               if (minha) await q(sb.from('inscricoes').update({ status: 'confirmado' }).eq('evento_id', e.id).eq('atleta_id', a.id));
               else await q(sb.from('inscricoes').insert({ evento_id: e.id, atleta_id: a.id }));
