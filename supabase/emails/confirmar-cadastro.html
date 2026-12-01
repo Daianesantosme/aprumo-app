@@ -1,13 +1,29 @@
-<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;padding:28px 24px;color:#1E1A17;line-height:1.6;font-size:15px">
-  <p style="font-family:Georgia,'Times New Roman',serif;font-size:22px;color:#7A3326;margin:0 0 24px"><strong>[ aprumo ]</strong></p>
-  <p style="margin:0 0 14px">Oi! Aqui é a Daiane.</p>
-  <p style="margin:0 0 14px">O seu acesso ao app da Aprumo Endurance está pronto. É lá que a temporada fica organizada: planejamento, treino, provas e o que cada profissional da equipe registra.</p>
-  <p style="margin:26px 0"><a href="{{ .ConfirmationURL }}" style="background:#7A3326;color:#ffffff;padding:13px 24px;border-radius:6px;text-decoration:none;display:inline-block;font-weight:bold">Entrar no app</a></p>
-  <p style="margin:0 0 6px;color:#6E655E;font-size:14px">Ou digite este código no app:</p>
-  <p style="font-family:'Courier New',Courier,monospace;font-size:28px;letter-spacing:6px;font-weight:bold;margin:0 0 24px;color:#1E1A17">{{ .Token }}</p>
-  <p style="margin:0 0 10px"><strong>Se você é atleta:</strong> preencha o cadastro e agende a sua entrevista de perfil comigo pelo botão que aparece no final. É ali que o seu planejamento começa.</p>
-  <p style="margin:0 0 14px"><strong>Se você faz parte da equipe:</strong> você vai ver só os atletas vinculados a você. Antes de cada atendimento, leia a Visão geral.</p>
-  <p style="margin:0 0 22px">Travou em algum passo? Me chama no WhatsApp (21) 96591-9904.</p>
-  <p style="margin:0 0 26px">Daiane Santos<br><span style="color:#6E655E">Aprumo Endurance</span></p>
-  <p style="font-size:12px;color:#8A817A;margin:0;border-top:1px solid #E7E1D8;padding-top:14px">O botão e o código valem por 1 hora e funcionam uma vez. Se expirar, volte ao app e peça outro. Não pediu este acesso? É só ignorar. Este endereço não recebe respostas.</p>
-</div>
+<!-- Template de e-mail do Supabase (Authentication → Email Templates). Cole este arquivo inteiro. -->
+<!-- A imagem do topo vem do site: https://app.aprumoendurance.com.br/img/email-topo.jpg -->
+<style>
+  @media (max-width: 480px) { .cartao { padding: 32px 20px 40px !important; } .marca { padding-left: 20px !important; } }
+</style>
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">Código {{ .Token }}. Toque em Entrar no app ou digite o código.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F2EC">
+<tr><td align="center" style="padding:40px 16px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">
+    <tr><td class="marca" align="left" style="padding:0 0 24px 32px;font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:bold;color:#7A3326"><span style="color:#C9A13B">[</span> aprumo <span style="color:#C9A13B">]</span></td></tr>
+    <tr><td style="background:#ffffff;border-radius:20px 20px 0 0;line-height:0;font-size:0"><img src="https://app.aprumoendurance.com.br/img/email-topo.jpg" width="520" alt="" style="display:block;width:100%;max-width:520px;height:auto;border:0;border-radius:20px 20px 0 0"></td></tr>
+    <tr><td class="cartao" style="background:#ffffff;border-radius:0 0 20px 20px;padding:32px 32px 40px;font-family:Arial,Helvetica,sans-serif;color:#1E1A17;font-size:16px;line-height:1.6">
+      <p style="margin:0 0 8px;font-family:Georgia,'Times New Roman',serif;font-size:28px;line-height:1.2;font-weight:bold;color:#1E1A17">Seu acesso está pronto</p>
+      <p style="margin:0 0 32px;color:#6E655E">Oi! Aqui é a Daiane. É no app que a sua temporada fica organizada: planejamento, treino, provas e o que cada profissional da equipe registra.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto 24px"><tr><td style="background:#7A3326;border-radius:999px"><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:16px 40px;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px">Entrar no app</a></td></tr></table>
+      <p style="margin:0 0 8px;text-align:center;color:#8A817A;font-size:14px">ou digite este código no app</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto"><tr><td style="background:#F6F2EC;border-radius:16px;padding:16px 14px 16px 24px;font-family:Arial,Helvetica,sans-serif;font-size:32px;line-height:1;font-weight:bold;letter-spacing:10px;color:#1E1A17">{{ .Token }}</td></tr></table>
+      <p style="margin:40px 0 12px;font-size:14px;font-weight:bold">O que vem agora</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+        <tr><td style="background:#F6F2EC;border-radius:16px;padding:16px 20px;font-size:14px;line-height:1.5"><strong>Se você é atleta</strong><br><span style="color:#6E655E">Preencha o cadastro, responda os dois questionários e agende a sua entrevista de perfil comigo. É ali que o seu planejamento começa.</span></td></tr>
+        <tr><td style="height:8px;line-height:8px;font-size:0">&nbsp;</td></tr>
+        <tr><td style="background:#F6F2EC;border-radius:16px;padding:16px 20px;font-size:14px;line-height:1.5"><strong>Se você faz parte da equipe</strong><br><span style="color:#6E655E">Você vê só os atletas vinculados a você. Antes de cada atendimento, leia a Visão geral.</span></td></tr>
+      </table>
+      <p style="margin:40px 0 0;text-align:center;font-size:14px;color:#6E655E">Travou em algum passo? <a href="https://wa.me/5521965919904" style="color:#7A3326;font-weight:bold;text-decoration:none">Me chama no WhatsApp</a></p>
+      <p style="margin:24px 0 0;text-align:center;font-size:14px;line-height:1.3">Daiane Santos<br><span style="color:#8A817A">Aprumo Endurance</span></p>
+    </td></tr>
+    <tr><td align="center" style="padding:24px 32px 0;text-align:center;font-family:Arial,Helvetica,sans-serif;font-size:10px;line-height:1.6;color:#8A817A">O botão e o código valem por 1 hora e funcionam uma vez. Se expirar, volte ao app e peça outro.<br>Não pediu este acesso? É só ignorar. Este endereço não recebe respostas.</td></tr>
+  </table>
+</td></tr></table>

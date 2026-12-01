@@ -1,10 +1,22 @@
-<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;padding:28px 24px;color:#1E1A17;line-height:1.6;font-size:15px">
-  <p style="font-family:Georgia,'Times New Roman',serif;font-size:22px;color:#7A3326;margin:0 0 24px"><strong>[ aprumo ]</strong></p>
-  <p style="margin:0 0 14px">Oi! Aqui está o seu link para entrar no app da Aprumo Endurance.</p>
-  <p style="margin:26px 0"><a href="{{ .ConfirmationURL }}" style="background:#7A3326;color:#ffffff;padding:13px 24px;border-radius:6px;text-decoration:none;display:inline-block;font-weight:bold">Entrar no app</a></p>
-  <p style="margin:0 0 6px;color:#6E655E;font-size:14px">Ou digite este código no app:</p>
-  <p style="font-family:'Courier New',Courier,monospace;font-size:28px;letter-spacing:6px;font-weight:bold;margin:0 0 24px;color:#1E1A17">{{ .Token }}</p>
-  <p style="margin:0 0 22px">Travou em algum passo? Me chama no WhatsApp (21) 96591-9904.</p>
-  <p style="margin:0 0 26px">Daiane Santos<br><span style="color:#6E655E">Aprumo Endurance</span></p>
-  <p style="font-size:12px;color:#8A817A;margin:0;border-top:1px solid #E7E1D8;padding-top:14px">O botão e o código valem por 1 hora e funcionam uma vez. Se expirar, volte ao app e peça outro. Não pediu este acesso? É só ignorar. Este endereço não recebe respostas.</p>
-</div>
+<!-- Template de e-mail do Supabase (Authentication → Email Templates). Cole este arquivo inteiro. -->
+<!-- A imagem do topo vem do site: https://app.aprumoendurance.com.br/img/email-topo.jpg -->
+<style>
+  @media (max-width: 480px) { .cartao { padding: 32px 20px 40px !important; } .marca { padding-left: 20px !important; } }
+</style>
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">Código {{ .Token }}. Vale por 1 hora.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F2EC">
+<tr><td align="center" style="padding:40px 16px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">
+    <tr><td class="marca" align="left" style="padding:0 0 24px 32px;font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:bold;color:#7A3326"><span style="color:#C9A13B">[</span> aprumo <span style="color:#C9A13B">]</span></td></tr>
+    <tr><td style="background:#ffffff;border-radius:20px 20px 0 0;line-height:0;font-size:0"><img src="https://app.aprumoendurance.com.br/img/email-topo.jpg" width="520" alt="" style="display:block;width:100%;max-width:520px;height:auto;border:0;border-radius:20px 20px 0 0"></td></tr>
+    <tr><td class="cartao" style="background:#ffffff;border-radius:0 0 20px 20px;padding:32px 32px 40px;font-family:Arial,Helvetica,sans-serif;color:#1E1A17;font-size:16px;line-height:1.6">
+      <p style="margin:0 0 8px;font-family:Georgia,'Times New Roman',serif;font-size:28px;line-height:1.2;font-weight:bold;color:#1E1A17">Seu link para entrar</p>
+      <p style="margin:0 0 32px;color:#6E655E">Toque no botão para entrar no app da Aprumo Endurance. Se preferir, digite o código abaixo na tela de entrada.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto 24px"><tr><td style="background:#7A3326;border-radius:999px"><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:16px 40px;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px">Entrar no app</a></td></tr></table>
+      <p style="margin:0 0 8px;text-align:center;color:#8A817A;font-size:14px">ou digite este código no app</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto"><tr><td style="background:#F6F2EC;border-radius:16px;padding:16px 14px 16px 24px;font-family:Arial,Helvetica,sans-serif;font-size:32px;line-height:1;font-weight:bold;letter-spacing:10px;color:#1E1A17">{{ .Token }}</td></tr></table>
+      <p style="margin:40px 0 0;text-align:center;font-size:14px;color:#6E655E">Travou? <a href="https://wa.me/5521965919904" style="color:#7A3326;font-weight:bold;text-decoration:none">Me chama no WhatsApp</a></p>
+    </td></tr>
+    <tr><td align="center" style="padding:24px 32px 0;text-align:center;font-family:Arial,Helvetica,sans-serif;font-size:10px;line-height:1.6;color:#8A817A">O botão e o código valem por 1 hora e funcionam uma vez. Se expirar, volte ao app e peça outro.<br>Não pediu este acesso? É só ignorar. Este endereço não recebe respostas.</td></tr>
+  </table>
+</td></tr></table>

@@ -1654,3 +1654,30 @@ svg.grafico .g-vazio { fill: #E6DFD6; }
 /* ---- v0.20 · fotos da avaliação no visual novo: cantos de 12px, vaga vazia sem contorno ---- */
 .foto img { border-radius: 12px; }
 .foto.vazia div { border: 0; border-radius: 12px; background: var(--fundo); }
+
+/* ---- v0.21 · conectar relógio: passo a passo guiado ---- */
+.rl-intro { max-width: 640px; margin: 0 0 24px; font-size: 16px; line-height: 1.5; }
+.rl-passos { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; max-width: 720px; }
+.rl-passo { display: flex; gap: 16px; align-items: flex-start; padding: 24px; border-radius: 20px; background: var(--fundo); }
+.rl-num { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--branco, #fff); color: var(--terra); font-weight: 600; font-size: 14px; }
+.rl-passo.feito .rl-num, .rl-num.feito { background: var(--verde); color: #fff; }
+.rl-txt { flex: 1; min-width: 0; }
+.rl-txt h3 { margin: 4px 0 8px; font-size: 16px; }
+.rl-txt p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; }
+.rl-acao { margin-top: 12px; }
+.rl-acao .linha { gap: 8px; flex-wrap: wrap; }
+.rl-passo.feito h3 { color: var(--cinza); }
+.rl-rodape { max-width: 640px; margin: 24px 0 0; font-size: 13px; }
+.rl-ok { display: flex; gap: 16px; align-items: flex-start; }
+.rl-ok h3 { margin: 4px 0 8px; }
+.rl-lembrete { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 16px 20px; margin-bottom: 16px; border-radius: 16px; background: var(--fundo); font-size: 14px; }
+@media (max-width: 640px) { .rl-passo { padding: 20px; gap: 12px; } }
+
+/* conectar relógio: coluna centralizada, título e introdução no centro */
+.rl-pagina { max-width: 720px; margin: 0 auto; }
+#app:has(.rl-pagina) > .cabeca { max-width: 720px; margin-left: auto; margin-right: auto; justify-content: center; text-align: center; }
+.rl-pagina .rl-intro, .rl-pagina .rl-rodape { margin-left: auto; margin-right: auto; text-align: center; }
+.rl-pagina .rl-passos { margin: 0 auto; }
+/* título e introdução juntos (12px); cartões mais afastados do bloco de texto (32px) */
+#app:has(.rl-pagina) > .cabeca { margin-bottom: 12px; }
+.rl-pagina .rl-intro { margin-bottom: 32px; }
