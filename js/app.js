@@ -1938,11 +1938,45 @@ function caminhoSuave(pts) {
   let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
   for (let i = 0; i < pts.length - 1; i++) {
     const [x0, y0] = pts[i - 1] || pts[i], [x1, y1] = pts[i], [x2, y2] = pts[i + 1], [x3, y3] = pts[i + 2] || pts[i + 1];
-    const t = 0.18;
+    /* a sixth of the neighbour span is the standard Catmull-Rom
+       tension — tighter and it corners, looser and it loops */
+    const t = 1 / 6;
     d += ` C${(x1 + (x2 - x0) * t).toFixed(1)} ${(y1 + (y2 - y0) * t).toFixed(1)}, ${(x2 - (x3 - x1) * t).toFixed(1)} ${(y2 - (y3 - y1) * t).toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
   }
   return d;
 }
+// ---- Ler o gráfico semana a semana (ideia do Balance do Bencho, em JS puro)
+// A guia e a etiqueta ficam POR CIMA do svg, como elementos HTML: o svg é desenhado na largura da caixa, e um
+// círculo ou texto dentro dele não precisa de nada, mas uma etiqueta que muda de largura a cada semana é mais
+// simples (e nunca sai cortada) fora dele.
+// It snaps to a reading. Doze semanas numa caixa de ~600px dão 50px entre leituras, então o salto é natural e
+// o número sob o dedo é sempre um que foi registrado de verdade, nunca uma interpolação vestida de medida.
+// Sideways is a scrub: touch-action pan-y deixa a rolagem vertical para a página e o arrasto horizontal para o gráfico.
+function leituraGrafico(svg, W, xs, { y, texto }) {
+  const guia = h('i', { class: 'gl-guia' });
+  const ponto = h('i', { class: 'gl-ponto' });
+  const etiqueta = h('span', { class: 'gl-etiqueta' });
+  const caixa = h('div', { class: 'gl-ler' }, svg, guia, ponto, etiqueta);
+  const mostra = (i) => {
+    const x = xs[i], yy = y?.(i);
+    caixa.dataset.lendo = '1';
+    guia.style.left = x + 'px';
+    ponto.hidden = yy == null; if (yy != null) { ponto.style.left = x + 'px'; ponto.style.top = yy + 'px'; }
+    poe(limpa(etiqueta), texto(i));
+    // a etiqueta acompanha a guia, mas não sai da caixa
+    const lw = etiqueta.offsetWidth || 120;
+    etiqueta.style.left = Math.min(Math.max(0, x - lw / 2), W - lw) + 'px';
+  };
+  const perto = (e) => {
+    const r = caixa.getBoundingClientRect(); const px = (e.clientX - r.left) * (W / (r.width || W));
+    let k = 0; xs.forEach((x, i) => { if (Math.abs(x - px) < Math.abs(xs[k] - px)) k = i; }); return k;
+  };
+  caixa.addEventListener('pointermove', (e) => mostra(perto(e)));
+  caixa.addEventListener('pointerdown', (e) => mostra(perto(e)));
+  caixa.addEventListener('pointerleave', () => { delete caixa.dataset.lendo; });
+  return caixa;
+}
+
 function graficoLinha(semanas, valores, { min = 1, max = 5, passos = [1, 2, 3, 4, 5], titulo, nome, cor = '#7A3326' }) {
   return desenhaNoTamanho((W) => {
     const H = ALTURA_GRAF, ml = 24, mr = 12, mt = 10, mb = 28, iw = W - ml - mr, ih = H - mt - mb;
@@ -1965,8 +1999,13 @@ function graficoLinha(semanas, valores, { min = 1, max = 5, passos = [1, 2, 3, 4
       }
     });
     const ult = valores.reduce((k, v, i) => (v != null ? i : k), -1);
-    valores.forEach((v, i) => { if (v == null) return; g.append(svgEl('circle', { cx: x(i), cy: y(v), r: i === ult ? 5 : 3.5, fill: i === ult ? cor : '#fff', stroke: cor, 'stroke-width': 1.5, class: 'g-ponto' }, svgEl('title', {}, `${nome} · semana de ${ddmm(semanas[i])}: ${String(v).replace('.', ',')}`))); });
-    return g;
+    // semana sem check-in: uma marca vazia na base, para o gráfico mostrar as 12 semanas mesmo sem dado
+    valores.forEach((v, i) => { if (v != null) return; g.append(svgEl('circle', { cx: x(i), cy: mt + ih, r: 3, class: 'g-vazio' })); });
+    valores.forEach((v, i) => { if (v == null) return; g.append(svgEl('circle', { cx: x(i), cy: y(v), r: i === ult ? 5 : 3.5, fill: i === ult ? cor : '#fff', stroke: cor, 'stroke-width': 1.5, class: 'g-ponto' })); });
+    return leituraGrafico(g, W, semanas.map((_, i) => x(i)), {
+      y: (i) => (valores[i] == null ? null : y(valores[i])),
+      texto: (i) => [h('b', null, valores[i] == null ? 'Sem check-in' : String(valores[i]).replace('.', ',')), h('span', null, `semana de ${ddmm(semanas[i])}`)],
+    });
   });
 }
 function graficoTreinos(semanas, feitos, previstos, { titulo }) {
@@ -1984,9 +2023,12 @@ function graficoTreinos(semanas, feitos, previstos, { titulo }) {
       if (i % Math.ceil(semanas.length / (W < 420 ? 3 : 5)) === 0) g.append(svgEl('text', { x: cx, y: H - 6, class: 'eixo', 'text-anchor': 'middle' }, ddmm(sm)));
       const pv = previstos[i] || 0, fe = feitos[i] || 0;
       if (pv) barra(cx, y(pv), y(0), '#EEE8E1', 'g-prev');
-      if (fe) barra(cx, y(fe), y(0), '#7A3326', 'g-feito', `Semana de ${ddmm(sm)}: ${fe} de ${pv} treinos feitos`);
+      else barra(cx, y(0) - 4, y(0), '#EEE8E1', 'g-vazio');   // sem planilha: um toco, só para marcar a semana
+      if (fe) barra(cx, y(fe), y(0), '#7A3326', 'g-feito');
     });
-    return g;
+    return leituraGrafico(g, W, semanas.map((_, i) => ml + (i + 0.5) * passo), {
+      texto: (i) => [h('b', null, previstos[i] ? `${feitos[i] || 0} de ${previstos[i]}` : 'Sem treinos'), h('span', null, `semana de ${ddmm(semanas[i])}`)],
+    });
   });
 }
 // Linha da temporada: régua horizontal de hoje até a última prova, com a logo de cada prova na data.
@@ -2060,8 +2102,7 @@ async function secaoEvolucao(a, corpo, quem, metrica = 'sono') {
       tile('Treinos feitos', ader4 != null ? `${ader4}%` : '—', 'em 4 semanas'),
       tile('Dor máxima', dor14 >= 0 ? String(dor14) : '—', 'em 14 dias', dor14 >= 5),
       tile('Check-ins', String(semanasComCheckin), `/${N}`)),
-    semDados ? h('div', { style: 'margin-top:32px' }, vazio(quem === 'atleta' ? 'Os gráficos aparecem a partir dos seus primeiros check-ins e treinos registrados.' : 'Ainda sem check-ins ou treinos registrados nas últimas 12 semanas.')) :
-      h('div', { class: 'graficos' },
+    h('div', { class: 'graficos' },
         h('section', null,
           h('div', { class: 'linha entre', style: 'align-items:flex-start;margin-bottom:12px' },
             h('div', null, h('h2', { style: 'margin:0' }, quem === 'atleta' ? 'Como você se sentiu' : 'Como se sentiu'), h('div', { class: 'mudo', style: 'font-size:13px;margin-top:4px' }, `${nomeM} · média ${num(mediaM)} nas ${N} semanas`)),
@@ -2070,6 +2111,7 @@ async function secaoEvolucao(a, corpo, quem, metrica = 'sono') {
         h('section', null,
           h('div', { style: 'margin-bottom:12px' }, h('h2', { style: 'margin:0' }, 'Treinos feitos'), h('div', { class: 'mudo', style: 'font-size:13px;margin-top:4px' }, ader4 != null ? `${ader4}% nas últimas 4 semanas` : 'Sem planilha com sessões marcadas')),
           graficoTreinos(semanas, feitos, previstos, { titulo: 'Treinos feitos por semana' }))),
+    semDados && h('p', { class: 'mudo', style: 'margin:16px 0 0;font-size:13px' }, quem === 'atleta' ? 'Os gráficos se preenchem a partir dos seus primeiros check-ins e treinos registrados.' : 'Ainda sem check-ins ou treinos registrados nas últimas 12 semanas.'),
     leituras.length > 0 && h('div', { class: 'comentario', style: 'margin-top:24px' }, leituras.join(', e ').replace(/^./, (c) => c.toUpperCase()) + '.' + (quem === 'atleta' ? ' Vale contar para a equipe no próximo check-in.' : '')),
     temporada && h('section', { class: 'bloco', style: 'margin-top:40px;padding-top:32px;border-top:1px solid var(--linha);border-bottom:0' }, h('h2', null, 'Linha da temporada'), temporada),
     !semDados && h('div', { style: 'margin-top:24px' }, tabela));
