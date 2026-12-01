@@ -3219,24 +3219,28 @@ function cartaoIndicadores(ex, { anterior, so = null } = {}) {
   }));
 }
 
+// Painel de um exame do sono: o mesmo para o atleta (Avaliação física) e para o profissional (Laudos e análise).
+function painelExameSono(ex, { anterior, doc, total = 1, acoes = null, profissional = false } = {}) {
+  return h('div', { class: 'card sono-bloco' },
+    h('div', { class: 'linha entre', style: 'align-items:flex-start' },
+      h('div', null, h('h2', { style: 'margin:0' }, 'Sono'), h('div', { class: 'mudo', style: 'font-size:13px;margin-top:4px' }, [TIPOS_EXAME_SONO[ex.tipo] || ex.tipo, fmtData(ex.data), ex.autor_nome && `por ${ex.autor_nome}`].filter(Boolean).join(' · '))),
+      h('div', { class: 'linha', style: 'gap:16px' }, doc && h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); abrirDocPresc(doc)(); } }, 'Ver laudo'), acoes)),
+    ex.leitura ? h('div', { class: 'comentario', style: 'margin:12px 0' }, h('strong', { style: 'display:block;margin-bottom:4px' }, profissional ? 'Sua leitura para o atleta' : 'O que o resultado quer dizer'), h('div', { class: 'pre' }, ex.leitura))
+      : profissional ? h('p', { class: 'alerta-box', style: 'margin:12px 0' }, 'Falta a sua leitura para o atleta. Sem ela, ele vê só os números.') : null,
+    ex.conclusao && (profissional || !ex.leitura) && h('p', { style: 'margin:12px 0' }, h('strong', null, 'Conclusão do exame: '), ex.conclusao),
+    cartaoIndicadores(ex, { anterior, so: (d) => d.principal }),
+    graficosSono(ex),
+    h('details', { class: 'guia', style: 'margin-top:12px' }, h('summary', null, 'Todos os indicadores'), cartaoIndicadores(ex, { anterior })),
+    total > 1 && anterior && h('p', { class: 'mudo', style: 'font-size:12px;margin:8px 0 0' }, `${total} exames registrados. A comparação mostra a diferença para o exame de ${fmtData(anterior.data)}.`));
+}
+
 // Bloco do sono na Avaliação física (atleta, equipe e admin): último exame em destaque.
 async function blocoSono(a, box) {
   const exs = await q(sb.from('exames_sono').select('*').eq('atleta_id', a.id).order('data', { ascending: false }));
   if (!exs.length) return;
   const docIds = exs.map((e) => e.documento_id).filter(Boolean);
   const docs = docIds.length ? await q(sb.from('documentos').select('id,caminho,link').in('id', docIds)) : [];
-  const [ult, ant] = exs;
-  const doc = docs.find((d) => d.id === ult.documento_id);
-  poe(limpa(box), h('div', { class: 'card sono-bloco' },
-    h('div', { class: 'linha entre', style: 'align-items:flex-start' },
-      h('div', null, h('h2', { style: 'margin:0' }, 'Sono'), h('div', { class: 'mudo', style: 'font-size:13px;margin-top:4px' }, [TIPOS_EXAME_SONO[ult.tipo] || ult.tipo, fmtData(ult.data), ult.autor_nome && `por ${ult.autor_nome}`].filter(Boolean).join(' · '))),
-      doc && h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); abrirDocPresc(doc)(); } }, 'Ver laudo')),
-    ult.leitura && h('div', { class: 'comentario', style: 'margin:12px 0' }, h('strong', { style: 'display:block;margin-bottom:4px' }, 'O que o resultado quer dizer'), h('div', { class: 'pre' }, ult.leitura)),
-    !ult.leitura && ult.conclusao && h('p', { style: 'margin:12px 0' }, h('strong', null, 'Conclusão do exame: '), ult.conclusao),
-    cartaoIndicadores(ult, { anterior: ant, so: (d) => d.principal }),
-    graficosSono(ult),
-    h('details', { class: 'guia', style: 'margin-top:12px' }, h('summary', null, 'Todos os indicadores'), cartaoIndicadores(ult, { anterior: ant })),
-    exs.length > 1 && h('p', { class: 'mudo', style: 'font-size:12px;margin:8px 0 0' }, `${exs.length} exames registrados. A comparação mostra a diferença para o exame de ${fmtData(ant.data)}.`)));
+  poe(limpa(box), painelExameSono(exs[0], { anterior: exs[1], doc: docs.find((d) => d.id === exs[0].documento_id), total: exs.length }));
 }
 
 // Formulário e lista de exames na aba Laudos e análise do profissional de sono.
@@ -3299,16 +3303,9 @@ async function secaoExamesSono(a, box, recarregar) {
     h('div', { class: 'linha entre bloco-tit' }, h('h2', { style: 'margin:0' }, 'Exames do sono'),
       h('button', { class: 'criar mini-criar', onclick: () => abrirForm() }, icone('plus', 16), h('span', { class: 'rot' }, 'Registrar exame'))),
     form,
-    exs.length ? exs.map((ex, i) => { const doc = docs.find((d) => d.id === ex.documento_id);
-      return h('div', { class: 'card', style: 'margin-top:12px' },
-        h('div', { class: 'linha entre', style: 'align-items:flex-start' },
-          h('div', null, h('strong', null, `${TIPOS_EXAME_SONO[ex.tipo] || ex.tipo} · ${fmtData(ex.data)}`), ex.conclusao && h('div', { class: 'mudo', style: 'font-size:13px;margin-top:2px' }, ex.conclusao)),
-          h('div', { class: 'linha', style: 'gap:16px' }, doc && h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); abrirDocPresc(doc)(); } }, 'Ver laudo'),
-            h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); abrirForm(ex); } }, 'Editar'))),
-        ex.leitura ? h('div', { class: 'comentario', style: 'margin:12px 0' }, h('strong', { style: 'display:block;margin-bottom:4px' }, 'Sua leitura para o atleta'), h('div', { class: 'pre' }, ex.leitura))
-          : h('p', { class: 'alerta-box', style: 'margin:12px 0' }, 'Falta a sua leitura para o atleta. Sem ela, ele vê só os números.'),
-        cartaoIndicadores(ex, { anterior: exs[i + 1] }), graficosSono(ex));
-    }) : h('p', { class: 'mudo' }, 'Nenhum exame registrado ainda.'));
+    exs.length ? exs.map((ex, i) => painelExameSono(ex, { anterior: exs[i + 1], doc: docs.find((d) => d.id === ex.documento_id), total: exs.length, profissional: true,
+      acoes: h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); abrirForm(ex); } }, 'Editar') }))
+ : h('p', { class: 'mudo' }, 'Nenhum exame registrado ainda.'));
 }
 
 // Área de trabalho do profissional (hoje: sono): laudos e exames em PDF em cima, análise e acompanhamento embaixo.
