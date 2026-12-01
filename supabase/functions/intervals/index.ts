@@ -1,0 +1,126 @@
+// Edge Function "intervals" — ponte entre a Aprumo e o intervals.icu (OAuth).
+//
+//   POST { acao: 'iniciar', volta? }          (atleta logado)  → { url } para o login do intervals.icu
+//   GET  /intervals/callback?code&state        (o intervals.icu redireciona para cá) → grava a chave e volta ao app
+//   POST { acao: 'atividades', atleta_id, de, ate }  (quem pode ver o atleta) → { atividades: [...] }
+//   POST { acao: 'desconectar', atleta_id? }   (o próprio atleta ou a admin) → { ok: true }
+//
+// A chave de acesso de cada atleta fica em public.intervals_tokens, que só esta função lê (service_role).
+// Quem pode ver as atividades é decidido pelas MESMAS regras do banco: a função tenta ler o atleta com o login
+// de quem chamou; se as regras (RLS) não deixam ver o atleta, não deixam ver as atividades dele.
+//
+// Segredos (supabase secrets set ...): INTERVALS_CLIENT_ID, INTERVALS_CLIENT_SECRET, APP_URL.
+// SUPABASE_URL, SUPABASE_ANON_KEY e SUPABASE_SERVICE_ROLE_KEY já vêm do próprio Supabase.
+// Publicar com --no-verify-jwt: a volta do login (GET callback) não traz o login do Supabase; as ações POST
+// conferem o login aqui dentro.
+
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+
+const API = 'https://intervals.icu';
+const ESCOPOS = 'ACTIVITY:READ';
+const URL_SB = Deno.env.get('SUPABASE_URL')!;
+const ANON = Deno.env.get('SUPABASE_ANON_KEY')!;
+const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+const CLIENT_ID = Deno.env.get('INTERVALS_CLIENT_ID') || '';
+const CLIENT_SECRET = Deno.env.get('INTERVALS_CLIENT_SECRET') || '';
+const APP_URL = (Deno.env.get('APP_URL') || 'https://app.aprumoendurance.com.br/').replace(/#.*$/, '');
+const VOLTA_LOGIN = `${URL_SB}/functions/v1/intervals/callback`;
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
+};
+const json = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+const admin = createClient(URL_SB, SERVICE, { auth: { persistSession: false } });
+// o ID do intervals.icu aparece como "i123456" no app; a API às vezes devolve só os números
+const normalizaId = (x: unknown) => { const n = String(x ?? '').replace(/\D/g, ''); return n ? 'i' + n : null; };
+// o resultado vai na query (?intervals=ok) e não no hash: o roteador do app lê só o hash, e a query some depois do aviso
+const voltaApp = (resultado: string, hash = '#/eu/treino') => Response.redirect(`${APP_URL.replace(/\?.*$/, '')}?intervals=${resultado}${hash}`, 302);
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  const url = new URL(req.url);
+
+  // ---- volta do login do intervals.icu
+  if (req.method === 'GET' && url.pathname.endsWith('/callback')) {
+    const code = url.searchParams.get('code'), estado = url.searchParams.get('state');
+    if (!code || !estado) return voltaApp('cancelado');
+    const { data: est } = await admin.from('intervals_oauth_estado').select('*').eq('estado', estado).maybeSingle();
+    if (!est) return voltaApp('erro');
+    await admin.from('intervals_oauth_estado').delete().eq('estado', estado);
+    // o "state" vale 15 minutos
+    if (Date.now() - new Date(est.criado_em).getTime() > 15 * 60e3) return voltaApp('erro');
+    const r = await fetch(`${API}/api/oauth/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, code, redirect_uri: VOLTA_LOGIN }),
+    });
+    if (!r.ok) return voltaApp('erro');
+    const tok = await r.json();
+    const idIntervals = normalizaId(tok?.athlete?.id);
+    if (!tok?.access_token || !idIntervals) return voltaApp('erro');
+    await admin.from('intervals_tokens').upsert({ atleta_id: est.atleta_id, intervals_athlete_id: idIntervals, access_token: tok.access_token, escopos: tok.scope || ESCOPOS, criado_em: new Date().toISOString() });
+    await admin.from('atletas').update({ intervals_id: idIntervals, intervals_conectado_em: new Date().toISOString() }).eq('id', est.atleta_id);
+    return voltaApp('ok', est.volta || '#/eu/treino');
+  }
+
+  if (req.method !== 'POST') return json({ erro: 'metodo' }, 405);
+  // ---- daqui para baixo: só com login da Aprumo
+  const auth = req.headers.get('Authorization') || '';
+  const comoQuemChamou = createClient(URL_SB, ANON, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
+  const { data: u } = await comoQuemChamou.auth.getUser();
+  if (!u?.user) return json({ erro: 'login' }, 401);
+  const corpo = await req.json().catch(() => ({}));
+
+  if (corpo.acao === 'iniciar') {
+    if (!CLIENT_ID || !CLIENT_SECRET) return json({ erro: 'nao_configurado' }, 503);
+    const { data: a } = await comoQuemChamou.from('atletas').select('id').eq('usuario_id', u.user.id).maybeSingle();
+    if (!a) return json({ erro: 'so_atleta' }, 403);
+    const estado = crypto.randomUUID();
+    await admin.from('intervals_oauth_estado').insert({ estado, atleta_id: a.id, volta: typeof corpo.volta === 'string' && corpo.volta.startsWith('#/') ? corpo.volta : null });
+    const q = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: VOLTA_LOGIN, scope: ESCOPOS, state: estado });
+    return json({ url: `${API}/oauth/authorize?${q}` });
+  }
+
+  // as duas ações abaixo valem para um atleta que quem chamou PODE VER (as regras do banco decidem)
+  const atletaId = corpo.atleta_id;
+  const { data: visivel } = await comoQuemChamou.from('atletas').select('id,usuario_id').eq('id', atletaId).maybeSingle();
+  if (!visivel) return json({ erro: 'sem_acesso' }, 403);
+  const { data: t } = await admin.from('intervals_tokens').select('*').eq('atleta_id', atletaId).maybeSingle();
+
+  if (corpo.acao === 'atividades') {
+    if (!t) return json({ atividades: [], conectado: false });
+    const de = /^\d{4}-\d{2}-\d{2}$/.test(corpo.de) ? corpo.de : null, ate = /^\d{4}-\d{2}-\d{2}$/.test(corpo.ate) ? corpo.ate : null;
+    if (!de || !ate) return json({ erro: 'datas' }, 400);
+    // "0" = o atleta dono da chave
+    const r = await fetch(`${API}/api/v1/athlete/0/activities?oldest=${de}&newest=${ate}T23:59:59`, { headers: { Authorization: `Bearer ${t.access_token}` } });
+    if (r.status === 401 || r.status === 403) {
+      // o atleta revogou o acesso no intervals.icu: limpa para o app voltar a mostrar "Conectar"
+      await admin.from('intervals_tokens').delete().eq('atleta_id', atletaId);
+      await admin.from('atletas').update({ intervals_conectado_em: null }).eq('id', atletaId);
+      return json({ atividades: [], conectado: false });
+    }
+    if (!r.ok) return json({ erro: 'intervals', status: r.status }, 502);
+    const lista = await r.json();
+    // só o que a tela usa. Atividades que vieram do Strava chegam sem dados (o Strava não libera pela API) e ficam de fora.
+    const atividades = (Array.isArray(lista) ? lista : []).filter((x) => x?.start_date_local && x?.type).map((x) => ({
+      id: x.id, data: String(x.start_date_local).slice(0, 10), tipo: x.type, nome: x.name || null,
+      distancia_m: x.distance ?? null, tempo_s: x.moving_time ?? x.elapsed_time ?? null,
+      subida_m: x.total_elevation_gain ?? null, aparelho: x.device_name || null,
+    }));
+    return json({ atividades, conectado: true });
+  }
+
+  if (corpo.acao === 'desconectar') {
+    const ehAtleta = visivel.usuario_id === u.user.id;
+    const { data: ehAdmin } = await comoQuemChamou.rpc('eh_admin');
+    if (!ehAtleta && !ehAdmin) return json({ erro: 'sem_acesso' }, 403);
+    if (t) await fetch(`${API}/api/v1/disconnect-app`, { method: 'DELETE', headers: { Authorization: `Bearer ${t.access_token}` } }).catch(() => null);
+    await admin.from('intervals_tokens').delete().eq('atleta_id', atletaId);
+    await admin.from('atletas').update({ intervals_conectado_em: null }).eq('id', atletaId);
+    return json({ ok: true });
+  }
+
+  return json({ erro: 'acao' }, 400);
+});

@@ -123,6 +123,8 @@ const DB = {
     { id: 'c2', atleta_id: 'a1', data: dia(-9), sono: 2, energia: 3, motivacao: 4, carga: 5, dor: 5, comentario: 'Dormi mal, trabalho pesado.' },
   ],
 };
+// a prévia recarrega a página na volta do login do intervals.icu: a conexão fica guardada na aba
+try { if (sessionStorage.getItem('demo_intervals')) { const c = DB.atletas.find((x) => x.id === 'a1'); c.intervals_id = 'i482913'; c.intervals_conectado_em = sessionStorage.getItem('demo_intervals'); } } catch { /* sem sessionStorage */ }
 let uid = 'u-adm';
 const eu = () => DB.perfis.find((p) => p.id === uid);
 const nomeDe = (id) => DB.perfis.find((p) => p.id === id)?.nome || '';
@@ -226,6 +228,21 @@ const client = {
     const adm = DB.perfis.filter((p) => p.papel === 'admin' && p.ativo).flatMap((p) => (p.areas || []).filter((x) => dir.includes(x)).map((x) => ({ area: x, nome: p.nome, organizacao: null, desde: null })));
     return { data: [...adm, ...DB.vinculos.filter((v) => v.ativo && v.atleta_id === p_atleta).map((v) => ({ area: v.area, nome: nomeDe(v.profissional_id), organizacao: DB.perfis.find((p) => p.id === v.profissional_id)?.organizacao, desde: v.inicio }))], error: null };
   },
+  // a função "intervals" de mentira: conectar liga na hora; as atividades saem dos treinos da semana
+  functions: { invoke: async (nome, { body } = {}) => {
+    const eu = DB.atletas.find((x) => x.usuario_id === uid);
+    if (body?.acao === 'iniciar') { if (!eu) return { data: null, error: { message: 'so_atleta' } }; eu.intervals_id = eu.intervals_id || 'i482913'; eu.intervals_conectado_em = new Date().toISOString(); try { sessionStorage.setItem('demo_intervals', eu.intervals_conectado_em); } catch { /* sem sessionStorage */ } return { data: { url: location.pathname + '?intervals=ok#/eu/treino' }, error: null }; }
+    if (body?.acao === 'desconectar') { const at = DB.atletas.find((x) => x.id === body.atleta_id); if (at) at.intervals_conectado_em = null; try { sessionStorage.removeItem('demo_intervals'); } catch { /* sem sessionStorage */ } return { data: { ok: true }, error: null }; }
+    if (body?.acao === 'atividades') {
+      const at = DB.atletas.find((x) => x.id === body.atleta_id);
+      if (!at?.intervals_conectado_em) return { data: { atividades: [], conectado: false }, error: null };
+      const tipo = { rodagem: 'Run', intervalado: 'Run', longao: 'TrailRun', forca: 'WeightTraining' };
+      const ses = DB.sessoes_treino.filter((x) => x.atleta_id === at.id && x.data >= body.de && x.data <= body.ate && x.data <= new Date().toISOString().slice(0, 10));
+      const atividades = ses.map((x, i) => ({ id: 'act' + i, data: x.data, tipo: tipo[x.tipo] || 'Workout', distancia_m: x.tipo === 'forca' ? null : (parseFloat(x.volume) || 8) * 1000 + 230, tempo_s: x.tipo === 'forca' ? 2760 : (parseFloat(x.volume) || 8) * 330, subida_m: x.tipo === 'longao' ? 480 : null, aparelho: 'Garmin Forerunner 265' }));
+      return { data: { atividades, conectado: true }, error: null };
+    }
+    return { data: null, error: { message: 'acao' } };
+  } },
   storage: { from: () => ({ list: async () => ({ data: [] }), upload: async () => ({ error: null }), remove: async () => ({}), createSignedUrl: async () => ({ data: { signedUrl: 'https://exemplo.com' } }) }) },
 };
 return { client, entrar: (id) => { uid = id; } };

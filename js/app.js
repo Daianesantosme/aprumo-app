@@ -804,6 +804,7 @@ function atualizaTitulo() {
 new MutationObserver(() => { clearTimeout(atualizaTitulo._t); atualizaTitulo._t = setTimeout(atualizaTitulo, 60); }).observe($app, { childList: true, subtree: true });
 
 async function render() {
+  avisoVoltaIntervals();
   try {
     if (!S.session) { desenhaTopo(); return telaLogin(); }
     await carregarPerfil();
@@ -3774,6 +3775,57 @@ function normalizaIntervals(txt) {
 }
 const linkIntervals = (id) => `https://intervals.icu/athlete/${id}/activities`;
 
+// ---- intervals.icu pelo login (OAuth) — ver supabase/functions/intervals/LEIAME.md
+// Fica DESLIGADO até o app ser aprovado no intervals.icu e a função publicada; aí é só trocar para true.
+// Na prévia (modo dev) já aparece, com atividades fictícias.
+const INTERVALS_OAUTH_LIGADO = false;
+const intervalsOAuth = () => INTERVALS_OAUTH_LIGADO || modoDev();
+const chamaIntervals = async (corpo) => {
+  const { data, error } = await sb.functions.invoke('intervals', { body: corpo });
+  if (error) { const e = new Error(error.message || 'intervals'); e.detalhe = data; throw e; }
+  return data;
+};
+async function conectarIntervals(bt) {
+  bt.disabled = true;
+  try {
+    const r = await chamaIntervals({ acao: 'iniciar', volta: '#/eu/treino' });
+    if (r?.url) { location.href = r.url; return; }
+    toast('Não deu para abrir o intervals.icu agora. Tente de novo.', true);
+  } catch (e) { toast('A conexão automática ainda não está disponível. Use o passo a passo abaixo.', true); }
+  bt.disabled = false;
+}
+// a volta do login do intervals.icu chega com ?intervals=ok|erro|cancelado antes do hash
+function avisoVoltaIntervals() {
+  const r = new URLSearchParams(location.search).get('intervals');
+  if (!r) return;
+  history.replaceState(null, '', location.pathname + location.hash);
+  if (r === 'ok') toast('Relógio conectado. As suas atividades aparecem ao lado de cada treino.');
+  else if (r === 'erro') toast('Não deu para conectar ao intervals.icu. Tente de novo.', true);
+}
+// atividades do relógio na semana mostrada: preenche os espaços que cada treino deixou (sem segurar a tela)
+const fmtKm = (m) => (m / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' km';
+const fmtDur = (s) => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${m} min`; };
+const TIPOS_ATV = { Run: 'Corrida', TrailRun: 'Trail', VirtualRun: 'Corrida (esteira)', Walk: 'Caminhada', Hike: 'Trilha', Ride: 'Pedal', VirtualRide: 'Pedal (rolo)', WeightTraining: 'Musculação', Workout: 'Treino', Swim: 'Natação', Yoga: 'Yoga' };
+async function preencheAtividades(card, a, sem, ehDono) {
+  const slots = [...card.querySelectorAll('.atv-slot')];
+  if (!slots.length) return;
+  let r;
+  try { r = await chamaIntervals({ acao: 'atividades', atleta_id: a.id, de: sem.inicio, ate: somaDias(sem.inicio, 6) }); } catch { return; }
+  const porDia = {};
+  (r?.atividades || []).forEach((x) => (porDia[x.data] = porDia[x.data] || []).push(x));
+  slots.forEach((slot) => {
+    const lista = porDia[slot.dataset.data] || [];
+    if (!lista.length) return;
+    const ck = slot.closest('.sessao')?.querySelector('.dz-input');
+    poe(limpa(slot), lista.map((x) => h('div', { class: 'atv' },
+      icone('activity', 14),
+      h('span', null, h('strong', null, TIPOS_ATV[x.tipo] || x.tipo), [x.distancia_m ? fmtKm(x.distancia_m) : null, x.tempo_s ? fmtDur(x.tempo_s) : null, x.subida_m ? `${Math.round(x.subida_m)} m D+` : null].filter(Boolean).map((t) => ' · ' + t).join('')),
+      x.aparelho && h('span', { class: 'atv-ap' }, x.aparelho))),
+      // registrou no relógio e ainda não marcou: sugere, não marca sozinho
+      ehDono && ck && !ck.checked && h('button', { type: 'button', class: 'atv-marcar', onclick: () => { ck.checked = true; ck.dispatchEvent(new Event('change')); } }, 'Marcar como feito'));
+  });
+}
+
 function guiaRelogio() {
   const lk = (u, t) => h('a', { href: u, target: '_blank', rel: 'noopener' }, t);
   return h('details', { class: 'guia' }, h('summary', null, 'Como conectar o seu relógio (passo a passo)'),
@@ -3787,6 +3839,28 @@ function guiaRelogio() {
 }
 
 function cartaoRelogio(a, ehDono) {
+  if (intervalsOAuth()) {
+    const conectado = !!a.intervals_conectado_em;
+    if (!conectado && !ehDono && !a.intervals_id) return null;
+    const bt = h('button', { class: 'mini', onclick: () => conectarIntervals(bt) }, 'Conectar intervals.icu');
+    const desconectar = h('button', { class: 'leve mini', onclick: async () => {
+      if (!await confirma('As atividades do relógio deixam de aparecer na Aprumo. Dá para conectar de novo quando quiser.', { titulo: 'Desconectar o intervals.icu?', ok: 'Desconectar' })) return;
+      try { await chamaIntervals({ acao: 'desconectar', atleta_id: a.id }); a.intervals_conectado_em = null; toast('Desconectado.'); render(); } catch { toast('Não deu para desconectar agora.', true); }
+    } }, 'Desconectar');
+    return h('div', { class: 'card nao-imprime' },
+      h('div', { class: 'linha entre' },
+        h('div', null, h('h3', { style: 'margin:0' }, 'Relógio e atividades'),
+          h('div', { class: 'mudo' }, conectado
+            ? [h('span', { class: 'ok-pt' }), `Conectado ao intervals.icu${a.intervals_id ? ` · ${a.intervals_id}` : ''}${a.relogio ? ` · ${RELOGIOS[a.relogio] || a.relogio}` : ''}`]
+            : ehDono ? 'Conecte o seu relógio: as atividades aparecem ao lado de cada treino, para você e para a equipe.' : `intervals.icu ${a.intervals_id} (informado à mão)`)),
+        h('div', { class: 'linha' },
+          a.intervals_id && h('a', { class: 'botao sec mini', href: linkIntervals(a.intervals_id), target: '_blank', rel: 'noopener' }, 'Ver no intervals.icu'),
+          ehDono && (conectado ? desconectar : bt))),
+      ehDono && !conectado && h('details', { class: 'guia' }, h('summary', null, 'Como conectar (2 passos)'),
+        h('ol', null,
+          h('li', null, 'Crie a sua conta grátis no ', h('a', { href: 'https://intervals.icu', target: '_blank', rel: 'noopener' }, 'intervals.icu'), ' e, em Configurações → ', h('strong', null, 'Conexões'), ', ligue o seu relógio direto (Garmin, Coros, Suunto, Polar…). Pelo Strava não funciona: o Strava não libera as atividades para outros apps.'),
+          h('li', null, 'Volte aqui e toque em ', h('strong', null, 'Conectar intervals.icu'), '. Entre com a sua conta e autorize. Pronto.'))));
+  }
   const tem = a.relogio || a.intervals_id;
   if (!tem && !ehDono) return null;
   return h('div', { class: 'card nao-imprime' },
@@ -3869,10 +3943,12 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
         h('span', { class: 'data' }, h('b', null, String(dt.getDate()).padStart(2, '0')), DIAS[(dt.getDay() + 6) % 7].toLowerCase()),
         h('div', { class: 'item-txt' }, h('strong', null, TIPOS_TREINO[x.tipo] || x.tipo || 'Treino'),
           [x.descricao, x.volume, x.intensidade].filter(Boolean).length > 0 && h('div', { class: 'mudo pre', style: 'font-size:13px;margin-top:2px' }, [x.descricao, x.volume, x.intensidade].filter(Boolean).join(' · ')),
-          !ehDono && x.comentario_atleta && h('div', { style: 'font-size:14px;margin-top:6px' }, `"${x.comentario_atleta}"`)),
+          !ehDono && x.comentario_atleta && h('div', { style: 'font-size:14px;margin-top:6px' }, `"${x.comentario_atleta}"`),
+          intervalsOAuth() && a.intervals_conectado_em && h('div', { class: 'atv-slot', 'data-data': x.data })),
         direita);
     })) : vazio('Semana sem sessões.'));
   ver();
+  if (intervalsOAuth() && a.intervals_conectado_em) preencheAtividades(card, a, sem, ehDono);
   return card;
 }
 
