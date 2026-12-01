@@ -3096,17 +3096,23 @@ async function profInicio() {
   contaNumeros();
 }
 
-// Abas que cada área de profissional vê na ficha do atleta (o que não serve à área fica de fora).
-// Áreas sem lista ainda veem todas; a Daiane vai revisar profissional por profissional.
-const TODAS_ABAS_PROF = [['visao', 'Visão geral'], ['laudos', 'Laudos e análise'], ['evolucao', 'Evolução'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['treino', 'Planilha de treino'], ['relatorios', 'Relatórios'], ['plano', 'Planejamento'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']];
+// Abas que cada área de profissional vê na ficha do atleta. Vale o que está marcado em
+// "Áreas que atende" no cadastro de equipe: as abas se somam entre as áreas da pessoa e nada é liberado por padrão.
+// Planejamento completo e Evolução ficam só com a Daiane.
+const TODAS_ABAS_PROF = [['visao', 'Visão geral'], ['laudos', 'Laudos e análise'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['treino', 'Planilha de treino'], ['relatorios', 'Relatórios'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']];
 const ABAS_POR_AREA = {
   sono: ['visao', 'laudos', 'mural', 'historia', 'relatorios', 'provas', 'avaliacao', 'checkins'],
+  fisio: ['visao', 'mural', 'historia', 'relatorios', 'provas', 'avaliacao', 'exercicios', 'documentos', 'checkins'],
+  recuperacao: ['visao', 'mural', 'relatorios', 'provas', 'checkins'],
+  nutri: ['visao', 'mural', 'historia', 'relatorios', 'provas', 'avaliacao', 'alimentacao', 'documentos', 'checkins'],
+  treino: ['visao', 'mural', 'historia', 'treino', 'relatorios', 'provas', 'avaliacao', 'exercicios', 'checkins'],
+  planejamento: ['visao', 'mural', 'historia', 'relatorios', 'provas', 'checkins'],
+  mentoria: ['visao', 'mural', 'historia', 'relatorios', 'provas', 'checkins'],
+  perfil: ['visao', 'mural', 'historia', 'relatorios'],
 };
+const ABAS_MINIMAS = ['visao', 'mural', 'relatorios'];
 function abasProfissional() {
-  const areas = minhasAreas();
-  const semLaudos = TODAS_ABAS_PROF.filter(([k]) => k !== 'laudos' || areas.includes('sono'));
-  if (!areas.length || areas.some((x) => !ABAS_POR_AREA[x])) return semLaudos;
-  const ok = new Set(areas.flatMap((x) => ABAS_POR_AREA[x]));
+  const ok = new Set([...ABAS_MINIMAS, ...minhasAreas().flatMap((x) => ABAS_POR_AREA[x] || [])]);
   return TODAS_ABAS_PROF.filter(([k]) => ok.has(k));
 }
 
