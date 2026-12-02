@@ -341,7 +341,8 @@ const POS_IND = {};
 // mesmo no meio do caminho, e continua dali: o deslize nunca é cortado, demore o que demorar para a tela chegar.
 function indicador(cont, key) {
   const ind = h('span', { class: 'ind', 'aria-hidden': 'true' });
-  const poe2 = (r) => { ind.style.transform = `translate(${r.x}px, ${r.y}px)`; ind.style.width = r.w + 'px'; ind.style.height = r.h + 'px'; };
+  let alvo = null;
+  const poe2 = (r) => { alvo = r; ind.style.transform = `translate(${r.x}px, ${r.y}px)`; ind.style.width = r.w + 'px'; ind.style.height = r.h + 'px'; };
   const mede = (el) => ({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight });
   if (key) cont.dataset.indKey = key;
   let prev = null;
@@ -366,6 +367,19 @@ function indicador(cont, key) {
     poe2(r); ind.style.opacity = '1';
     if (key) POS_IND[key] = r;
   });
+  // se o layout mudar depois (fonte que carrega tarde, janela redimensionada), reencaixa sem animar
+  const reencaixa = () => {
+    if (!cont.isConnected || !alvo) return;
+    const at = cont.querySelector(':scope > .ativo'); if (!at) return;
+    const r = mede(at);
+    if (r.x === alvo.x && r.y === alvo.y && r.w === alvo.w && r.h === alvo.h) return;
+    ind.style.transition = 'none'; poe2(r); void ind.offsetWidth; ind.style.transition = '';
+    if (key) POS_IND[key] = r;
+  };
+  document.fonts?.ready.then(reencaixa);
+  if (document.readyState !== 'complete') addEventListener('load', reencaixa, { once: true });
+  if (window.ResizeObserver) { const ro = new ResizeObserver(() => requestAnimationFrame(reencaixa)); ro.observe(cont); [...cont.children].forEach((x) => x !== ind && ro.observe(x)); }
+  [400, 1200, 2500].forEach((t) => setTimeout(reencaixa, t));
   // no clique, já começa a deslizar (captura: roda antes do onclick da opção)
   cont.addEventListener('click', (e) => {
     const alvo = e.target.closest('a, button');
