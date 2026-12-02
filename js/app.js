@@ -271,11 +271,21 @@ const iniciais = (nome = '') => nome.trim().split(/\s+/).filter(Boolean).slice(0
 
 // ---- Logos oficiais das provas (img/provas). escuro = logo clara, vai em bloco escuro.
 const LOGOS_PROVAS = [
+  // Rio de Janeiro e estado (levantamento de 02/12/2026)
+  [/^(?!.*petr[oó]polis).*(night ?run.*\b(rio|rj)\b|\b(rio|rj)\b.*night ?run)/i, 'night-run-rio.svg', true],
+  [/eco ?run/i, 'eco-run-rio.svg', false],
+  [/bravus/i, 'bravus-speed-rio.svg', false],
+  [/girl ?power/i, 'girl-power-run-rio.svg', false],
+  [/circuito (de corridas )?caixa/i, 'circuito-caixa-rio.png', true],
+  [/uphill.*(cristo|corcovado)|(cristo|corcovado).*uphill/i, 'uphill-cristo-redentor.png', true],
+  [/live!? ?run/i, 'live-run-xp-niteroi.svg', false],
+  [/insanity/i, 'insanity-mountain-serra-dos-orgaos.svg', true],
+  [/le canton/i, 'corrida-da-serra-le-canton.png', true],
   // provas da família UTMB vêm antes da regra genérica "utmb" (Paraty)
   [/oh,? meu deus|\bomd\b/i, 'oh-meu-deus-utmb.png', true], [/bariloche/i, 'bariloche-utmb.png', true], [/lavaredo/i, 'lavaredo-utmb.png', true],
   [/tenerife|blue ?trail/i, 'tenerife-bluetrail-utmb.png', true], [/canyons/i, 'canyons-utmb.png', false],
   [/ultra[- ]?trail australia|\buta\b/i, 'ultra-trail-australia.png', true], [/mont[- ]?blanc|chamonix|^\s*utmb(\s+\d{4})?\s*$|\b(ccc|occ)\b/i, 'utmb-mont-blanc.png', true],
-  [/\bwtr\b|world trail/i, 'wtr.png', true], [/paraty|utmb/i, 'paraty-utmb.png', false], [/la misi[oó]n/i, 'la-mision.png', true],
+  [/\bwtr\b|world trail/i, 'wtr.png', true], [/paraty(?! trail run)|utmb/i, 'paraty-utmb.png', false], [/la misi[oó]n/i, 'la-mision.png', true],
   [/indomit|bombinhas|costa esmeralda/i, 'indomit.png', true], [/xterra/i, 'xterra-brasil.png', true], [/xc ?run/i, 'xc-run.png', true],
   [/\bmons\b/i, 'mons-ultra-trail.svg', true], [/s[aã]o silvestre/i, 'sao-silvestre.svg', true],
   [/maratona (do )?rio|rio marathon/i, 'maratona-do-rio.png', true], [/maratona (de |internacional de )?s[aã]o paulo|maratona sp|s[aã]o paulo.*marathon/i, 'maratona-sp.png', false],
