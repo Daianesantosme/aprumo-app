@@ -1945,3 +1945,6 @@ nav.lateral.com-ind > .ind, #topo nav.lateral.com-ind > .ind { border-radius: 12
 /* foco: anel suave só no teclado, sem contorno preto no clique */
 button:focus:not(:focus-visible), .botao:focus:not(:focus-visible) { outline: none; }
 button:focus-visible, .botao:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(201, 161, 59, .35); }
+
+/* campo de texto cresce com o conteúdo (js cresceTexto); sem barra de rolagem por dentro */
+textarea { overflow-y: hidden; resize: none; }

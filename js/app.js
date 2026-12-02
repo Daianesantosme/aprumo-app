@@ -152,6 +152,26 @@ try {
 // ---------------------------------------------------------------------
 // Utilidades de DOM (todo texto entra como texto, nunca como HTML)
 // ---------------------------------------------------------------------
+// Campos de texto crescem com o conteúdo: nada rola por baixo do rótulo flutuante
+function cresceTexto(t) {
+  if (!t || t.tagName !== 'TEXTAREA' || !t.isConnected || t.hidden || t.offsetParent === null) return;
+  t.style.height = 'auto';
+  t.style.height = Math.ceil(t.scrollHeight + (t.offsetHeight - t.clientHeight)) + 'px';
+}
+document.addEventListener('input', (e) => cresceTexto(e.target));
+new MutationObserver((ms) => {
+  const ts = new Set();
+  for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.tagName === 'TEXTAREA') ts.add(n); else n.querySelectorAll?.('textarea').forEach((t) => ts.add(t)); }
+  if (ts.size) requestAnimationFrame(() => ts.forEach((t) => { cresceTexto(t); _visTA?.observe(t); }));
+}).observe(document.documentElement, { childList: true, subtree: true });
+// campo que estava escondido (aba, detalhe fechado) se ajusta quando aparece
+const _visTA = window.IntersectionObserver ? new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && cresceTexto(e.target))) : null;
+document.addEventListener('focusin', (e) => cresceTexto(e.target));
+addEventListener('resize', () => document.querySelectorAll('textarea').forEach(cresceTexto));
+// quem preenche um campo por código (copiar semana, catálogo) também faz ele crescer
+const _valorTA = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+Object.defineProperty(HTMLTextAreaElement.prototype, 'value', { configurable: true, get() { return _valorTA.get.call(this); }, set(v) { _valorTA.set.call(this, v); requestAnimationFrame(() => cresceTexto(this)); } });
+
 function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
   let valor;
