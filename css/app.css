@@ -2054,3 +2054,8 @@ main#app:has(> div > .vazio-tela):not(:has(> div > .vazio-tela ~ :not(:empty), >
 .chip-lib i { width: 8px; height: 8px; border-radius: 50%; background: var(--cor); }
 .forca-tab td, .forca-tab th { white-space: nowrap; }
 .forca-ed .presc-linha input:first-child { flex: 3; }
+
+/* Sessões de recuperação (048) */
+.chip-rec { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #E8F1EC; color: var(--verde); white-space: nowrap; }
+.chip-rec.informada { background: #F6F1EA; color: #6B625A; }
+.rec-semana { margin-top: 16px; }

@@ -1415,7 +1415,7 @@ function camposFicha() {
 
 // Abas da ficha: as cinco principais no segmentado; o resto num dropdown "Mais" (nunca dois segmentados).
 const ABAS_FICHA = [['visao', 'Visão geral'], ['evolucao', 'Evolução'], ['avaliacao', 'Avaliação física'], ['checkins', 'Check-ins'], ['treino', 'Treino'], ['provas', 'Provas']];
-const ABAS_FICHA_MAIS = [['ficha', 'Ficha'], ['fisio_aval', 'Avaliação fisioterapêutica'], ['relatorios', 'Relatórios'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['plano', 'Planejamento'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['briefings', 'Direcionamento da equipe'], ['perfil', 'Perfil (Eneagrama)'], ['documentos', 'Documentos']];
+const ABAS_FICHA_MAIS = [['ficha', 'Ficha'], ['fisio_aval', 'Avaliação fisioterapêutica'], ['recuperacao', 'Recuperação'], ['relatorios', 'Relatórios'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['plano', 'Planejamento'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['briefings', 'Direcionamento da equipe'], ['perfil', 'Perfil (Eneagrama)'], ['documentos', 'Documentos']];
 // Menus suspensos fecham com um clique fora
 document.addEventListener('click', (e) => { if (!e.target.closest('.mais-wrap, #barra-baixo, .menu-escuro')) document.querySelectorAll('.menu-escuro, .mais-menu').forEach((m) => { m.hidden = true; m._wrap?.classList.remove('aberto'); }); });
 function abasComMais(principais, mais, atual, base) {
@@ -1462,6 +1462,7 @@ async function adminAtleta(id, aba) {
     servicos: () => adminServicos(a, corpo),
     avaliacao: () => secaoAvaliacoes(a, corpo, true),
     fisio_aval: () => secaoAvaliacaoFisio(a, corpo),
+    recuperacao: () => secaoRecuperacao(a, corpo),
     prescricoes: () => secaoPrescricoes(a, corpo),
     alimentacao: () => secaoPrescricoes(a, corpo, 'nutri'),
     exercicios: () => secaoPrescricoes(a, corpo, 'fisio'),
@@ -3223,11 +3224,11 @@ async function profInicio() {
 // Abas que cada área de profissional vê na ficha do atleta. Vale o que está marcado em
 // "Áreas que atende" no cadastro de equipe: as abas se somam entre as áreas da pessoa e nada é liberado por padrão.
 // Planejamento completo e Evolução ficam só com a Daiane.
-const TODAS_ABAS_PROF = [['visao', 'Visão geral'], ['evolucao', 'Evolução'], ['fisio_aval', 'Avaliação fisioterapêutica'], ['plano', 'Planejamento'], ['perfil', 'Perfil (Eneagrama)'], ['briefings', 'Direcionamento da equipe'], ['laudos', 'Laudos e análise'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['treino', 'Planilha de treino'], ['relatorios', 'Relatórios'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']];
+const TODAS_ABAS_PROF = [['visao', 'Visão geral'], ['evolucao', 'Evolução'], ['fisio_aval', 'Avaliação fisioterapêutica'], ['recuperacao', 'Recuperação'], ['plano', 'Planejamento'], ['perfil', 'Perfil (Eneagrama)'], ['briefings', 'Direcionamento da equipe'], ['laudos', 'Laudos e análise'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['treino', 'Planilha de treino'], ['relatorios', 'Relatórios'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']];
 const ABAS_POR_AREA = {
   sono: ['visao', 'evolucao', 'laudos', 'mural', 'historia', 'relatorios', 'provas', 'checkins'],
-  fisio: ['visao', 'evolucao', 'fisio_aval', 'mural', 'historia', 'relatorios', 'provas', 'exercicios', 'documentos', 'checkins'],
-  recuperacao: ['visao', 'evolucao', 'fisio_aval', 'mural', 'relatorios', 'provas', 'checkins'],
+  fisio: ['visao', 'evolucao', 'fisio_aval', 'recuperacao', 'avaliacao', 'mural', 'historia', 'relatorios', 'provas', 'exercicios', 'documentos', 'checkins'],
+  recuperacao: ['visao', 'evolucao', 'recuperacao', 'fisio_aval', 'mural', 'relatorios', 'provas', 'checkins'],
   nutri: ['visao', 'evolucao', 'mural', 'historia', 'relatorios', 'provas', 'avaliacao', 'alimentacao', 'documentos', 'checkins'],
   treino: ['visao', 'evolucao', 'fisio_aval', 'mural', 'historia', 'treino', 'relatorios', 'provas', 'avaliacao', 'exercicios', 'checkins'],
   planejamento: ['visao', 'evolucao', 'plano', 'provas', 'briefings', 'mural', 'historia', 'relatorios', 'checkins'],
@@ -3531,6 +3532,7 @@ async function profAtleta(id, aba) {
   if (!abasProfissional().some(([k]) => k === aba)) aba = 'visao';
   if (aba === 'laudos') return secaoLaudos(a, corpo, 'sono');
   if (aba === 'fisio_aval') return secaoAvaliacaoFisio(a, corpo);
+  if (aba === 'recuperacao') return secaoRecuperacao(a, corpo);
   if (aba === 'prescricoes') return secaoPrescricoes(a, corpo);
   if (aba === 'alimentacao') return secaoPrescricoes(a, corpo, 'nutri');
   if (aba === 'exercicios') return secaoPrescricoes(a, corpo, 'fisio');
@@ -5705,6 +5707,62 @@ async function blocoForca(a) {
     tabelaForca(ult.forca, prim));
 }
 
+// ── Sessões de recuperação (048) ─────────────────────────────────────────────────────────────
+// Quem fez registra: fisio, recuperação ou admin = confirmada; o atleta registra a sessão feita fora = informada.
+const TIPOS_REC = { liberacao: 'Liberação miofascial', massagem: 'Massagem', botas: 'Recovery (botas de compressão)', crioterapia: 'Crioterapia', alongamento: 'Alongamento assistido', outro: 'Outra' };
+const podeRegistrarRec = (a) => S.perfil.papel === 'admin' || (S.perfil.papel === 'atleta' && S.atleta?.id === a.id) || minhasAreas().some((x) => ['recuperacao', 'fisio'].includes(x));
+
+function linhaRec(r, aoApagar) {
+  const dt = new Date(r.data + 'T12:00:00');
+  return h('div', { class: 'item rel-item sessao' },
+    h('span', { class: 'data' }, h('b', null, String(dt.getDate()).padStart(2, '0')), MESES[dt.getMonth()].slice(0, 3).toLowerCase()),
+    h('div', { class: 'item-txt' }, h('strong', null, TIPOS_REC[r.tipo] || r.tipo, r.duracao_min ? h('span', { class: 'mudo', style: 'font-weight:400' }, ` · ${r.duracao_min} min`) : null),
+      h('div', { class: 'mudo', style: 'font-size:13px' }, [r.regioes, r.obs].filter(Boolean).join(' · ') || '—')),
+    h('div', { class: 'linha', style: 'gap:8px' },
+      h('span', { class: 'chip-rec' + (r.origem === 'atleta' ? ' informada' : '') }, r.origem === 'atleta' ? 'Informada pelo atleta' : `Confirmada${r.autor_nome ? ' · ' + primeiroNome(r.autor_nome) : ''}`),
+      aoApagar && (S.perfil.papel === 'admin' || r.autor_id === S.perfil.id) && h('button', { type: 'button', class: 'icone-bt perigo-ic', title: 'Apagar', 'aria-label': 'Apagar sessão', onclick: aoApagar }, icone('trash', 16))));
+}
+
+function formRec(a, box, aoSalvar) {
+  const ehAtleta = S.perfil.papel === 'atleta';
+  poe(limpa(box), h('div', { class: 'card novo-rel' }, h('h2', null, ehAtleta ? 'Registrar sessão de recuperação' : 'Registrar sessão'),
+    ehAtleta && h('p', { class: 'mudo' }, 'Fez massagem, liberação ou recovery fora da equipe? Registre aqui: a equipe vê como "informada por você".'),
+    formulario([
+      { k: 'data', label: 'Data', tipo: 'date', req: true }, { k: 'tipo', label: 'O que foi feito', tipo: 'select', vazio: false, opcoes: Object.entries(TIPOS_REC) },
+      { k: 'duracao_min', label: 'Duração (min)', tipo: 'number' }, { k: 'regioes', label: 'Regiões', ph: 'Ex.: panturrilhas, posterior de coxa, lombar' },
+      { k: 'obs', label: 'Observação', tipo: 'textarea', linhas: 2, ph: ehAtleta ? 'Ex.: com quem fez, como se sentiu depois.' : 'Ex.: pontos de tensão, o que fazer em casa.' },
+    ], { data: hoje(), tipo: 'liberacao' }, async (v) => {
+      if (v.data > hoje()) return toast('A data não pode ser no futuro.', true);
+      await q(sb.from('recuperacao_sessoes').insert({ atleta_id: a.id, ...v })); toast('Sessão registrada.'); aoSalvar();
+    }, 'Registrar', h('button', { type: 'button', class: 'leve', onclick: () => limpa(box) }, 'Cancelar'))));
+}
+
+async function secaoRecuperacao(a, corpo) {
+  const lista = (await q(sb.from('recuperacao_sessoes').select('*').eq('atleta_id', a.id).order('data', { ascending: false }).limit(60))).sort((x, y) => y.data.localeCompare(x.data));
+  const recarregar = () => secaoRecuperacao(a, corpo), caixa = h('div');
+  const d30 = somaDias(hoje(), -30), ult30 = lista.filter((r) => r.data >= d30);
+  limpa(corpo);
+  poe(corpo, h('div', { class: 'linha entre bloco-tit' }, h('div', null, h('h2', { style: 'margin:0' }, 'Recuperação'), h('div', { class: 'mudo', style: 'font-size:13px;margin-top:4px' }, `${ult30.length} sess${ult30.length === 1 ? 'ão' : 'ões'} nos últimos 30 dias · ${ult30.filter((r) => r.origem !== 'atleta').length} confirmada${ult30.filter((r) => r.origem !== 'atleta').length === 1 ? '' : 's'}`)),
+    podeRegistrarRec(a) && h('button', { class: 'criar mini-criar', onclick: () => formRec(a, caixa, recarregar) }, icone('plus', 16), 'Registrar sessão')), caixa,
+    lista.length ? h('div', { class: 'lista' }, lista.map((r) => linhaRec(r, async () => { if (!await confirma('Apagar esta sessão?', { ok: 'Apagar' })) return; await q(sb.from('recuperacao_sessoes').delete().eq('id', r.id)); recarregar(); })))
+      : vazio('Nenhuma sessão registrada. Quem faz a sessão registra; o atleta pode registrar a feita fora da equipe.', { icone: 'activity', titulo: 'Sem sessões de recuperação' }));
+}
+
+// Na planilha de treino: as sessões de recuperação da semana mostrada.
+async function recuperacaoDaSemana(a, ini) {
+  const fim = somaDias(ini, 6);
+  const lista = (await q(sb.from('recuperacao_sessoes').select('*').eq('atleta_id', a.id).gte('data', ini).lte('data', fim))).filter((r) => r.data >= ini && r.data <= fim);
+  const ehDono = S.perfil.papel === 'atleta';
+  const caixa = h('div');
+  const desenha = () => poe(limpa(caixa), h('div', { class: 'card rec-semana' },
+    h('div', { class: 'linha entre' }, h('h3', { style: 'margin:0' }, 'Recuperação nesta semana'),
+      podeRegistrarRec(a) && h('button', { class: 'leve mini', onclick: () => formRec(a, form, () => { limpa(form); recuperacaoDaSemana(a, ini).then((n) => caixa.replaceWith(n)); }) }, ehDono ? '+ Registrar' : '+ Sessão')),
+    lista.length ? h('div', { class: 'lista' }, lista.sort((x, y) => x.data.localeCompare(y.data)).map((r) => linhaRec(r))) : h('p', { class: 'mudo', style: 'font-size:13px;margin:6px 0 0' }, 'Nenhuma sessão registrada nesta semana.'), form));
+  const form = h('div');
+  desenha();
+  return caixa;
+}
+
 async function secaoAvaliacoes(a, corpo, podeLancar) {
   const lista = await q(sb.from('avaliacoes_fisicas').select('*').eq('atleta_id', a.id).order('data', { ascending: false }));
   limpa(corpo);
@@ -5974,6 +6032,7 @@ async function secaoTreino(a, corpo, idx, focoId) {
     nav: h('div', { class: 'linha', style: 'gap:16px' },
       semanas.length > 1 && navSemana(idx < semanas.length - 1, idx > 0, () => recarregar(idx + 1), () => recarregar(idx - 1), () => secaoTreino(a, corpo, -1), sem.inicio <= hoje() && hoje() <= somaDias(sem.inicio, 6)),
       botaoImprimir(a, 'Planilha de treino'), lancar) }));
+  poe(corpo, await recuperacaoDaSemana(a, sem.inicio));
 }
 
 const fmtSemana = (ini) => { const fim = somaDias(ini, 6); const a = new Date(ini + 'T12:00:00'), b = new Date(fim + 'T12:00:00');
