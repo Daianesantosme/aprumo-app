@@ -2600,11 +2600,20 @@ async function adminEquipe() {
             Object.assign(p2, v); toast('Atualizado.');
             if (eu) { S.perfil = null; render(); } else ver();
           } }, 'Salvar'),
-          h('button', { type: 'button', class: 'leve', onclick: ver }, 'Cancelar'))));
+          h('button', { type: 'button', class: 'leve', onclick: ver }, 'Cancelar'),
+          !eu && p2.ativo && h('button', { type: 'button', class: 'perigo', style: 'margin-left:auto', onclick: async () => {
+            const vs = await q(sb.from('vinculos').select('id').eq('profissional_id', p2.id).eq('ativo', true));
+            if (!await confirma(`Remover ${p2.nome || p2.email} da equipe? O acesso ao app acaba agora${vs.length ? ` e ${vs.length === 1 ? 'o vínculo com 1 atleta é desfeito' : `os vínculos com ${vs.length} atletas são desfeitos`}` : ''}. O que a pessoa já registrou (relatórios, avaliações) fica guardado. Dá para convidar de novo depois.`, { ok: 'Remover da equipe', perigo: true })) return;
+            if (vs.length) await q(sb.from('vinculos').update({ ativo: false }).eq('profissional_id', p2.id).eq('ativo', true));
+            await q(sb.from('perfis').update({ ativo: false }).eq('id', p2.id));
+            if (p2.email) await q(sb.from('convites').delete().eq('email', p2.email.toLowerCase()));
+            toast('Removido da equipe.'); adminEquipe();
+          } }, 'Remover da equipe'))));
     };
     ver(); return el;
   };
-  const equipe = perfis.filter((x) => !['atleta', 'pendente'].includes(x.papel));
+  const equipe = perfis.filter((x) => !['atleta', 'pendente'].includes(x.papel) && x.ativo);
+  const removidos = perfis.filter((x) => !['atleta', 'pendente'].includes(x.papel) && !x.ativo);
   const outros = perfis.filter((x) => ['atleta', 'pendente'].includes(x.papel));
   poe(limpa($app),
     h('div', { class: 'cabeca' },
@@ -2618,6 +2627,9 @@ async function adminEquipe() {
         h('span', { class: 'ponto-txt mudo', style: 'font-size:12px' }, h('i', { class: 'ponto', style: 'background:var(--dourado)' }), 'Aguardando'),
         h('button', { type: 'button', class: 'leve mini', onclick: async () => { if (!await confirma(`Cancelar o convite de ${c.nome || c.email}?`)) return; await q(sb.from('convites').delete().eq('email', c.email)); adminEquipe(); } }, 'Cancelar convite'))))),
     h('section', { class: 'bloco' }, h('h2', null, 'Equipe com acesso'), h('div', { class: 'lista' }, equipe.map(pessoa))),
+    removidos.length > 0 && h('details', { class: 'guia', style: 'margin:8px 0 24px' }, h('summary', null, `Removidos da equipe (${removidos.length})`),
+      h('p', { class: 'mudo', style: 'font-size:13px' }, 'Sem acesso ao app. Para devolver o acesso, abra, marque "Acesso ativo" e salve; depois refaça os vínculos com os atletas.'),
+      h('div', { class: 'lista' }, removidos.map(pessoa))),
     outros.length > 0 && h('section', { class: 'bloco' }, h('h2', null, 'Atletas e pendentes com login'), h('div', { class: 'lista' }, outros.map(pessoa))));
 }
 
