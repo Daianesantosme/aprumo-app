@@ -151,7 +151,7 @@ const DB = {
     { id: 'd3', atleta_id: 'a1', area: 'mental', tipo: 'relatorio', titulo: 'Seu relatório de perfil', link: 'https://exemplo.com', visivel_atleta: true, visivel_equipe: false, criado_em: '2026-11-21T10:00:00Z', enviado_por: 'u-adm', enviado_por_nome: 'Daiane Santos' },
   ],
   checkins: [
-    { id: 'c1', atleta_id: 'a1', data: dia(-2), sono: 3, energia: 4, motivacao: 5, carga: 6, dor: 3, comentario: 'Semana boa. Panturrilha esquerda um pouco pesada no sábado.' },
+    { id: 'c1', atleta_id: 'a1', data: dia(-2), sono: 3, energia: 4, motivacao: 4, carga: 6, dor: 3, comentario: 'Semana boa. Panturrilha esquerda um pouco pesada no sábado.' },
     { id: 'c2', atleta_id: 'a1', data: dia(-9), sono: 2, energia: 3, motivacao: 4, carga: 5, dor: 5, comentario: 'Dormi mal, trabalho pesado.' },
   ],
 };

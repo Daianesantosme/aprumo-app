@@ -1493,7 +1493,7 @@ async function adminVisao(a, corpo) {
   const checkin = h('section', { class: 'bloco' },
     h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Último check-in'), c && h('span', { class: 'mudo' }, new Date(c.data + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'short' }).replace('.', ''))),
     c ? [
-      linhaCi('Sono', c.sono, 5), linhaCi('Energia', c.energia, 5), linhaCi('Motivação', c.motivacao, 5), linhaCi('Esforço da semana', c.carga, 10), linhaCi('Dor', c.dor, 10, true),
+      linhaCi('Sono', c.sono, 4), linhaCi('Energia', c.energia, 4), linhaCi('Motivação', c.motivacao, 4), linhaCi('Esforço da semana', c.carga, 10), linhaCi('Dor', c.dor, 10, true),
       c.comentario && h('div', { class: 'comentario' }, c.comentario),
       h('div', { class: 'linha entre', style: 'margin-top:12px' }, h('span', { class: 'mudo', style: 'font-size:12px' }, ant ? `Check-in anterior: dor ${ant.dor ?? '—'} (${fmtData(ant.data)})` : ''), h('a', { class: 'acao', href: `#/a/${a.id}/evolucao` }, 'Ver evolução')),
     ] : vazio('Ainda não fez check-in.'));
@@ -2001,7 +2001,7 @@ const larguraGrafico = () => Math.max(300, Math.min(640, (window.innerWidth || 6
 const mostraRotulo = (i, n, W) => { const k = W < 420 ? 3 : W < 560 ? 2 : (n <= 8 ? 1 : 2); return (n - 1 - i) % k === 0; };
 function semanasRecentes(n) { const fim = segunda(hoje()); const out = []; for (let i = n - 1; i >= 0; i--) { const d = new Date(fim + 'T12:00:00'); d.setDate(d.getDate() - 7 * i); out.push(d.toISOString().slice(0, 10)); } return out; }
 // Gráfico de linhas (uma escala só). series: [{nome, cor, traco, valores:[n|null]}]
-function graficoLinhas(semanas, series, { min = 1, max = 5, passos = [1, 2, 3, 4, 5], titulo }) {
+function graficoLinhas(semanas, series, { min = 1, max = 4, passos = [1, 2, 3, 4], titulo }) {
   const W = larguraGrafico(), H = 220, ml = 28, mr = W < 420 ? 78 : 92, mt = 12, mb = 26, iw = W - ml - mr, ih = H - mt - mb;
   const x = (i) => ml + (semanas.length === 1 ? iw / 2 : (i * iw) / (semanas.length - 1)), y = (v) => mt + ih - ((v - min) / (max - min)) * ih;
   const g = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'grafico', role: 'img', 'aria-label': titulo });
@@ -2088,7 +2088,7 @@ function leituraGrafico(svg, W, xs, { y, texto }) {
   return caixa;
 }
 
-function graficoLinha(semanas, valores, { min = 1, max = 5, passos = [1, 2, 3, 4, 5], titulo, nome, cor = '#7A3326' }) {
+function graficoLinha(semanas, valores, { min = 1, max = 4, passos = [1, 2, 3, 4], titulo, nome, cor = '#7A3326' }) {
   return desenhaNoTamanho((W) => {
     const H = ALTURA_GRAF, ml = 24, mr = 12, mt = 10, mb = 28, iw = W - ml - mr, ih = H - mt - mb;
     const x = (i) => ml + (semanas.length === 1 ? iw / 2 : (i * iw) / (semanas.length - 1)), y = (v) => mt + ih - ((v - min) / (max - min)) * ih;
@@ -2184,12 +2184,12 @@ async function secaoEvolucao(a, corpo, quem, metrica = 'sono') {
   const dor14 = chks.filter((c) => c.data >= d14 && c.dor != null).reduce((m, c) => Math.max(m, c.dor), -1);
   const semanasComCheckin = cs.filter((w) => w.length).length;
   const num = (v) => (v == null ? '—' : String(v).replace('.', ','));
-  const METRICAS = { sono: ['Sono', (w) => media(w, 'sono'), 1, 5], energia: ['Energia', (w) => media(w, 'energia'), 1, 5], motivacao: ['Motivação', (w) => media(w, 'motivacao'), 1, 5], bem: ['Bem-estar', null, 1, 5], dor: ['Dor (máxima)', null, 0, 10] };
+  const METRICAS = { sono: ['Sono', (w) => media(w, 'sono'), 1, 4], energia: ['Energia', (w) => media(w, 'energia'), 1, 4], motivacao: ['Motivação', (w) => media(w, 'motivacao'), 1, 4], bem: ['Bem-estar', null, 1, 4], dor: ['Dor (máxima)', null, 0, 10] };
   const [nomeM, fnM, minM, maxM] = METRICAS[metrica];
   const serie = metrica === 'bem' ? bem : metrica === 'dor' ? dorMax : cs.map(fnM);
   const vals = serie.filter((v) => v != null); const mediaM = vals.length ? Math.round((vals.reduce((x, y) => x + y, 0) / vals.length) * 10) / 10 : null;
   // leitura automática curta (só quando há sinal claro)
-  const queda = (arr) => { const v = arr.filter((x) => x != null); return v.length >= 4 && (v[v.length - 1] + v[v.length - 2]) / 2 <= (v[v.length - 3] + v[v.length - 4]) / 2 - 0.7; };
+  const queda = (arr) => { const v = arr.filter((x) => x != null); return v.length >= 4 && (v[v.length - 1] + v[v.length - 2]) / 2 <= (v[v.length - 3] + v[v.length - 4]) / 2 - 0.5; };
   const leituras = [];
   if (queda(cs.map((w) => media(w, 'sono')))) leituras.push('o sono caiu nas duas últimas semanas');
   if (queda(cs.map((w) => media(w, 'motivacao')))) leituras.push('a motivação caiu nas duas últimas semanas');
@@ -2202,14 +2202,14 @@ async function secaoEvolucao(a, corpo, quem, metrica = 'sono') {
   const tabela = h('details', { class: 'tabela-dados' }, h('summary', null, h('span', null, 'Ver os números semana a semana'), h('span', { class: 'mudo', style: 'font-weight:400' }, ` · ${comDados.length} semana${comDados.length === 1 ? '' : 's'} com registro`), icone('chevron', 16)),
     h('div', { class: 'tabela-box' }, comDados.length ? h('table', { class: 'tabela tabela-num' }, h('thead', null, h('tr', null, ['Semana', 'Sono', 'Energia', 'Motivação', 'Dor máx.', 'Treinos'].map((t) => h('th', null, t)))),
       h('tbody', null, comDados.map((i) => h('tr', null, h('td', null, h('strong', null, `${fmtCurta(semanas[i])}`), h('span', { class: 'mudo', style: 'font-size:12px' }, ` a ${fmtCurta(somaDias(semanas[i], 6))}`)),
-        h('td', null, nota5(media(cs[i], 'sono'), 5)), h('td', null, nota5(media(cs[i], 'energia'), 5)), h('td', null, nota5(media(cs[i], 'motivacao'), 5)),
+        h('td', null, nota5(media(cs[i], 'sono'), 4)), h('td', null, nota5(media(cs[i], 'energia'), 4)), h('td', null, nota5(media(cs[i], 'motivacao'), 4)),
         h('td', null, dorMax[i] == null ? h('span', { class: 'mudo' }, '—') : dorMax[i] >= 5 ? h('span', { class: 'nota-n alerta' }, h('i', { class: 'ponto' }), h('b', null, dorMax[i]), '/10') : nota5(dorMax[i], 10)),
         h('td', null, previstos[i] ? h('span', { class: 'nota-n' }, h('b', null, feitos[i]), ` de ${previstos[i]}`) : h('span', { class: 'mudo' }, '—')))))) : vazio('Sem registros nas últimas 12 semanas.')));
   const temporada = linhaTemporada(provas);
   poe(limpa(corpo),
     quem !== 'atleta' && h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Evolução do atleta · últimas 12 semanas')),
     h('div', { class: 'tiles' },
-      tile('Bem-estar médio', num(bemMedio), '/5'),
+      tile('Bem-estar médio', num(bemMedio), '/4'),
       tile('Treinos feitos', ader4 != null ? `${ader4}%` : '—', 'em 4 semanas'),
       tile('Dor máxima', dor14 >= 0 ? String(dor14) : '—', 'em 14 dias', dor14 >= 5),
       tile('Check-ins', String(semanasComCheckin), `/${N}`)),
@@ -2218,7 +2218,7 @@ async function secaoEvolucao(a, corpo, quem, metrica = 'sono') {
           h('div', { class: 'linha entre', style: 'align-items:flex-start;margin-bottom:12px' },
             h('div', null, h('h2', { style: 'margin:0' }, quem === 'atleta' ? 'Como você se sentiu' : 'Como se sentiu'), h('div', { class: 'mudo', style: 'font-size:13px;margin-top:4px' }, `${nomeM} · média ${num(mediaM)} nas ${N} semanas`)),
             dropdown(Object.entries(METRICAS).map(([k, v]) => [k, v[0]]), metrica, (v) => secaoEvolucao(a, corpo, quem, v), { direita: true })),
-          graficoLinha(semanas, serie, { min: minM, max: maxM, passos: maxM === 10 ? [0, 5, 10] : [1, 2, 3, 4, 5], titulo: `${nomeM} por semana`, nome: nomeM })),
+          graficoLinha(semanas, serie, { min: minM, max: maxM, passos: maxM === 10 ? [0, 5, 10] : [1, 2, 3, 4], titulo: `${nomeM} por semana`, nome: nomeM })),
         h('section', null,
           h('div', { style: 'margin-bottom:12px' }, h('h2', { style: 'margin:0' }, 'Treinos feitos'), h('div', { class: 'mudo', style: 'font-size:13px;margin-top:4px' }, ader4 != null ? `${ader4}% nas últimas 4 semanas` : 'Sem planilha com sessões marcadas')),
           graficoTreinos(semanas, feitos, previstos, { titulo: 'Treinos feitos por semana' }))),
@@ -2229,7 +2229,7 @@ async function secaoEvolucao(a, corpo, quem, metrica = 'sono') {
 }
 
 // ---- Visão geral da evolução de todos os atletas (admin): um olhar por pilar e os sinais de falha.
-function miniLinha(vals, cor = '#1F8250', min = 1, max = 5) {
+function miniLinha(vals, cor = '#1F8250', min = 1, max = 4) {
   const W = 84, H = 26, pts = vals.map((v, i) => (v == null ? null : [4 + (i * (W - 8)) / Math.max(1, vals.length - 1), H - 4 - ((v - min) / (max - min)) * (H - 8)]));
   const g = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'mini', role: 'img', 'aria-label': 'Tendência de bem-estar' });
   let d = ''; pts.forEach((p, i) => { if (!p) return; d += (d && pts[i - 1] ? ' L' : ' M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); });
@@ -3058,7 +3058,7 @@ async function secaoCheckins(a, corpo, podeEnviar) {
     const coment = h('textarea', { name: 'comentario', rows: 3, placeholder: 'Como foi a semana? Algo mudou na rotina, no corpo, na cabeça?' });
     const f = h('form', { class: 'ci-form' },
       h('p', { class: 'mudo', style: 'margin:-16px 0 28px' }, 'Leva 1 minuto. Sua equipe usa isso para ajustar o plano.'),
-      h('div', { class: 'ci-linha3' }, escala('sono', 1, 5, 'Sono', '1 péssimo · 5 excelente'), escala('energia', 1, 5, 'Energia', '1 esgotado · 5 cheio de energia'), escala('motivacao', 1, 5, 'Motivação', '1 zero · 5 máxima')),
+      h('div', { class: 'ci-linha3' }, escala('sono', 1, 4, 'Sono', '1 péssimo · 4 excelente'), escala('energia', 1, 4, 'Energia', '1 esgotado · 4 cheio de energia'), escala('motivacao', 1, 4, 'Motivação', '1 zero · 4 máxima')),
       escala('carga', 1, 10, 'Esforço da semana', '1 muito leve · 10 máximo'),
       escala('dor', 0, 10, 'Dor ou desconforto', '0 nenhuma · 10 impede de treinar'),
       h('div', { class: 'campo fixo', style: 'margin-top:8px' }, coment, h('label', null, 'Comentário (opcional)')),
@@ -3086,7 +3086,7 @@ async function secaoCheckins(a, corpo, podeEnviar) {
       h('a', { class: 'acao', href: podeEnviar ? '#/eu/evolucao' : `#/a/${a.id}/evolucao` }, 'Ver evolução')),
     h('div', { class: 'rolar' }, h('table', { class: 'tabela com-rotulos checkins' },
       h('thead', null, h('tr', null, ['Semana', 'Sono', 'Energia', 'Motivação', 'Esforço', 'Dor', 'Comentário'].map((t) => h('th', null, t)))),
-      h('tbody', null, lista.map((c) => h('tr', null, h('td', null, h('strong', null, fmtCurta(c.data))), h('td', null, nota(c.sono, 5)), h('td', null, nota(c.energia, 5)), h('td', null, nota(c.motivacao, 5)), h('td', null, nota(c.carga, 10)),
+      h('tbody', null, lista.map((c) => h('tr', null, h('td', null, h('strong', null, fmtCurta(c.data))), h('td', null, nota(c.sono, 4)), h('td', null, nota(c.energia, 4)), h('td', null, nota(c.motivacao, 4)), h('td', null, nota(c.carga, 10)),
         h('td', null, (c.dor ?? 0) >= 5 ? h('span', { class: 'nota-n alerta' }, h('i', { class: 'ponto' }), h('b', null, c.dor), '/10') : nota(c.dor, 10)), h('td', { class: 'pre coment' }, c.comentario || '—')))))));
   rotulaTabelas(corpo);
 }
@@ -3148,7 +3148,7 @@ async function profInicio() {
     }
     if (areas.includes('sono')) {
       const v = chk14.filter((r) => r.atleta_id === x.a.id && r.sono != null).map((r) => r.sono);
-      if (v.length) { x.sono = v.reduce((a1, b1) => a1 + b1, 0) / v.length; if (x.sono <= 2.5) extra.push(['alerta', `sono médio ${x.sono.toFixed(1).replace('.', ',')}`]); }
+      if (v.length) { x.sono = v.reduce((a1, b1) => a1 + b1, 0) / v.length; if (x.sono <= 2) extra.push(['alerta', `sono médio ${x.sono.toFixed(1).replace('.', ',')}`]); }
     }
     if (!meusRels.some((r) => r.atleta_id === x.a.id)) extra.push(['info', 'sem relatório seu em 30 dias']);
     x.sinais = [...x.sinais, ...extra];
@@ -3165,7 +3165,7 @@ async function profInicio() {
   const semRel = dados.filter((x) => x.sinais.some((s2) => s2[1] === 'sem relatório seu em 30 dias')).length;
   const tileArea = areas.includes('fisio') ? (() => { const c = dados.filter((x) => x.exerc && x.exerc.alvo); return tile('Exercícios em dia', c.filter((x) => x.exerc.n >= x.exerc.alvo).length, `/${c.length}`); })()
     : areas.includes('nutri') ? (() => { const m = media(dados.map((x) => x.alim).filter((v) => v != null)); return tile('Refeições (14 d)', m != null ? `${Math.round(m)}%` : null); })()
-    : areas.includes('sono') ? (() => { const m = media(dados.map((x) => x.sono).filter((v) => v != null)); return tile('Sono médio (14 d)', m != null ? m.toFixed(1).replace('.', ',') : null, m != null ? '/5' : null, m != null && m <= 2.5); })()
+    : areas.includes('sono') ? (() => { const m = media(dados.map((x) => x.sono).filter((v) => v != null)); return tile('Sono médio (14 d)', m != null ? m.toFixed(1).replace('.', ',') : null, m != null ? '/4' : null, m != null && m <= 2); })()
     : (() => { const m = media(dados.map((x) => x.ader).filter((v) => v != null)); return tile('Treinos (4 sem.)', m != null ? `${Math.round(m)}%` : null); })();
   const linhaAtleta = (x, compacta) => {
     const dias = x.prox ? Math.round((new Date(x.prox.data + 'T12:00:00') - new Date(hoje() + 'T12:00:00')) / 864e5) : null;
