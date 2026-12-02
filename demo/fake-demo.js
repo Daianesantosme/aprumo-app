@@ -251,6 +251,7 @@ const client = {
   rpc: async (nome, args = {}) => {
     const { p_atleta, p_evento } = args;
     if (nome === 'direitos') return { data: direitosDe(p_atleta), error: null };
+    if (nome === 'link_agenda') { if (!DB.__agenda || args.p_novo) DB.__agenda = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join(''); return { data: DB.__agenda, error: null }; }
     if (nome === 'parceiro_painel') return { data: DB.parceiros_atleta.filter((x) => x.parceiro_id === uid && x.ativo).map((x) => ({ atleta_id: x.atleta_id, nome: atletaDe(x.atleta_id)?.nome, resumo: x.resumo, provas: DB.provas.filter((p) => p.atleta_id === x.atleta_id && p.data >= hojeISO) })), error: null };
     if (nome === 'vagas_restantes') { const e = DB.eventos.find((x) => x.id === p_evento); return { data: e?.vagas ? e.vagas - DB.inscricoes.filter((i) => i.evento_id === p_evento && i.status === 'confirmado').length : null, error: null }; }
     if (nome === 'lista_inscritos') return { data: DB.inscricoes.filter((i) => i.evento_id === p_evento).map((i) => ({ ...i, nome: atletaDe(i.atleta_id)?.nome })), error: null };

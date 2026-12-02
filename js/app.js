@@ -4213,6 +4213,49 @@ function baixarAgenda(nomeArquivo, eventos) {
   const a = h('a', { href: url, download: nomeArquivo }); document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
+// Agenda sincronizada por link (função `agenda` + migração 043). Ligar depois de publicar: ver supabase/functions/agenda/LEIAME.md
+const AGENDA_SYNC_LIGADO = false;
+const agendaSync = () => AGENDA_SYNC_LIGADO || (modoDev() && !demoManual());
+function blocoSyncAgenda() {
+  const corpo = h('div', { class: 'ag-sync-corpo' });
+  const urls = (t) => {
+    const https = `${SUPABASE_URL}/functions/v1/agenda?t=${t}`;
+    const webcal = https.replace(/^https:/, 'webcal:');
+    return { https, webcal, google: 'https://calendar.google.com/calendar/render?cid=' + encodeURIComponent(webcal) };
+  };
+  const mostra = (t) => {
+    const u = urls(t);
+    const copiar = h('button', { type: 'button', class: 'leve mini', onclick: async () => {
+      try { await navigator.clipboard.writeText(u.https); toast('Link copiado.'); } catch (_) { campo.select(); toast('Selecionei o link: copie com Ctrl+C.'); }
+    } }, 'Copiar link');
+    const campo = h('input', { class: 'ag-link', value: u.https, readonly: true, 'aria-label': 'Link da sua agenda', onfocus: (e) => e.target.select() });
+    const trocar = h('button', { type: 'button', class: 'leve mini', onclick: async () => {
+      if (!(await confirma('Trocar o link da agenda? O link antigo para de funcionar e você vai precisar adicionar o novo de novo.', { ok: 'Trocar link' }))) return;
+      const { data, error } = await sb.rpc('link_agenda', { p_novo: true });
+      if (error) return toast(traduzErro(error.message), true);
+      mostra(data); toast('Link trocado.');
+    } }, 'Trocar link');
+    poe(limpa(corpo),
+      h('div', { class: 'ag-sync-bts' },
+        h('a', { class: 'botao', href: u.google, target: '_blank', rel: 'noopener' }, icone('calendar', 16), 'Adicionar ao Google Agenda'),
+        h('a', { class: 'botao sec', href: u.webcal }, 'iPhone ou Outlook')),
+      h('div', { class: 'ag-link-linha' }, campo, copiar),
+      h('p', { class: 'mudo ag-sync-nota' }, 'O Google confere o link a cada poucas horas; no iPhone você escolhe de quanto em quanto tempo. O link é só seu: quem tiver ele vê as suas datas. ', trocar));
+  };
+  const gerar = h('button', { type: 'button', onclick: async () => {
+    gerar.disabled = true;
+    const { data, error } = await sb.rpc('link_agenda', {});
+    gerar.disabled = false;
+    if (error) return toast(traduzErro(error.message), true);
+    mostra(data);
+  } }, icone('calendar', 16), 'Sincronizar com a minha agenda');
+  poe(corpo, gerar);
+  return h('div', { class: 'ag-sync' },
+    h('div', { class: 'ag-sync-tit' }, h('strong', null, 'Sincronizar sempre'), h('span', { class: 'chip' }, 'automático')),
+    h('p', { class: 'mudo' }, 'Adicione uma vez. Provas, coletivos e treinos novos aparecem e se atualizam sozinhos na sua agenda.'),
+    corpo);
+}
+
 // janela: o que vai para a agenda e como importar
 function levarParaAgenda(atl, provas, eventos, sessoes) {
   const evProva = (p) => ({ uid: 'prova-' + p.id, data: p.data, titulo: p.nome.trim(), local: p.local,
@@ -4236,7 +4279,9 @@ function levarParaAgenda(atl, provas, eventos, sessoes) {
   };
   const caixa = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ag-tit' },
     h('h2', { id: 'ag-tit' }, 'Levar para a sua agenda'),
-    h('p', { class: 'mudo' }, 'Baixe um arquivo com as próximas datas e importe no Google Agenda, no iPhone ou no Outlook.'),
+    agendaSync() && blocoSyncAgenda(),
+    agendaSync() && h('h3', { class: 'ag-ou' }, 'Ou baixe um arquivo, uma vez'),
+    h('p', { class: 'mudo' }, agendaSync() ? 'Leva as próximas datas de agora. Mudou algo no app? Baixe de novo.' : 'Baixe um arquivo com as próximas datas e importe no Google Agenda, no iPhone ou no Outlook.'),
     h('div', { class: 'ag-ops' }, op('provas', 'Minhas provas', nP, nP === 1 ? 'prova' : 'provas'), op('coletivos', 'Coletivos em que estou inscrito', nC, nC === 1 ? 'coletivo' : 'coletivos'), op('treinos', 'Treinos já lançados', nT, nT === 1 ? 'treino' : 'treinos')),
     h('ol', { class: 'ag-passos mudo' },
       h('li', null, 'Toque em Baixar arquivo.'),

@@ -1978,3 +1978,20 @@ main#app:has(> div > .vazio-tela):not(:has(> div > .vazio-tela ~ :not(:empty), >
 .auto-salvo.ok::before { background: var(--verde); }
 .auto-salvo.erro { color: var(--alerta); }
 .auto-salvo.erro::before { background: var(--alerta); }
+
+/* agenda sincronizada por link */
+.ag-sync { margin: 16px 0 8px; padding: 16px; border-radius: 16px; background: var(--fundo); }
+.ag-sync-tit { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.ag-sync-tit .chip { background: #E9F2EC; color: #24563E; }
+.ag-sync > .mudo { margin: 4px 0 12px; font-size: 14px; }
+.ag-sync-bts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ag-link-linha { display: flex; gap: 8px; margin-top: 12px; }
+.ag-link { flex: 1; min-width: 0; height: 36px !important; padding: 0 12px !important; font-size: 13px !important; background: #fff; border-radius: 999px; color: var(--cinza); }
+.ag-sync-nota { margin: 12px 0 0; font-size: 13px; line-height: 1.5; }
+.ag-sync-nota .leve.mini { height: 28px; padding: 0 12px; margin-top: 4px; }
+.ag-ou { margin: 20px 0 4px; font-family: inherit; font-size: 15px; font-weight: 600; }
+.modal:has(.ag-sync) { width: min(520px, 100%); max-height: calc(100vh - 48px); overflow-y: auto; }
+.ag-sync button.leve { background: #fff; }
+.ag-sync button.leve:hover { background: #EEE8DF; }
+/* dois botões: lado a lado com a mesma largura; quando quebram, cada um ocupa a linha toda */
+.ag-sync-bts > * { flex: 1 1 220px; }
