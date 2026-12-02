@@ -1415,7 +1415,7 @@ function camposFicha() {
 
 // Abas da ficha: as cinco principais no segmentado; o resto num dropdown "Mais" (nunca dois segmentados).
 const ABAS_FICHA = [['visao', 'Visão geral'], ['evolucao', 'Evolução'], ['avaliacao', 'Avaliação física'], ['checkins', 'Check-ins'], ['treino', 'Treino'], ['provas', 'Provas']];
-const ABAS_FICHA_MAIS = [['ficha', 'Ficha'], ['relatorios', 'Relatórios'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['plano', 'Planejamento'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['briefings', 'Direcionamento da equipe'], ['perfil', 'Perfil (Eneagrama)'], ['documentos', 'Documentos']];
+const ABAS_FICHA_MAIS = [['ficha', 'Ficha'], ['fisio_aval', 'Avaliação fisioterapêutica'], ['relatorios', 'Relatórios'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['plano', 'Planejamento'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['briefings', 'Direcionamento da equipe'], ['perfil', 'Perfil (Eneagrama)'], ['documentos', 'Documentos']];
 // Menus suspensos fecham com um clique fora
 document.addEventListener('click', (e) => { if (!e.target.closest('.mais-wrap, #barra-baixo, .menu-escuro')) document.querySelectorAll('.menu-escuro, .mais-menu').forEach((m) => { m.hidden = true; m._wrap?.classList.remove('aberto'); }); });
 function abasComMais(principais, mais, atual, base) {
@@ -1461,6 +1461,7 @@ async function adminAtleta(id, aba) {
     diagnostico: () => adminDiagnostico(a, corpo),
     servicos: () => adminServicos(a, corpo),
     avaliacao: () => secaoAvaliacoes(a, corpo, true),
+    fisio_aval: () => secaoAvaliacaoFisio(a, corpo),
     prescricoes: () => secaoPrescricoes(a, corpo),
     alimentacao: () => secaoPrescricoes(a, corpo, 'nutri'),
     exercicios: () => secaoPrescricoes(a, corpo, 'fisio'),
@@ -2169,7 +2170,7 @@ function linhaTemporada(provas) {
 const EVO_POR_AREA = {
   sono: { metricas: ['sono', 'energia'], treinos: true, fisica: false, tabela: false },
   nutri: { metricas: ['energia', 'bem'], treinos: true, fisica: true, tabela: false },
-  fisio: { metricas: ['dor', 'bem'], treinos: true, fisica: false, tabela: false },
+  fisio: { metricas: ['dor', 'bem'], treinos: true, fisica: true, tabela: false },
   recuperacao: { metricas: ['dor', 'bem'], treinos: true, fisica: false, tabela: false },
 };
 function recorteEvolucao() {
@@ -2186,6 +2187,7 @@ async function secaoEvolucao(a, corpo, quem, metrica) {
     q(sb.from('sessoes_treino').select('data,feito,tipo').eq('atleta_id', a.id).gte('data', desde).lte('data', hoje())).then((l) => l.filter((r) => r.tipo !== 'descanso' && (r.data < hoje() || r.feito != null))),
     q(sb.from('provas').select('nome,data,prioridade,funcao,resultado,distancia_km,altimetria_m').eq('atleta_id', a.id)),
   ]);
+  const forca = ver && !ver.metricas.includes('dor') ? null : await blocoForca(a);
   const fisica = ver && !ver.fisica ? null : await blocoEvolucaoFisica(a); if (fisica) fisica.style.cssText = 'margin-top:40px;padding-top:32px;border-top:1px solid var(--linha);border-bottom:0';
   const porSemana = (lista) => semanas.map((sm) => lista.filter((r) => segunda(r.data) === sm));
   const media = (arr, k) => { const v = arr.map((r) => r[k]).filter((n) => n != null); return v.length ? Math.round((v.reduce((x, y) => x + y, 0) / v.length) * 10) / 10 : null; };
@@ -2244,6 +2246,7 @@ async function secaoEvolucao(a, corpo, quem, metrica) {
     semDados && h('p', { class: 'mudo', style: 'margin:16px 0 0;font-size:13px' }, quem === 'atleta' ? 'Os gráficos se preenchem a partir dos seus primeiros check-ins e treinos registrados.' : 'Ainda sem check-ins ou treinos registrados nas últimas 12 semanas.'),
     leituras.length > 0 && h('div', { class: 'comentario', style: 'margin-top:24px' }, leituras.join(', e ').replace(/^./, (c) => c.toUpperCase()) + '.' + (quem === 'atleta' ? ' Vale contar para a equipe no próximo check-in.' : '')),
     fisica,
+    forca,
     temporada && h('section', { class: 'bloco', style: 'margin-top:40px;padding-top:32px;border-top:1px solid var(--linha);border-bottom:0' }, h('h2', null, 'Linha da temporada'), temporada),
     !semDados && (!ver || ver.tabela) && h('div', { style: 'margin-top:24px' }, tabela));
 }
@@ -3220,13 +3223,13 @@ async function profInicio() {
 // Abas que cada área de profissional vê na ficha do atleta. Vale o que está marcado em
 // "Áreas que atende" no cadastro de equipe: as abas se somam entre as áreas da pessoa e nada é liberado por padrão.
 // Planejamento completo e Evolução ficam só com a Daiane.
-const TODAS_ABAS_PROF = [['visao', 'Visão geral'], ['evolucao', 'Evolução'], ['plano', 'Planejamento'], ['perfil', 'Perfil (Eneagrama)'], ['briefings', 'Direcionamento da equipe'], ['laudos', 'Laudos e análise'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['treino', 'Planilha de treino'], ['relatorios', 'Relatórios'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']];
+const TODAS_ABAS_PROF = [['visao', 'Visão geral'], ['evolucao', 'Evolução'], ['fisio_aval', 'Avaliação fisioterapêutica'], ['plano', 'Planejamento'], ['perfil', 'Perfil (Eneagrama)'], ['briefings', 'Direcionamento da equipe'], ['laudos', 'Laudos e análise'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['treino', 'Planilha de treino'], ['relatorios', 'Relatórios'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']];
 const ABAS_POR_AREA = {
   sono: ['visao', 'evolucao', 'laudos', 'mural', 'historia', 'relatorios', 'provas', 'checkins'],
-  fisio: ['visao', 'evolucao', 'mural', 'historia', 'relatorios', 'provas', 'avaliacao', 'exercicios', 'documentos', 'checkins'],
-  recuperacao: ['visao', 'evolucao', 'mural', 'relatorios', 'provas', 'checkins'],
+  fisio: ['visao', 'evolucao', 'fisio_aval', 'mural', 'historia', 'relatorios', 'provas', 'exercicios', 'documentos', 'checkins'],
+  recuperacao: ['visao', 'evolucao', 'fisio_aval', 'mural', 'relatorios', 'provas', 'checkins'],
   nutri: ['visao', 'evolucao', 'mural', 'historia', 'relatorios', 'provas', 'avaliacao', 'alimentacao', 'documentos', 'checkins'],
-  treino: ['visao', 'evolucao', 'mural', 'historia', 'treino', 'relatorios', 'provas', 'avaliacao', 'exercicios', 'checkins'],
+  treino: ['visao', 'evolucao', 'fisio_aval', 'mural', 'historia', 'treino', 'relatorios', 'provas', 'avaliacao', 'exercicios', 'checkins'],
   planejamento: ['visao', 'evolucao', 'plano', 'provas', 'briefings', 'mural', 'historia', 'relatorios', 'checkins'],
   mentoria: ['visao', 'evolucao', 'mural', 'historia', 'relatorios', 'provas', 'checkins'],
   perfil: ['visao', 'perfil', 'briefings', 'mural', 'historia', 'relatorios'],
@@ -3527,10 +3530,11 @@ async function profAtleta(id, aba) {
   if (mesmo) [...$app.children].forEach((x) => { if (x !== corpo) x.classList.add('sem-entrada'); });
   if (!abasProfissional().some(([k]) => k === aba)) aba = 'visao';
   if (aba === 'laudos') return secaoLaudos(a, corpo, 'sono');
+  if (aba === 'fisio_aval') return secaoAvaliacaoFisio(a, corpo);
   if (aba === 'prescricoes') return secaoPrescricoes(a, corpo);
   if (aba === 'alimentacao') return secaoPrescricoes(a, corpo, 'nutri');
   if (aba === 'exercicios') return secaoPrescricoes(a, corpo, 'fisio');
-  if (aba === 'avaliacao') return secaoAvaliacoes(a, corpo, minhasAreas().some((x) => ['nutri', 'fisio'].includes(x)));
+  if (aba === 'avaliacao') return secaoAvaliacoes(a, corpo, minhasAreas().some((x) => ['nutri', 'treino'].includes(x)));
   if (aba === 'mural') return secaoMural(a, corpo);
   if (aba === 'evolucao') return secaoEvolucao(a, corpo, 'equipe');
   if (aba === 'historia') return secaoHistoria(a, corpo, false);
@@ -3561,7 +3565,8 @@ async function profAtleta(id, aba) {
     prox && prox !== alvo ? ` Próxima prova: ${prox.nome} em ${dias(prox.data)} dias.` : '');
   const info = (rot, val) => val && h('div', { style: 'margin-bottom:.6rem' }, h('div', { class: 'mudo', style: 'font-size:.8rem;font-weight:600' }, rot), h('div', { class: 'pre' }, val));
   const avisoCiclo = await avisoCicloTreino(a);
-  poe(limpa(corpo), fichaPdf, avisoCiclo,
+  const fisioCard = minhasAreas().some((x) => ['treino', 'recuperacao'].includes(x)) ? await cartaoFisio(a) : null;
+  poe(limpa(corpo), fichaPdf, avisoCiclo, fisioCard,
     h('div', { class: 'card' }, h('h2', null, 'Direcionamento para o seu atendimento'),
       contextoTemporada,
       bs.filter((b) => b.conteudo || (b.campos && Object.keys(b.campos).length)).length
@@ -5569,12 +5574,144 @@ async function secaoCiclo(a, box) {
     edita && h('details', { style: 'margin-top:14px' }, h('summary', { class: 'mudo', style: 'cursor:pointer' }, 'Configurações do ciclo e autorização'), formPerfil(recarrega))));
 }
 
+// ── Avaliação fisioterapêutica (047, pedido da Daiane em 02/12/2026) ──────────────────────
+// O fisioterapeuta registra a avaliação e o laudo: queixa, dor, achados, força por perna (assimetria),
+// hipótese, conduta, liberação para treino, restrições e reavaliação. Comentário para atleta e equipe.
+const FORCA_TESTES = [['Panturrilha unilateral até a falha', 'reps'], ['Agachamento búlgaro', 'reps'], ['Ponte unilateral', 'reps'], ['Prancha lateral', 's'], ['Salto unipodal em distância', 'cm']];
+const LIBERACAO = { liberado: ['Liberado para treinar', 'var(--verde)'], restricoes: ['Liberado com restrições', '#D9822B'], nao_liberado: ['Não liberado', '#B3261E'] };
+const TIPOS_AVAL_FISIO = { avaliacao: 'Avaliação', reavaliacao: 'Reavaliação', liberacao: 'Liberação' };
+const assimetria = (d, e) => { const a = Number(d), b = Number(e); return a > 0 && b > 0 ? Math.round((Math.abs(a - b) / Math.max(a, b)) * 100) : null; };
+const podeVerFisioAval = () => S.perfil.papel === 'admin' || S.perfil.papel === 'atleta' || minhasAreas().some((x) => ['fisio', 'treino', 'recuperacao', 'planejamento', 'mentoria'].includes(x));
+const podeEditarFisio = () => S.perfil.papel === 'admin' || minhasAreas().includes('fisio');
+
+function tabelaForca(forca, anterior) {
+  const linhas = (forca || []).filter((f) => f.teste && (f.dir != null || f.esq != null));
+  if (!linhas.length) return null;
+  const ant = (t) => (anterior?.forca || []).find((f) => f.teste === t);
+  const fmt = (v) => v == null || v === '' ? '—' : String(v).replace('.', ',');
+  return h('table', { class: 'tabela forca-tab' },
+    h('thead', null, h('tr', null, ['Teste', 'Direita', 'Esquerda', 'Diferença entre pernas', anterior ? 'Desde a anterior' : null].filter(Boolean).map((t) => h('th', null, t)))),
+    h('tbody', null, linhas.map((f) => {
+      const as = assimetria(f.dir, f.esq), p = ant(f.teste);
+      const delta = p ? [['D', f.dir, p.dir], ['E', f.esq, p.esq]].filter(([, x, y]) => x != null && y != null && x !== '' && y !== '').map(([l, x, y]) => `${l} ${Number(x) - Number(y) >= 0 ? '+' : ''}${fmt(Math.round((Number(x) - Number(y)) * 10) / 10)}`).join(' · ') : null;
+      return h('tr', null, h('td', null, h('strong', null, f.teste), h('span', { class: 'mudo', style: 'font-size:12px' }, f.un ? ` (${f.un})` : '')), h('td', null, fmt(f.dir)), h('td', null, fmt(f.esq)),
+        h('td', null, as == null ? '—' : h('span', { class: as > 10 ? 'nota-n alerta' : 'nota-n' }, as > 10 && h('i', { class: 'ponto' }), `${as}%`)),
+        anterior ? h('td', { class: 'mudo' }, delta || '—') : null);
+    })),
+    h('caption', { class: 'mudo', style: 'caption-side:bottom;text-align:left;font-size:12px;padding-top:6px' }, 'Diferença acima de 10% entre as pernas fica marcada.'));
+}
+
+function chipLiberacao(av) {
+  if (!av?.liberacao) return null;
+  const [rot, cor] = LIBERACAO[av.liberacao];
+  return h('span', { class: 'chip-lib', style: `--cor:${cor}` }, h('i'), rot);
+}
+
+function painelFisio(a, av, { anterior, doc, notas, podeEditar, editar, recarregar, compacto }) {
+  const ehAtleta = S.perfil.papel === 'atleta';
+  const campo = (rot, txt) => txt && h('div', { class: 'brief-item' }, h('div', { class: 'brief-rot' }, rot), h('div', { class: 'pre' }, txt));
+  const dor = [av.dor_local, av.dor_nivel != null && `${av.dor_nivel}/10`, av.dor_piora && `piora: ${av.dor_piora}`].filter(Boolean).join(' · ');
+  return h('div', { class: 'card fisio-bloco' },
+    h('div', { class: 'linha entre', style: 'align-items:flex-start' },
+      h('div', null, h('h2', { style: 'margin:0' }, compacto ? 'Fisioterapia' : `${TIPOS_AVAL_FISIO[av.tipo] || 'Avaliação'} fisioterapêutica`),
+        h('div', { class: 'mudo', style: 'font-size:13px;margin-top:4px' }, [fmtData(av.data), av.autor_nome && `por ${av.autor_nome}`].filter(Boolean).join(' · '))),
+      h('div', { class: 'linha', style: 'gap:10px' }, doc && h('button', { class: 'sec mini', onclick: () => abrirDocPresc(doc)() }, icone('file', 16), ' Abrir laudo (PDF)'),
+        podeEditar && editar && h('button', { class: 'leve mini', onclick: editar }, 'Editar'))),
+    h('div', { class: 'lib-linha' }, chipLiberacao(av), av.reavaliar_em && h('span', { class: 'mudo', style: 'font-size:13px' }, `Reavaliação: ${fmtData(av.reavaliar_em)}`)),
+    av.restricoes && h('div', { class: 'comentario', style: 'margin:10px 0' }, h('strong', null, 'Restrições: '), av.restricoes),
+    blocoNotas(a, 'avaliacao_fisio', av.id, notas, { podeEditar, ehAtleta, aoSalvar: recarregar }),
+    !compacto && h('div', { class: 'brief-grade', style: 'margin-top:12px' }, campo('Queixa principal', av.queixa), campo('Dor', dor), campo('Histórico de lesões', av.historico), campo('Achados nos testes', av.achados), campo('Hipótese funcional', av.hipotese), campo('Conduta e plano', av.conduta)),
+    !compacto && tabelaForca(av.forca, anterior) && [h('h3', { class: 'presc-sub' }, 'Testes de força'), tabelaForca(av.forca, anterior)],
+    compacto && h('a', { class: 'acao', style: 'font-size:13px', href: ehAtleta ? '#/eu/avaliacao' : `#/a/${a.id}/fisio_aval` }, ehAtleta ? '' : 'Ver a avaliação completa'));
+}
+
+function formAvalFisio(a, box, av, recarregar) {
+  const novo = !av, v0 = av || { data: hoje(), tipo: 'avaliacao', forca: FORCA_TESTES.map(([teste, un]) => ({ teste, un })) };
+  const linhasF = h('div', { class: 'forca-ed' });
+  const addF = (f = {}) => {
+    const t = h('input', { value: f.teste || '', placeholder: 'Teste' }), d = h('input', { type: 'number', step: 'any', value: f.dir ?? '', placeholder: 'Direita' }),
+      e = h('input', { type: 'number', step: 'any', value: f.esq ?? '', placeholder: 'Esquerda' }), u = h('input', { value: f.un || '', placeholder: 'Unidade' });
+    const row = h('div', { class: 'presc-linha' }, t, d, e, u, h('button', { type: 'button', class: 'icone-bt perigo-ic', 'aria-label': 'Tirar teste', onclick: () => row.remove() }, icone('x', 16)));
+    row.ler = () => ({ teste: t.value.trim(), dir: d.value === '' ? null : Number(d.value), esq: e.value === '' ? null : Number(e.value), un: u.value.trim() });
+    linhasF.append(row);
+  };
+  (v0.forca?.length ? v0.forca : FORCA_TESTES.map(([teste, un]) => ({ teste, un }))).forEach(addF);
+  const arq = h('input', { type: 'file', accept: 'application/pdf,image/*' });
+  const f = formulario([
+    { k: 'data', label: 'Data', tipo: 'date', req: true }, { k: 'tipo', label: 'Tipo', tipo: 'select', vazio: false, opcoes: Object.entries(TIPOS_AVAL_FISIO) },
+    { k: 'liberacao', label: 'Liberação para treino', tipo: 'select', opcoes: Object.entries(LIBERACAO).map(([k, [l]]) => [k, l]) },
+    { k: 'reavaliar_em', label: 'Próxima reavaliação', tipo: 'date' },
+    { k: 'restricoes', label: 'Restrições (o que o treino precisa respeitar)', tipo: 'textarea', linhas: 2, ph: 'Ex.: sem descida técnica por 3 semanas; longão até 15 km; sem tiros em ladeira.' },
+    { k: 'queixa', label: 'Queixa principal', tipo: 'textarea', linhas: 2 },
+    { k: 'dor_local', label: 'Dor: local' }, { k: 'dor_nivel', label: 'Dor: nível (0 a 10)', tipo: 'number' }, { k: 'dor_piora', label: 'Dor: o que piora' },
+    { k: 'historico', label: 'Histórico de lesões e tratamentos', tipo: 'textarea', linhas: 2 },
+    { k: 'achados', label: 'Achados nos testes (mobilidade, testes especiais, padrão de movimento)', tipo: 'textarea', linhas: 3 },
+    { k: 'hipotese', label: 'Hipótese funcional', tipo: 'textarea', linhas: 2 },
+    { k: 'conduta', label: 'Conduta e plano (sessões, exercícios, frequência)', tipo: 'textarea', linhas: 3 },
+  ], v0, async (v) => {
+    if (v.dor_nivel != null && (v.dor_nivel < 0 || v.dor_nivel > 10)) return toast('Dor de 0 a 10.', true);
+    let documento_id = av?.documento_id || null;
+    const file = arq.files[0];
+    if (file) {
+      const caminho = await enviarArquivo(a.id, file); if (!caminho) return;
+      const d = await q(sb.from('documentos').insert({ atleta_id: a.id, titulo: `Avaliação fisioterapêutica ${fmtData(v.data)}`, tipo: 'laudo', area: 'fisio', caminho, visivel_atleta: true, visivel_equipe: true }).select().single());
+      documento_id = d.id;
+    }
+    const reg = { ...v, forca: [...linhasF.children].map((r) => r.ler()).filter((x) => x.teste && (x.dir != null || x.esq != null)), documento_id };
+    await q(novo ? sb.from('avaliacoes_fisio').insert({ atleta_id: a.id, ...reg }) : sb.from('avaliacoes_fisio').update(reg).eq('id', av.id));
+    toast(novo ? 'Avaliação registrada.' : 'Avaliação salva.'); recarregar();
+  }, novo ? 'Registrar avaliação' : 'Salvar', h('button', { type: 'button', class: 'leve', onclick: () => limpa(box) }, 'Cancelar'));
+  f.querySelector('.acoes').before(h('div', { class: 'cheio' }, h('h3', { class: 'presc-sub' }, 'Testes de força (por perna)'),
+    h('p', { class: 'mudo', style: 'font-size:13px' }, 'Repita os mesmos testes nas reavaliações: assim o app mostra a evolução e a diferença entre as pernas.'), linhasF,
+    h('button', { type: 'button', class: 'leve mini', onclick: () => addF() }, '+ teste'),
+    h('h3', { class: 'presc-sub' }, 'Laudo em PDF (opcional)'), h('div', { class: 'presc-anexo' }, icone('file', 20), h('div', null, h('strong', null, av?.documento_id ? 'Trocar o arquivo' : 'Anexar o laudo'), h('span', { class: 'mudo', style: 'font-size:13px' }, 'PDF ou imagem, até 20 MB.')), arq)));
+  poe(limpa(box), h('div', { class: 'card novo-rel' }, h('h2', null, novo ? 'Nova avaliação fisioterapêutica' : 'Editar avaliação'), f));
+  box.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+}
+
+async function secaoAvaliacaoFisio(a, corpo) {
+  const lista = (await q(sb.from('avaliacoes_fisio').select('*').eq('atleta_id', a.id).order('data', { ascending: false }))).sort((x, y) => y.data.localeCompare(x.data));
+  const docIds = lista.map((x) => x.documento_id).filter(Boolean);
+  const [docs, notas] = await Promise.all([docIds.length ? q(sb.from('documentos').select('id,caminho,link').in('id', docIds)) : [], carregaNotas(a.id)]);
+  const recarregar = () => secaoAvaliacaoFisio(a, corpo), pode = podeEditarFisio(), caixa = h('div');
+  limpa(corpo);
+  poe(corpo, h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Avaliação fisioterapêutica'),
+    pode && h('button', { class: 'criar mini-criar', onclick: () => formAvalFisio(a, caixa, null, recarregar) }, icone('plus', 16), 'Nova avaliação')), caixa);
+  if (!lista.length) return poe(corpo, vazio(pode ? 'Registre a primeira avaliação: queixa, testes, força por perna, liberação para treino e o laudo em PDF.' : 'O fisioterapeuta ainda não registrou avaliação.', { icone: 'clipboard', titulo: 'Sem avaliação fisioterapêutica' }));
+  const [ult, ...antigas] = lista;
+  poe(corpo, painelFisio(a, ult, { anterior: antigas[0], doc: docs.find((d) => d.id === ult.documento_id), notas, podeEditar: pode, editar: () => formAvalFisio(a, caixa, ult, recarregar), recarregar }));
+  if (antigas.length) poe(corpo, h('details', { class: 'guia', style: 'margin-top:12px' }, h('summary', null, `Avaliações anteriores (${antigas.length})`),
+    antigas.map((av, i) => painelFisio(a, av, { anterior: antigas[i + 1], doc: docs.find((d) => d.id === av.documento_id), notas, podeEditar: pode, editar: () => formAvalFisio(a, caixa, av, recarregar), recarregar }))));
+}
+
+// Resumo do fisio (liberação e comentário) para a Avaliação física do atleta e a Visão geral da equipe.
+async function cartaoFisio(a) {
+  if (!podeVerFisioAval()) return null;
+  const ult = (await q(sb.from('avaliacoes_fisio').select('*').eq('atleta_id', a.id).order('data', { ascending: false }))).sort((x, y) => y.data.localeCompare(x.data))[0];
+  if (!ult) return null;
+  const doc = ult.documento_id ? (await q(sb.from('documentos').select('id,caminho,link').eq('id', ult.documento_id)))[0] : null;
+  const notas = await carregaNotas(a.id);
+  return painelFisio(a, ult, { doc, notas, podeEditar: false, compacto: true });
+}
+
+// Força na Evolução: último teste de cada um, com a diferença entre pernas e a variação desde o primeiro.
+async function blocoForca(a) {
+  const lista = (await q(sb.from('avaliacoes_fisio').select('data,forca').eq('atleta_id', a.id).order('data'))).sort((x, y) => x.data.localeCompare(y.data));
+  const com = lista.filter((x) => (x.forca || []).some((f) => f.dir != null || f.esq != null));
+  if (!com.length) return null;
+  const ult = com[com.length - 1], prim = com.length > 1 ? com[0] : null;
+  return h('section', { class: 'bloco', style: 'margin-top:40px;padding-top:32px;border-top:1px solid var(--linha);border-bottom:0' },
+    h('h2', null, 'Força'), h('div', { class: 'mudo', style: 'font-size:13px;margin:-8px 0 12px' }, prim ? `Testes do fisioterapeuta · ${fmtCurta(ult.data)}, comparado com ${fmtCurta(prim.data)}` : `Testes do fisioterapeuta · ${fmtCurta(ult.data)}`),
+    tabelaForca(ult.forca, prim));
+}
+
 async function secaoAvaliacoes(a, corpo, podeLancar) {
   const lista = await q(sb.from('avaliacoes_fisicas').select('*').eq('atleta_id', a.id).order('data', { ascending: false }));
   limpa(corpo);
   if (lista.length) poe(corpo, botaoImprimir(a, 'Avaliação física'));
   // Evolução física primeiro: é o que nutricionista e treinador mais olham nesta aba.
   if (lista.length) poe(corpo, h('div', { class: 'card' }, await blocoEvolucaoFisica(a, { lista })));
+  poe(corpo, await cartaoFisio(a));
   if (podeLancar) poe(corpo, h('div', { class: 'card' }, h('h2', null, 'Nova avaliação'),
     h('p', { class: 'mudo' }, 'Dobras em milímetros (protocolo de 9 dobras). Quem lança fica registrado. O nutricionista vê e interpreta. O percentual de gordura é uma estimativa provisória, pela fórmula de Jackson-Pollock com 7 das 9 dobras (Siri).'),
     formulario([
