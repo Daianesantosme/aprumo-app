@@ -2167,7 +2167,7 @@ function linhaTemporada(provas) {
 }
 // Recorte da Evolução por área do profissional (pedido da Daiane, 02/12/2026). Admin, atleta e treino veem tudo.
 const EVO_POR_AREA = {
-  sono: { metricas: ['sono', 'energia'], treinos: false, fisica: false, tabela: false },
+  sono: { metricas: ['sono', 'energia'], treinos: true, fisica: false, tabela: false },
   nutri: { metricas: ['energia', 'bem'], treinos: true, fisica: true, tabela: false },
   fisio: { metricas: ['dor', 'bem'], treinos: true, fisica: false, tabela: false },
   recuperacao: { metricas: ['dor', 'bem'], treinos: true, fisica: false, tabela: false },
