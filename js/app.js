@@ -39,7 +39,6 @@ function seletorAreas(valor = [], permitidas = Object.keys(AREAS)) {
 }
 function validaAreas(papel, areas) {
   if (papel === 'profissional' && !areas.length) return 'Marque pelo menos uma área para o profissional.';
-  if (papel === 'profissional' && areas.some((x) => AREAS_DAIANE.includes(x))) return 'Planejamento, Pilar Mental e Identificação de perfil ficam com a admin por enquanto. Para um profissional, use treino, fisioterapia, nutrição, sono ou recuperação.';
   if (['atleta', 'pendente'].includes(papel) && areas.length) return 'Atleta não tem áreas. Desmarque as áreas.';
   return null;
 }
@@ -1589,7 +1588,8 @@ async function adminEquipeAtleta(a, corpo) {
         !suas.some((x) => direitos.includes(x)) && h('span', { class: 'mudo' }, 'Nenhuma das suas áreas contratada por este atleta')),
       h('a', { href: '#/equipe', class: 'mudo' }, 'Suas áreas: ' + (suas.map((x) => AREAS[x]).join(', ') || '—')))));
   }
-  for (const area of AREAS_EQUIPE) {
+  // Planejamento, Pilar Mental e Perfil também podem ter um profissional (ex.: o login de especialista da Daiane, separado do admin).
+  for (const area of [...AREAS_EQUIPE, ...AREAS_DAIANE.filter((x) => profs.some((p) => areasDe(p).includes(x)))]) {
     const atual = vinculos.find((v) => v.area === area && v.ativo);
     if (!direitos.includes(area)) {
       poe(corpo, h('div', { class: 'card', style: 'opacity:.6' }, h('div', { class: 'linha entre' }, h('div', { class: 'linha' }, chipArea(area), h('span', { class: 'mudo' }, 'Não contratado')),
@@ -1871,7 +1871,7 @@ async function secaoMural(a, corpo) {
   const linkDoc = (r) => (r.area === 'sono' && ['laudo', 'exame'].includes(r.tipo) && pode('laudos')) ? 'laudos' : pode('documentos') ? 'documentos' : null;
   const itens = [
     ...recados.map((r) => ({ quando: r.criado_em, tipo: 'recado', r })),
-    ...rels.filter((r) => !ehProf || (pode('relatorios') && !['planejamento', 'mentoria', 'perfil'].includes(r.area))).map((r) => ({ quando: r.criado_em, tipo: 'relatorio', r })),
+    ...rels.filter((r) => !ehProf || (pode('relatorios') && (!['planejamento', 'mentoria', 'perfil'].includes(r.area) || minhasAreas().includes(r.area)))).map((r) => ({ quando: r.criado_em, tipo: 'relatorio', r })),
     ...docs.filter((r) => !ehProf || linkDoc(r)).map((r) => ({ quando: r.criado_em, tipo: 'documento', r })),
     ...(pode('checkins') ? chks : []).map((r) => ({ quando: r.criado_em, tipo: 'checkin', r })),
     ...(pode('provas') ? provas : []).filter((p) => p.data && p.data <= hoje() && p.data >= desde.slice(0, 10)).map((r) => ({ quando: r.data + 'T12:00:00', tipo: 'prova', r })),
@@ -3213,16 +3213,16 @@ async function profInicio() {
 // Abas que cada área de profissional vê na ficha do atleta. Vale o que está marcado em
 // "Áreas que atende" no cadastro de equipe: as abas se somam entre as áreas da pessoa e nada é liberado por padrão.
 // Planejamento completo e Evolução ficam só com a Daiane.
-const TODAS_ABAS_PROF = [['visao', 'Visão geral'], ['evolucao', 'Evolução'], ['laudos', 'Laudos e análise'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['treino', 'Planilha de treino'], ['relatorios', 'Relatórios'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']];
+const TODAS_ABAS_PROF = [['visao', 'Visão geral'], ['evolucao', 'Evolução'], ['plano', 'Planejamento'], ['perfil', 'Perfil (Eneagrama)'], ['briefings', 'Direcionamento da equipe'], ['laudos', 'Laudos e análise'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['treino', 'Planilha de treino'], ['relatorios', 'Relatórios'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']];
 const ABAS_POR_AREA = {
   sono: ['visao', 'evolucao', 'laudos', 'mural', 'historia', 'relatorios', 'provas', 'checkins'],
   fisio: ['visao', 'evolucao', 'mural', 'historia', 'relatorios', 'provas', 'avaliacao', 'exercicios', 'documentos', 'checkins'],
   recuperacao: ['visao', 'evolucao', 'mural', 'relatorios', 'provas', 'checkins'],
   nutri: ['visao', 'evolucao', 'mural', 'historia', 'relatorios', 'provas', 'avaliacao', 'alimentacao', 'documentos', 'checkins'],
   treino: ['visao', 'evolucao', 'mural', 'historia', 'treino', 'relatorios', 'provas', 'avaliacao', 'exercicios', 'checkins'],
-  planejamento: ['visao', 'mural', 'historia', 'relatorios', 'provas', 'checkins'],
-  mentoria: ['visao', 'mural', 'historia', 'relatorios', 'provas', 'checkins'],
-  perfil: ['visao', 'mural', 'historia', 'relatorios'],
+  planejamento: ['visao', 'evolucao', 'plano', 'provas', 'briefings', 'mural', 'historia', 'relatorios', 'checkins'],
+  mentoria: ['visao', 'evolucao', 'mural', 'historia', 'relatorios', 'provas', 'checkins'],
+  perfil: ['visao', 'perfil', 'briefings', 'mural', 'historia', 'relatorios'],
 };
 const ABAS_MINIMAS = ['visao', 'mural', 'relatorios'];
 function abasProfissional() {
@@ -3533,8 +3533,12 @@ async function profAtleta(id, aba) {
     const areas = minhasAreas().filter((x) => vs.some((v) => v.area === x));
     return secaoRelatorios(a, corpo, { podeEscrever: areas.length > 0, areas, admin: false });
   }
-  if (aba === 'plano') return secaoPlanos(a, corpo, false);
-  if (aba === 'provas') return secaoProvas(a, corpo, false);
+  // Áreas que antes eram só da admin (Planejamento, Perfil): o profissional da área edita (migração 046).
+  const ehPlan = minhasAreas().includes('planejamento');
+  if (aba === 'plano') return secaoPlanos(a, corpo, ehPlan);
+  if (aba === 'provas') return secaoProvas(a, corpo, ehPlan);
+  if (aba === 'briefings') return adminBriefings(a, corpo);
+  if (aba === 'perfil') return adminDiagnostico(a, corpo);
   if (aba === 'documentos') return secaoDocumentos(a, corpo, { podeEnviar: true, admin: false });
   if (aba === 'checkins') return secaoCheckins(a, corpo, false);
   const [bs, pe] = await Promise.all([
