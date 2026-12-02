@@ -2042,3 +2042,8 @@ main#app:has(> div > .vazio-tela):not(:has(> div > .vazio-tela ~ :not(:empty), >
 .evo-delta { font-size: 12px; color: #6B625A; }
 .evo-delta.bom { color: var(--verde); font-weight: 600; }
 .evo-delta.ruim { color: var(--terra); font-weight: 600; }
+.g-comp .comp-in { fill: #fff; font-size: 12px; font-weight: 600; }
+.g-comp .comp-tot { fill: #1E1A17; font-size: 13px; font-weight: 700; }
+.g-comp .comp-pct { fill: #6B625A; font-size: 11px; }
+.comp-leg { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; margin-top: 6px; }
+.comp-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }

@@ -4513,7 +4513,31 @@ function serieFisica(lista, a) {
     return { data: av.data, peso, pct: g ? g.pct : null, gorda, magra: gorda != null ? peso - gorda : null, soma9: soma9(av), cintura: av.cintura_cm != null ? Number(av.cintura_cm) : null };
   });
 }
-async function blocoEvolucaoFisica(a, { lista, metrica = 'peso', caixa } = {}) {
+// Composição por avaliação: barra empilhada com massa magra (verde) e massa gorda (terra); o total é o peso.
+function graficoComposicao(pts) {
+  const W = 640, H = 260, ml = 8, mr = 8, mt = 34, mb = 30, ih = H - mt - mb;
+  const maxP = Math.max(...pts.map((r) => r.peso)), n = pts.length;
+  const larg = Math.min(84, (W - ml - mr) / n * 0.55), passo = (W - ml - mr) / n;
+  const y = (v) => mt + ih - (v / maxP) * ih;
+  const g = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', class: 'grafico g-comp', role: 'img', 'aria-label': 'Composição corporal por avaliação: massa magra e massa gorda' });
+  const t = (x, yy, txt, cls, anc = 'middle') => { const e = svgEl('text', { x, y: yy, class: cls, 'text-anchor': anc }); e.textContent = txt; return e; };
+  const f1 = (v) => v.toFixed(1).replace('.', ',');
+  g.append(svgEl('line', { x1: ml, x2: W - mr, y1: mt + ih, y2: mt + ih, class: 'grade-l' }));
+  pts.forEach((r, i) => {
+    const cx = ml + passo * i + passo / 2, x0 = cx - larg / 2;
+    const yM = y(r.magra), yT = y(r.peso);
+    g.append(svgEl('rect', { x: x0, y: yM, width: larg, height: mt + ih - yM, rx: 4, fill: 'var(--verde)' }));
+    g.append(svgEl('rect', { x: x0, y: yT, width: larg, height: Math.max(0, yM - yT - 2), rx: 4, fill: 'var(--terra)', opacity: .85 }));
+    if (mt + ih - yM > 18) g.append(t(cx, yM + 16, f1(r.magra), 'comp-in'));
+    if (yM - yT > 18) g.append(t(cx, yT + (yM - yT) / 2 + 4, f1(r.gorda), 'comp-in'));
+    g.append(t(cx, yT - 16, `${f1(r.peso)} kg`, 'comp-tot'));
+    g.append(t(cx, yT - 4, `${f1(r.pct)}% gordura`, 'comp-pct'));
+    g.append(t(cx, H - 10, ddmm(r.data), 'eixo'));
+  });
+  return h('div', null, g, h('div', { class: 'comp-leg' }, h('span', null, h('i', { style: 'background:var(--verde)' }), 'Massa magra (kg)'), h('span', null, h('i', { style: 'background:var(--terra)' }), 'Massa gorda (kg)'), h('span', { class: 'mudo', style: 'font-size:12px' }, 'Altura total = peso')));
+}
+
+async function blocoEvolucaoFisica(a, { lista, metrica, caixa } = {}) {
   lista = lista || await q(sb.from('avaliacoes_fisicas').select('*').eq('atleta_id', a.id).order('data'));
   const serie = serieFisica(lista, a);
   caixa = caixa || h('section', { class: 'bloco evo-fisica' });
@@ -4528,6 +4552,9 @@ async function blocoEvolucaoFisica(a, { lista, metrica = 'peso', caixa } = {}) {
     return h('div', { class: 'evo-tile' }, h('div', { class: 'evo-rot' }, rot), h('div', { class: 'evo-val' }, fmt(u?.[k], d), h('span', null, ' ' + un)),
       h('div', { class: 'evo-delta' + (melhor === true ? ' bom' : melhor === false ? ' ruim' : '') }, delta == null ? 'primeira medida' : `${delta > 0 ? '+' : delta < 0 ? '−' : ''}${fmt(Math.abs(delta), d)} ${k === 'pct' ? 'p.p.' : un} desde ${fmtCurta(p0.data)}`));
   };
+  const comp = serie.filter((r) => r.magra != null);
+  const opcoes = [...(comp.length ? [['composicao', 'Composição (magra × gorda)']] : []), ...ind.map(([k, r]) => [k, r])];
+  if (!metrica) metrica = comp.length ? 'composicao' : 'peso';
   const m = ind.find(([k]) => k === metrica) || ind[0], [km, rotM, unM, dM] = m;
   const pts = serie.filter((r) => r[km] != null);
   const vals = pts.map((r) => Math.round(r[km] * 10 ** dM) / 10 ** dM);
@@ -4537,9 +4564,9 @@ async function blocoEvolucaoFisica(a, { lista, metrica = 'peso', caixa } = {}) {
   poe(limpa(caixa),
     h('div', { class: 'linha entre', style: 'align-items:flex-start;margin-bottom:12px' },
       h('div', null, h('h2', { style: 'margin:0' }, 'Evolução física'), h('div', { class: 'mudo', style: 'font-size:13px;margin-top:4px' }, `${serie.length} avaliaç${serie.length > 1 ? 'ões' : 'ão'} · de ${fmtCurta(serie[0].data)} a ${fmtCurta(serie[serie.length - 1].data)}`)),
-      ind.length > 1 && dropdown(ind.map(([k, r]) => [k, r]), km, (v) => blocoEvolucaoFisica(a, { lista, metrica: v, caixa }), { direita: true })),
+      opcoes.length > 1 && dropdown(opcoes, metrica === 'composicao' ? 'composicao' : km, (v) => blocoEvolucaoFisica(a, { lista, metrica: v, caixa }), { direita: true })),
     h('div', { class: 'evo-grade' }, ind.map(tile)),
-    pts.length > 1 ? graficoLinha(pts.map((r) => r.data), vals, { min, max, passos, titulo: `${rotM} por avaliação`, nome: rotM, un: ' ' + unM, rotulo: (d) => `avaliação de ${fmtData(d)}`, cor: 'var(--verde)' })
+    metrica === 'composicao' ? graficoComposicao(comp) : pts.length > 1 ? graficoLinha(pts.map((r) => r.data), vals, { min, max, passos, titulo: `${rotM} por avaliação`, nome: rotM, un: ' ' + unM, rotulo: (d) => `avaliação de ${fmtData(d)}`, cor: 'var(--verde)' })
       : h('p', { class: 'mudo', style: 'font-size:13px' }, 'O gráfico aparece a partir da segunda avaliação.'),
     h('p', { class: 'mudo', style: 'font-size:12px;margin-top:8px' }, '% de gordura, massa gorda e massa magra são estimativas pelas dobras (Jackson-Pollock, 7 das 9 dobras), e dependem de as dobras serem medidas pelo mesmo avaliador. Verde = mudou na direção desejada.'));
   return caixa;
