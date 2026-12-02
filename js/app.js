@@ -1185,23 +1185,39 @@ function loginSenha() {
 function telaConta() {
   const email = S.session.user.email;
   const temSenha = !!S.session.user.user_metadata?.tem_senha;
+  const estado = h('span', { class: 'auto-salvo', 'aria-live': 'polite' }, temSenha ? 'A nova senha é salva quando as duas forem iguais' : 'A senha é salva quando as duas forem iguais');
+  const marca = (txt, erro) => { estado.textContent = txt; estado.classList.toggle('erro', !!erro); estado.classList.toggle('ok', !erro && /^Senha salva/.test(txt)); };
   const f = formulario([
     { k: 'senha', label: temSenha ? 'Nova senha' : 'Criar senha', tipo: 'password', req: true, ajuda: 'Pelo menos 8 caracteres. Misture letras e números.' },
     { k: 'confirma', label: 'Repita a senha', tipo: 'password', req: true },
   ], {}, async ({ senha, confirma }) => {
-    if (senha.length < 8) return toast('A senha precisa ter pelo menos 8 caracteres.', true);
-    if (senha !== confirma) return toast('As duas senhas não são iguais.', true);
+    if (senha.length < 8) return marca('A senha precisa ter pelo menos 8 caracteres.', true);
+    if (senha !== confirma) return marca('As duas senhas não são iguais.', true);
+    marca('Salvando…');
     const { error } = await sb.auth.updateUser({ password: senha, data: { tem_senha: true } });
-    if (error) return toast(traduzErro(error.message), true);
-    toast('Senha salva. Na próxima vez, entre pela aba Senha.');
-    location.hash = '#/';
+    if (error) return marca(traduzErro(error.message), true);
+    marca('Senha salva. Na próxima vez, você pode entrar pela aba Senha.');
+    f.reset();
   }, temSenha ? 'Trocar senha' : 'Criar senha');
+  // sem botão: salva quando as duas senhas batem e a pessoa sai do campo (ou aperta Enter)
+  f.querySelector('.acoes').hidden = true;
+  const tenta = () => {
+    const a = f.elements.senha.value, b = f.elements.confirma.value;
+    if (!a && !b) return;
+    if (!b) return marca(a.length < 8 ? 'Pelo menos 8 caracteres.' : 'Agora repita a senha.');
+    if (a !== b) return marca('As duas senhas ainda não são iguais.', true);
+    if (a.length < 8) return marca('A senha precisa ter pelo menos 8 caracteres.', true);
+    f.requestSubmit();
+  };
+  f.addEventListener('focusout', (e) => { if (e.target.name === 'confirma' || (e.target.name === 'senha' && f.elements.confirma.value)) tenta(); });
+  f.elements.confirma.addEventListener('input', () => { if (f.elements.confirma.value === f.elements.senha.value && f.elements.senha.value.length >= 8) marca('As senhas batem. Saia do campo ou aperte Enter para salvar.'); });
+  f.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); tenta(); } }, true);
   poe(limpa($app), h('div', { class: 'card', style: 'max-width:520px;margin:1rem auto' },
     h('h1', null, 'Minha conta'),
     blocoFoto(),
     h('p', null, 'E-mail de acesso: ', h('strong', null, email)),
     h('p', { class: 'mudo' }, temSenha ? 'Você já tem senha. Pode trocar abaixo.' : 'Hoje você entra com o código enviado por e-mail. Se preferir, crie uma senha: o código continua funcionando.'),
-    f));
+    estado, f));
   f.querySelectorAll('input[type=password]').forEach((i) => i.setAttribute('autocomplete', 'new-password'));
 }
 
