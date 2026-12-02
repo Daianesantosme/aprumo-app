@@ -1415,8 +1415,8 @@ function camposFicha() {
 }
 
 // Abas da ficha: as cinco principais no segmentado; o resto num dropdown "Mais" (nunca dois segmentados).
-const ABAS_FICHA = [['visao', 'Visão geral'], ['relatorios', 'Relatórios'], ['checkins', 'Check-ins'], ['treino', 'Treino'], ['provas', 'Provas']];
-const ABAS_FICHA_MAIS = [['ficha', 'Ficha'], ['evolucao', 'Evolução'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['plano', 'Planejamento'], ['avaliacao', 'Avaliação física'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['briefings', 'Direcionamento da equipe'], ['perfil', 'Perfil (Eneagrama)'], ['documentos', 'Documentos']];
+const ABAS_FICHA = [['visao', 'Visão geral'], ['evolucao', 'Evolução'], ['avaliacao', 'Avaliação física'], ['checkins', 'Check-ins'], ['treino', 'Treino'], ['provas', 'Provas']];
+const ABAS_FICHA_MAIS = [['ficha', 'Ficha'], ['relatorios', 'Relatórios'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['plano', 'Planejamento'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['briefings', 'Direcionamento da equipe'], ['perfil', 'Perfil (Eneagrama)'], ['documentos', 'Documentos']];
 // Menus suspensos fecham com um clique fora
 document.addEventListener('click', (e) => { if (!e.target.closest('.mais-wrap, #barra-baixo, .menu-escuro')) document.querySelectorAll('.menu-escuro, .mais-menu').forEach((m) => { m.hidden = true; m._wrap?.classList.remove('aberto'); }); });
 function abasComMais(principais, mais, atual, base) {
