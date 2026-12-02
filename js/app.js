@@ -2426,6 +2426,13 @@ const BRIEF_EXEMPLOS = {
     evitar: 'Ex.: Aumentar volume e intensidade na mesma semana. Treino forte em sequência.',
     avisar: 'Ex.: Duas semanas abaixo de 60% dos treinos feitos, queda de motivação ou dor relatada.',
   },
+  // Pilar Mental: alertas mentais percebidos na entrevista, resiliência e execução do planejamento (definição da Daiane, 02/12/2026).
+  mentoria: {
+    prioridade: 'Ex.: Executar o combinado, não mais: troca o treino para mais e usa a corrida como válvula. Trabalhar o marco de 30/01 como decisão do plano, não da emoção.',
+    comunicacao: 'Ex.: Lógica clara com limite firme, dito com antecedência. Feedback direto, em particular.',
+    evitar: 'Ex.: Cobrança fria ou comparação pública. Fase sem marco visível.',
+    avisar: 'Ex.: Semana emocional pesada com aumento de treino, inscrição em prova fora do ciclo, critério não cumprido vivido como fracasso.',
+  },
   recuperacao: {
     prioridade: 'Ex.: Liberação de panturrilha e posterior depois dos treinos longos de fim de semana.',
     comunicacao: 'Ex.: Diga o que sentiu na sessão e o que ele pode fazer em casa.',
@@ -2436,7 +2443,7 @@ const BRIEF_EXEMPLOS = {
 
 async function adminBriefings(a, corpo) {
   const [lista, dir] = await Promise.all([q(sb.from('briefings').select('*').eq('atleta_id', a.id)), q(sb.rpc('direitos', { p_atleta: a.id }))]);
-  const areasB = AREAS_EQUIPE;
+  const areasB = [...AREAS_EQUIPE, 'mentoria'];
   const pe = await q(sb.from('perfil_equipe').select('*').eq('atleta_id', a.id).maybeSingle());
   poe(limpa(corpo), await slotPdf(a, 'ficha_tecnica'), h('div', { class: 'card' }, h('h2', null, 'Perfil para a equipe'),
     h('p', { class: 'mudo' }, 'A leitura comportamental compartilhada com todos os profissionais vinculados (a Ficha Técnica). O atleta e os parceiros externos não veem. Sem termos do Eneagrama.'),
