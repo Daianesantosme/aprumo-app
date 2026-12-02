@@ -2165,14 +2165,28 @@ function linhaTemporada(provas) {
       h('strong', null, it.p.nome),
       h('div', { class: 'mudo' }, [fmtCurta(it.p.data), it.p.distancia_km && `${String(it.p.distancia_km).replace('.', ',')} km`, it.p.altimetria_m && `${it.p.altimetria_m} m D+`].filter(Boolean).join(' · '))))));
 }
-async function secaoEvolucao(a, corpo, quem, metrica = 'sono') {
+// Recorte da Evolução por área do profissional (pedido da Daiane, 02/12/2026). Admin, atleta e treino veem tudo.
+const EVO_POR_AREA = {
+  sono: { metricas: ['sono', 'energia'], treinos: false, fisica: false, tabela: false },
+  nutri: { metricas: ['energia', 'bem'], treinos: true, fisica: true, tabela: false },
+  fisio: { metricas: ['dor', 'bem'], treinos: true, fisica: false, tabela: false },
+  recuperacao: { metricas: ['dor', 'bem'], treinos: true, fisica: false, tabela: false },
+};
+function recorteEvolucao() {
+  if (S.perfil.papel !== 'profissional' || minhasAreas().some((x) => !EVO_POR_AREA[x])) return null;   // treino, planejamento, mentoria: tudo
+  const rs = minhasAreas().map((x) => EVO_POR_AREA[x]);
+  return { metricas: [...new Set(rs.flatMap((r) => r.metricas))], treinos: rs.some((r) => r.treinos), fisica: rs.some((r) => r.fisica), tabela: rs.some((r) => r.tabela) };
+}
+async function secaoEvolucao(a, corpo, quem, metrica) {
+  const ver = recorteEvolucao();
+  if (!metrica) metrica = ver ? ver.metricas[0] : 'sono';
   const N = 12, semanas = semanasRecentes(N), desde = semanas[0];
   const [chks, sess, provas] = await Promise.all([
     q(sb.from('checkins').select('data,sono,energia,motivacao,dor').eq('atleta_id', a.id).gte('data', desde)),
     q(sb.from('sessoes_treino').select('data,feito,tipo').eq('atleta_id', a.id).gte('data', desde).lte('data', hoje())).then((l) => l.filter((r) => r.tipo !== 'descanso' && (r.data < hoje() || r.feito != null))),
     q(sb.from('provas').select('nome,data,prioridade,funcao,resultado,distancia_km,altimetria_m').eq('atleta_id', a.id)),
   ]);
-  const fisica = await blocoEvolucaoFisica(a); fisica.style.cssText = 'margin-top:40px;padding-top:32px;border-top:1px solid var(--linha);border-bottom:0';
+  const fisica = ver && !ver.fisica ? null : await blocoEvolucaoFisica(a); if (fisica) fisica.style.cssText = 'margin-top:40px;padding-top:32px;border-top:1px solid var(--linha);border-bottom:0';
   const porSemana = (lista) => semanas.map((sm) => lista.filter((r) => segunda(r.data) === sm));
   const media = (arr, k) => { const v = arr.map((r) => r[k]).filter((n) => n != null); return v.length ? Math.round((v.reduce((x, y) => x + y, 0) / v.length) * 10) / 10 : null; };
   const cs = porSemana(chks), ss = porSemana(sess);
@@ -2186,16 +2200,19 @@ async function secaoEvolucao(a, corpo, quem, metrica = 'sono') {
   const semanasComCheckin = cs.filter((w) => w.length).length;
   const num = (v) => (v == null ? '—' : String(v).replace('.', ','));
   const METRICAS = { sono: ['Sono', (w) => media(w, 'sono'), 1, 4], energia: ['Energia', (w) => media(w, 'energia'), 1, 4], motivacao: ['Motivação', (w) => media(w, 'motivacao'), 1, 4], bem: ['Bem-estar', null, 1, 4], dor: ['Dor (máxima)', null, 0, 10] };
+  if (ver) Object.keys(METRICAS).forEach((k) => { if (!ver.metricas.includes(k)) delete METRICAS[k]; });
+  if (!METRICAS[metrica]) metrica = Object.keys(METRICAS)[0];
   const [nomeM, fnM, minM, maxM] = METRICAS[metrica];
   const serie = metrica === 'bem' ? bem : metrica === 'dor' ? dorMax : cs.map(fnM);
   const vals = serie.filter((v) => v != null); const mediaM = vals.length ? Math.round((vals.reduce((x, y) => x + y, 0) / vals.length) * 10) / 10 : null;
   // leitura automática curta (só quando há sinal claro)
   const queda = (arr) => { const v = arr.filter((x) => x != null); return v.length >= 4 && (v[v.length - 1] + v[v.length - 2]) / 2 <= (v[v.length - 3] + v[v.length - 4]) / 2 - 0.5; };
   const leituras = [];
-  if (queda(cs.map((w) => media(w, 'sono')))) leituras.push('o sono caiu nas duas últimas semanas');
-  if (queda(cs.map((w) => media(w, 'motivacao')))) leituras.push('a motivação caiu nas duas últimas semanas');
-  if (ader4 != null && ader4 < 60) leituras.push(`foram feitos ${ader4}% dos treinos nas últimas 4 semanas`);
-  if (dor14 >= 5) leituras.push(`apareceu dor ${dor14} nos últimos 14 dias`);
+  const veMetrica = (k) => !ver || ver.metricas.includes(k);
+  if (veMetrica('sono') && queda(cs.map((w) => media(w, 'sono')))) leituras.push('o sono caiu nas duas últimas semanas');
+  if ((veMetrica('motivacao') || veMetrica('bem')) && queda(cs.map((w) => media(w, 'motivacao')))) leituras.push('a motivação caiu nas duas últimas semanas');
+  if ((!ver || ver.treinos) && ader4 != null && ader4 < 60) leituras.push(`foram feitos ${ader4}% dos treinos nas últimas 4 semanas`);
+  if (veMetrica('dor') && dor14 >= 5) leituras.push(`apareceu dor ${dor14} nos últimos 14 dias`);
   const tile = (rot, n, suf, alerta) => h('div', { class: 'tile' }, h('div', { class: 'tile-rot' }, rot), h('div', { class: 'tile-num' }, n, suf && h('span', { class: 'suf' }, suf), alerta && h('i', { class: 'ponto' })));
   const semDados = !chks.length && !sess.length;
   const comDados = semanas.map((sm, i) => i).filter((i) => cs[i].length || previstos[i]).reverse();
@@ -2210,24 +2227,25 @@ async function secaoEvolucao(a, corpo, quem, metrica = 'sono') {
   poe(limpa(corpo),
     quem !== 'atleta' && h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Evolução do atleta · últimas 12 semanas')),
     h('div', { class: 'tiles' },
-      tile('Bem-estar médio', num(bemMedio), '/4'),
-      tile('Treinos feitos', ader4 != null ? `${ader4}%` : '—', 'em 4 semanas'),
-      tile('Dor máxima', dor14 >= 0 ? String(dor14) : '—', 'em 14 dias', dor14 >= 5),
+      ver && ver.metricas.includes('sono') && !ver.metricas.includes('bem') ? tile('Sono médio', num(media(chks, 'sono')), '/4', media(chks, 'sono') != null && media(chks, 'sono') <= 2) : tile('Bem-estar médio', num(bemMedio), '/4'),
+      (!ver || ver.treinos) && tile('Treinos feitos', ader4 != null ? `${ader4}%` : '—', 'em 4 semanas'),
+      (!ver || ver.metricas.includes('dor')) && tile('Dor máxima', dor14 >= 0 ? String(dor14) : '—', 'em 14 dias', dor14 >= 5),
+      ver && ver.metricas.includes('energia') && tile('Energia média', num(media(chks, 'energia')), '/4'),
       tile('Check-ins', String(semanasComCheckin), `/${N}`)),
     h('div', { class: 'graficos' },
         h('section', null,
           h('div', { class: 'linha entre', style: 'align-items:flex-start;margin-bottom:12px' },
             h('div', null, h('h2', { style: 'margin:0' }, quem === 'atleta' ? 'Como você se sentiu' : 'Como se sentiu'), h('div', { class: 'mudo', style: 'font-size:13px;margin-top:4px' }, `${nomeM} · média ${num(mediaM)} nas ${N} semanas`)),
-            dropdown(Object.entries(METRICAS).map(([k, v]) => [k, v[0]]), metrica, (v) => secaoEvolucao(a, corpo, quem, v), { direita: true })),
+            Object.keys(METRICAS).length > 1 && dropdown(Object.entries(METRICAS).map(([k, v]) => [k, v[0]]), metrica, (v) => secaoEvolucao(a, corpo, quem, v), { direita: true })),
           graficoLinha(semanas, serie, { min: minM, max: maxM, passos: maxM === 10 ? [0, 5, 10] : [1, 2, 3, 4], titulo: `${nomeM} por semana`, nome: nomeM })),
-        h('section', null,
+        (!ver || ver.treinos) && h('section', null,
           h('div', { style: 'margin-bottom:12px' }, h('h2', { style: 'margin:0' }, 'Treinos feitos'), h('div', { class: 'mudo', style: 'font-size:13px;margin-top:4px' }, ader4 != null ? `${ader4}% nas últimas 4 semanas` : 'Sem planilha com sessões marcadas')),
           graficoTreinos(semanas, feitos, previstos, { titulo: 'Treinos feitos por semana' }))),
     semDados && h('p', { class: 'mudo', style: 'margin:16px 0 0;font-size:13px' }, quem === 'atleta' ? 'Os gráficos se preenchem a partir dos seus primeiros check-ins e treinos registrados.' : 'Ainda sem check-ins ou treinos registrados nas últimas 12 semanas.'),
     leituras.length > 0 && h('div', { class: 'comentario', style: 'margin-top:24px' }, leituras.join(', e ').replace(/^./, (c) => c.toUpperCase()) + '.' + (quem === 'atleta' ? ' Vale contar para a equipe no próximo check-in.' : '')),
     fisica,
     temporada && h('section', { class: 'bloco', style: 'margin-top:40px;padding-top:32px;border-top:1px solid var(--linha);border-bottom:0' }, h('h2', null, 'Linha da temporada'), temporada),
-    !semDados && h('div', { style: 'margin-top:24px' }, tabela));
+    !semDados && (!ver || ver.tabela) && h('div', { style: 'margin-top:24px' }, tabela));
 }
 
 // ---- Visão geral da evolução de todos os atletas (admin): um olhar por pilar e os sinais de falha.
@@ -3195,13 +3213,13 @@ async function profInicio() {
 // Abas que cada área de profissional vê na ficha do atleta. Vale o que está marcado em
 // "Áreas que atende" no cadastro de equipe: as abas se somam entre as áreas da pessoa e nada é liberado por padrão.
 // Planejamento completo e Evolução ficam só com a Daiane.
-const TODAS_ABAS_PROF = [['visao', 'Visão geral'], ['laudos', 'Laudos e análise'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['treino', 'Planilha de treino'], ['relatorios', 'Relatórios'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']];
+const TODAS_ABAS_PROF = [['visao', 'Visão geral'], ['evolucao', 'Evolução'], ['laudos', 'Laudos e análise'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['treino', 'Planilha de treino'], ['relatorios', 'Relatórios'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']];
 const ABAS_POR_AREA = {
-  sono: ['visao', 'laudos', 'mural', 'historia', 'relatorios', 'provas', 'avaliacao', 'checkins'],
-  fisio: ['visao', 'mural', 'historia', 'relatorios', 'provas', 'avaliacao', 'exercicios', 'documentos', 'checkins'],
-  recuperacao: ['visao', 'mural', 'relatorios', 'provas', 'checkins'],
-  nutri: ['visao', 'mural', 'historia', 'relatorios', 'provas', 'avaliacao', 'alimentacao', 'documentos', 'checkins'],
-  treino: ['visao', 'mural', 'historia', 'treino', 'relatorios', 'provas', 'avaliacao', 'exercicios', 'checkins'],
+  sono: ['visao', 'evolucao', 'laudos', 'mural', 'historia', 'relatorios', 'provas', 'checkins'],
+  fisio: ['visao', 'evolucao', 'mural', 'historia', 'relatorios', 'provas', 'avaliacao', 'exercicios', 'documentos', 'checkins'],
+  recuperacao: ['visao', 'evolucao', 'mural', 'relatorios', 'provas', 'checkins'],
+  nutri: ['visao', 'evolucao', 'mural', 'historia', 'relatorios', 'provas', 'avaliacao', 'alimentacao', 'documentos', 'checkins'],
+  treino: ['visao', 'evolucao', 'mural', 'historia', 'treino', 'relatorios', 'provas', 'avaliacao', 'exercicios', 'checkins'],
   planejamento: ['visao', 'mural', 'historia', 'relatorios', 'provas', 'checkins'],
   mentoria: ['visao', 'mural', 'historia', 'relatorios', 'provas', 'checkins'],
   perfil: ['visao', 'mural', 'historia', 'relatorios'],
@@ -3353,7 +3371,7 @@ function blocoNotas(a, alvoTipo, alvoId, notas, { podeEditar, ehAtleta, padraoAt
 }
 
 // Painel de um exame do sono: o mesmo para o atleta (Avaliação física) e para o profissional (Laudos e análise).
-function painelExameSono(ex, { anterior, doc, total = 1, acoes = null, profissional = false, notas = {}, a = null, podeEditar = false, aoSalvar = null } = {}) {
+function painelExameSono(ex, { anterior, doc, total = 1, acoes = null, profissional = false, notas = {}, a = null, podeEditar = false, aoSalvar = null, compacto = false } = {}) {
   const ehAtleta = S.perfil?.papel === 'atleta';
   return h('div', { class: 'card sono-bloco' },
     h('div', { class: 'linha entre', style: 'align-items:flex-start' },
@@ -3363,8 +3381,9 @@ function painelExameSono(ex, { anterior, doc, total = 1, acoes = null, profissio
     profissional && !notas[`exame_sono:${ex.id}:atleta`] && !ex.leitura && h('p', { class: 'alerta-box', style: 'margin:12px 0' }, 'Falta o seu comentário para o atleta. Sem ele, o atleta vê só os números.'),
     ex.conclusao && (profissional || !ex.leitura) && h('p', { style: 'margin:12px 0' }, h('strong', null, 'Conclusão do exame: '), ex.conclusao),
     cartaoIndicadores(ex, { anterior, so: (d) => d.principal }),
-    graficosSono(ex),
-    h('details', { class: 'guia', style: 'margin-top:12px' }, h('summary', null, 'Todos os indicadores'), cartaoIndicadores(ex, { anterior })),
+    compacto
+      ? h('details', { class: 'guia', style: 'margin-top:12px' }, h('summary', null, 'Ver os gráficos e todos os indicadores'), graficosSono(ex), cartaoIndicadores(ex, { anterior }))
+      : [graficosSono(ex), h('details', { class: 'guia', style: 'margin-top:12px' }, h('summary', null, 'Todos os indicadores'), cartaoIndicadores(ex, { anterior }))],
     total > 1 && anterior && h('p', { class: 'mudo', style: 'font-size:12px;margin:8px 0 0' }, `${total} exames registrados. A comparação mostra a diferença para o exame de ${fmtData(anterior.data)}.`));
 }
 
@@ -3375,7 +3394,7 @@ async function blocoSono(a, box) {
   const docIds = exs.map((e) => e.documento_id).filter(Boolean);
   const docs = docIds.length ? await q(sb.from('documentos').select('id,caminho,link').in('id', docIds)) : [];
   const notas = await carregaNotas(a.id);
-  poe(limpa(box), painelExameSono(exs[0], { anterior: exs[1], doc: docs.find((d) => d.id === exs[0].documento_id), total: exs.length, notas, a, podeEditar: S.perfil.papel === 'admin' || minhasAreas().includes('sono'), aoSalvar: () => blocoSono(a, box) }));
+  poe(limpa(box), painelExameSono(exs[0], { anterior: exs[1], doc: docs.find((d) => d.id === exs[0].documento_id), total: exs.length, notas, a, podeEditar: S.perfil.papel === 'admin' || minhasAreas().includes('sono'), aoSalvar: () => blocoSono(a, box), compacto: true }));
 }
 
 // Formulário e lista de exames na aba Laudos e análise do profissional de sono.
