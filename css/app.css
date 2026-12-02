@@ -1948,3 +1948,12 @@ button:focus-visible, .botao:focus-visible { outline: none; box-shadow: 0 0 0 3p
 
 /* campo de texto cresce com o conteúdo (js cresceTexto); sem barra de rolagem por dentro */
 textarea { overflow-y: hidden; resize: none; }
+
+/* foto de perfil no lugar das iniciais */
+.avatar.com-foto { background-size: cover; background-position: center; color: transparent; }
+.avatar.g80 { width: 80px; height: 80px; font-size: 26px; }
+.foto-perfil { display: flex; align-items: center; gap: 20px; }
+.card > .foto-perfil:only-child { margin: 0; }
+h1 + .foto-perfil { margin: 8px 0 24px; }
+.foto-perfil-txt { min-width: 0; }
+.foto-perfil-txt .mudo { font-size: 14px; margin-top: 2px; }

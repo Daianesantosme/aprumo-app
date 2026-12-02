@@ -273,7 +273,11 @@ const client = {
     }
     return { data: null, error: { message: 'acao' } };
   } },
-  storage: { from: () => ({ list: async () => ({ data: [] }), upload: async () => ({ error: null }), remove: async () => ({}), createSignedUrl: async () => ({ data: { signedUrl: 'https://exemplo.com' } }), createSignedUrls: async (ps) => ({ data: ps.map((path) => ({ path, signedUrl: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><rect width="300" height="400" fill="#e8e2d4"/><text x="150" y="200" text-anchor="middle" font-size="18" fill="#6b6255">foto</text></svg>') })) }) }) },
+  storage: { from: (balde) => balde === 'avatares' ? ({
+    upload: async (cam, blob) => { (window.__avatares ||= {})[cam] = URL.createObjectURL(blob); return { error: null }; },
+    remove: async (cs) => { cs.forEach((c) => delete (window.__avatares || {})[c]); return {}; },
+    createSignedUrls: async (ps) => ({ data: ps.map((path) => (window.__avatares || {})[path] ? { path, signedUrl: window.__avatares[path] } : { path, error: 'Object not found', signedUrl: null }) }),
+  }) : ({ list: async () => ({ data: [] }), upload: async () => ({ error: null }), remove: async () => ({}), createSignedUrl: async () => ({ data: { signedUrl: 'https://exemplo.com' } }), createSignedUrls: async (ps) => ({ data: ps.map((path) => ({ path, signedUrl: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><rect width="300" height="400" fill="#e8e2d4"/><text x="150" y="200" text-anchor="middle" font-size="18" fill="#6b6255">foto</text></svg>') })) }) }) },
 };
 return { client, entrar: (id) => { uid = id; } };
 })();

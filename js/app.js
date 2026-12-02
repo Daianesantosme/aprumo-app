@@ -617,7 +617,7 @@ window.addEventListener('hashchange', fechaFlutuantes);
 
 // ---- Campo de arquivo do app: área para escolher ou arrastar (o input nativo continua guardando o arquivo)
 function melhoraArquivo(inp) {
-  if (inp._melhorado || !inp.isConnected) return;
+  if (inp._melhorado || !inp.isConnected || inp.hidden) return;
   inp._melhorado = true;
   const tipo = (inp.accept || '').toLowerCase();
   const temPdf = tipo.includes('pdf'), temImg = tipo.includes('image') || /\.(jpe?g|png|webp|heic)/.test(tipo);
@@ -933,10 +933,10 @@ function desenhaTopo() {
     h('div', { class: 'lat-topo' },
       h('a', { class: 'marca', href: '#/' }, h('span', null, '[ '), 'aprumo', h('span', null, ' ]')),
       h('div', { class: 'lat-acoes' }, p?.papel === 'admin' && sinoAvisos(),
-        h('a', { href: '#/conta', class: 'avatar so-celular', title: 'Minha conta', 'aria-label': 'Minha conta' }, iniciais(nome)))),
+        meuAvatar(nome, 'so-celular', { tag: 'a', href: '#/conta', title: 'Minha conta', 'aria-label': 'Minha conta' }))),
     links.length > 0 && indicador(h('nav', { class: 'lateral' }, links.map(item)), 'lateral'),
     h('div', { class: 'lat-pe' },
-      h('a', { href: '#/conta', class: 'quem', title: 'Minha conta: senha de acesso' }, h('span', { class: 'avatar' }, iniciais(nome)), h('span', { class: 'quem-txt' }, h('span', { class: 'quem-nome' }, nome), h('span', { class: 'quem-papel' }, papelTxt(p)))),
+      h('a', { href: '#/conta', class: 'quem', title: 'Minha conta: foto e senha de acesso' }, meuAvatar(nome), h('span', { class: 'quem-txt' }, h('span', { class: 'quem-nome' }, nome), h('span', { class: 'quem-papel' }, papelTxt(p)))),
       h('button', { class: 'icone-bt', title: 'Sair', 'aria-label': 'Sair', onclick: sair }, icone('logout', 18))));
   if (links.length > 0) {
     const fixos = links.length > 5 ? links.slice(0, 4) : links;
@@ -1198,6 +1198,7 @@ function telaConta() {
   }, temSenha ? 'Trocar senha' : 'Criar senha');
   poe(limpa($app), h('div', { class: 'card', style: 'max-width:520px;margin:1rem auto' },
     h('h1', null, 'Minha conta'),
+    blocoFoto(),
     h('p', null, 'E-mail de acesso: ', h('strong', null, email)),
     h('p', { class: 'mudo' }, temSenha ? 'Você já tem senha. Pode trocar abaixo.' : 'Hoje você entra com o código enviado por e-mail. Se preferir, crie uma senha: o código continua funcionando.'),
     f));
@@ -1333,7 +1334,7 @@ async function adminAtletas() {
     poe(limpa(tabela), vis.length ? h('table', { class: 'tabela lista-atletas' },
       h('thead', null, h('tr', null, ['Atleta', 'Acompanhamento', 'Modalidade', oauth && 'Relógio', 'Status'].filter(Boolean).map((t) => h('th', null, t)))),
       h('tbody', null, vis.map((a) => h('tr', { class: 'click', onclick: () => (location.hash = `#/a/${a.id}`) },
-        h('td', null, h('span', { class: 'quem-linha' }, h('span', { class: 'avatar g36' }, iniciais(a.nome)), h('strong', null, a.nome))),
+        h('td', null, h('span', { class: 'quem-linha' }, avatar(a.nome, a.usuario_id, 'g36'), h('strong', null, a.nome))),
         h('td', { class: 'mudo' }, PLANOS[a.plano] || '—'), h('td', { class: 'mudo' }, MODALIDADES[a.modalidade] || '—'),
         oauth && h('td', { class: 'mudo', style: 'white-space:nowrap' }, relogioLigado(a) ? pontoTexto(['var(--verde)', intervalsOAuth() ? 'Conectado' : 'ID informado']) : a.relogio === 'nenhum' ? 'Não usa' : a.status === 'ativo' ? 'Não conectado' : '—'),
         h('td', null, pontoTexto(statusAtleta(a)))))))
@@ -2293,7 +2294,7 @@ async function telaEvolucaoGeral() {
       h('tbody', null, dados.map((x) => {
         const dias = x.prox ? Math.round((new Date(x.prox.data + 'T12:00:00') - new Date(hoje() + 'T12:00:00')) / 864e5) : null;
         return h('tr', { class: 'click', onclick: () => (location.hash = `#/a/${x.a.id}/evolucao`) },
-          h('td', null, h('span', { class: 'quem-linha' }, h('span', { class: 'avatar g36' }, iniciais(x.a.nome)),
+          h('td', null, h('span', { class: 'quem-linha' }, avatar(x.a.nome, x.a.usuario_id, 'g36'),
             h('span', null, h('strong', null, x.a.nome), h('span', { class: 'sinal-txt' }, h('i', { class: 'ponto', style: `background:${corSinal(x)}` }), textoSinais(x))))),
           h('td', null, x.bem.some((v) => v != null) ? miniLinha(x.bem, '#7A3326') : h('span', { class: 'mudo' }, '—')),
           h('td', null, x.ader != null ? h('strong', null, `${x.ader}%`) : h('span', { class: 'mudo' }, '—')),
@@ -3144,7 +3145,7 @@ async function profInicio() {
     const dias = x.prox ? Math.round((new Date(x.prox.data + 'T12:00:00') - new Date(hoje() + 'T12:00:00')) / 864e5) : null;
     const v = meus.find((m) => m.atleta_id === x.a.id);
     return h('tr', { class: 'click', onclick: () => (location.hash = `#/a/${x.a.id}/visao`) },
-      h('td', null, h('span', { class: 'quem-linha' }, h('span', { class: 'avatar g36' }, iniciais(x.a.nome)),
+      h('td', null, h('span', { class: 'quem-linha' }, avatar(x.a.nome, x.a.usuario_id, 'g36'),
         h('span', null, h('strong', null, x.a.nome), h('span', { class: 'sinal-txt' }, h('i', { class: 'ponto', style: `background:${corSinal(x)}` }), textoSinais(x))))),
       !compacta && h('td', { class: 'mudo', style: 'font-size:13px' }, [MODALIDADES[x.a.modalidade], v && `desde ${fmtCurta(v.inicio)}`].filter(Boolean).join(' · ') || '—'),
       h('td', null, x.bem.some((n) => n != null) ? miniLinha(x.bem, '#7A3326') : h('span', { class: 'mudo' }, '—')),
@@ -4846,6 +4847,93 @@ Como é feita: com roupa de treino (top e short ou bermuda), sem nudez, em local
 
 Você escolhe: as fotos são opcionais, e a avaliação física pode ser feita sem elas. Você pode retirar a autorização a qualquer momento aqui no app. A equipe deixa de ver as fotos na hora, e a Daiane apaga os arquivos em até 7 dias.`;
 
+// ---- Foto de perfil: avatares/<id do usuário>.jpg, aberta por link temporário (guardado 50 min). Sem foto, ficam as iniciais.
+const FOTOS_PERFIL = new Map();
+let _filaFotos = null;
+function avatar(nome, uid, cls = '', o = {}) {
+  const { tag = 'span', busca = true, ...attrs } = o;
+  const el = h(tag, { ...attrs, class: ('avatar ' + cls).trim(), 'data-uid': uid || null }, iniciais(nome));
+  if (uid && busca) pedeFoto(el, uid);
+  return el;
+}
+// a minha: só busca se eu já enviei uma foto
+const meuAvatar = (nome, cls = '', o = {}) => avatar(nome, S.session?.user?.id, cls, { ...o, busca: !!S.perfil?.foto_em });
+function aplicaFoto(el, url) {
+  if (url) { el.style.backgroundImage = `url("${url}")`; el.classList.add('com-foto'); }
+  else { el.style.backgroundImage = ''; el.classList.remove('com-foto'); }
+}
+function pedeFoto(el, uid) {
+  const c = FOTOS_PERFIL.get(uid);
+  if (c && c.ate > Date.now()) return aplicaFoto(el, c.url);
+  if (!_filaFotos) { _filaFotos = new Map(); queueMicrotask(buscaFotos); }
+  if (!_filaFotos.has(uid)) _filaFotos.set(uid, []);
+  _filaFotos.get(uid).push(el);
+}
+async function buscaFotos() {
+  const fila = _filaFotos; _filaFotos = null;
+  const uids = [...fila.keys()];
+  let res = [];
+  try { const { data } = await sb.storage.from('avatares').createSignedUrls(uids.map((u) => `${u}.jpg`), 3600); res = data || []; } catch (_) { /* sem a migração 041: ficam as iniciais */ }
+  uids.forEach((u, i) => {
+    const r = res[i];
+    const url = r && !r.error && r.signedUrl ? r.signedUrl : null;
+    FOTOS_PERFIL.set(u, { url, ate: Date.now() + (url ? 50 : 10) * 60e3 });
+    fila.get(u).forEach((el) => aplicaFoto(el, url));
+  });
+}
+async function preparaAvatar(file) {
+  // recorta o meio em quadrado, reduz para 512 px e regrava em JPEG (sai EXIF/GPS)
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const lado = Math.min(bmp.width, bmp.height), t = Math.min(512, lado);
+    const c = document.createElement('canvas'); c.width = c.height = t;
+    c.getContext('2d').drawImage(bmp, (bmp.width - lado) / 2, (bmp.height - lado) / 2, lado, lado, 0, 0, t, t);
+    return await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.86));
+  } catch (_) { return null; }
+}
+// Bloco "Foto de perfil": em Meu perfil (atleta) e em Minha conta (todos)
+function blocoFoto() {
+  const uid = S.session.user.id;
+  const nome = S.perfil?.nome || S.atleta?.nome || S.session.user.email;
+  const atualiza = () => {
+    const tem = !!S.perfil?.foto_em;
+    bt.lastChild.textContent = tem ? 'Trocar foto' : 'Enviar foto';
+    tirar.hidden = !tem;
+    document.querySelectorAll(`.avatar[data-uid="${uid}"]`).forEach((el) => (tem ? pedeFoto(el, uid) : aplicaFoto(el, null)));
+  };
+  const arq = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => {
+    const f = arq.files[0]; arq.value = ''; if (!f) return;
+    if (!/^image\//.test(f.type)) return toast('Escolha uma imagem (JPG, PNG ou HEIC).', true);
+    bt.disabled = true;
+    try {
+      const blob = await preparaAvatar(f);
+      if (!blob) return toast('Não deu para ler esta imagem. Tente outra, em JPG ou PNG.', true);
+      const up = await sb.storage.from('avatares').upload(`${uid}.jpg`, blob, { upsert: true, contentType: 'image/jpeg', cacheControl: '60' });
+      if (up.error) return toast(traduzErro(up.error.message), true);
+      const quando = new Date().toISOString();
+      const { error } = await sb.from('perfis').update({ foto_em: quando }).eq('id', uid);
+      if (error) return toast(traduzErro(error.message), true);
+      if (S.perfil) S.perfil.foto_em = quando;
+      FOTOS_PERFIL.delete(uid); atualiza(); toast('Foto atualizada.');
+    } finally { bt.disabled = false; }
+  } });
+  const bt = h('button', { type: 'button', class: 'sec mini', onclick: () => arq.click() }, icone('upload', 16), h('span', null, 'Enviar foto'));
+  const tirar = h('button', { type: 'button', class: 'icone-bt perigo-ic', title: 'Tirar foto', 'aria-label': 'Tirar foto', onclick: async () => {
+    if (!confirm('Tirar a sua foto? Voltam a aparecer as suas iniciais.')) return;
+    await sb.storage.from('avatares').remove([`${uid}.jpg`]);
+    const { error } = await sb.from('perfis').update({ foto_em: null }).eq('id', uid);
+    if (error) return toast(traduzErro(error.message), true);
+    if (S.perfil) S.perfil.foto_em = null;
+    FOTOS_PERFIL.set(uid, { url: null, ate: Date.now() + 864e5 }); atualiza(); toast('Foto retirada.');
+  } }, icone('trash', 18));
+  const el = h('div', { class: 'foto-perfil' }, meuAvatar(nome, 'g80'),
+    h('div', { class: 'foto-perfil-txt' }, h('strong', null, 'Foto de perfil'),
+      h('div', { class: 'mudo' }, 'Aparece no lugar das suas iniciais, para você e para a equipe.'),
+      h('div', { class: 'linha', style: 'gap:8px;margin-top:12px' }, bt, tirar, arq)));
+  atualiza();
+  return el;
+}
+
 async function preparaFoto(file) {
   // Reduz e regrava em JPEG: tira os metadados (EXIF/GPS) e o arquivo fica leve.
   try {
@@ -5670,7 +5758,7 @@ async function atletaMeuPerfil(a, corpo) {
   const itens = [['motivacao', 'Motivação central'], ['tendencia_pressao', 'Tendência automática sob pressão'], ['recurso', 'Recurso mais elevado'], ['padrao_atencao', 'Padrão de atenção'], ['reacao_sobrecarga', 'Como tende a reagir sob sobrecarga'], ['sinal_abertura', 'Sinal de que está se abrindo']].filter(([k]) => pa?.[k]);
   const ficha = itens.length ? h('div', { class: 'card' }, h('h2', null, 'Ficha rápida do seu perfil'),
     h('div', { class: 'ficha-rapida' }, itens.map(([k, l]) => h('div', null, h('div', { class: 'mudo', style: 'font-size:13px;font-weight:500;margin-bottom:4px' }, l), h('div', { class: 'pre' }, pa[k]))))) : null;
-  poe(limpa(corpo), ficha, h('div', { class: 'card' }, h('h2', null, 'Meu perfil'),
+  poe(limpa(corpo), h('div', { class: 'card' }, blocoFoto()), ficha, h('div', { class: 'card' }, h('h2', null, 'Meu perfil'),
     h('p', { class: 'mudo' }, 'Mudou alguma coisa? Atualize aqui. A Daiane é avisada da alteração. Plano e serviços são ajustados com ela.'), fp));
 }
 
