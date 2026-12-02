@@ -2059,3 +2059,9 @@ main#app:has(> div > .vazio-tela):not(:has(> div > .vazio-tela ~ :not(:empty), >
 .chip-rec { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #E8F1EC; color: var(--verde); white-space: nowrap; }
 .chip-rec.informada { background: #F6F1EA; color: #6B625A; }
 .rec-semana { margin-top: 16px; }
+
+/* Exercícios por dia (049) */
+.ex-dia { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.ex-dia-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.editar-dia-box:empty { display: none; }
+.editar-dia .presc-linha input[data-k=series] { max-width: 80px; }

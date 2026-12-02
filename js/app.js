@@ -1415,7 +1415,7 @@ function camposFicha() {
 
 // Abas da ficha: as cinco principais no segmentado; o resto num dropdown "Mais" (nunca dois segmentados).
 const ABAS_FICHA = [['visao', 'Visão geral'], ['evolucao', 'Evolução'], ['avaliacao', 'Avaliação física'], ['checkins', 'Check-ins'], ['treino', 'Treino'], ['provas', 'Provas']];
-const ABAS_FICHA_MAIS = [['ficha', 'Ficha'], ['fisio_aval', 'Avaliação fisioterapêutica'], ['recuperacao', 'Recuperação'], ['relatorios', 'Relatórios'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['plano', 'Planejamento'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['briefings', 'Direcionamento da equipe'], ['perfil', 'Perfil (Eneagrama)'], ['documentos', 'Documentos']];
+const ABAS_FICHA_MAIS = [['ficha', 'Ficha'], ['fisio_aval', 'Avaliação fisioterapêutica'], ['recuperacao', 'Recuperação'], ['servicos', 'Serviços'], ['equipe', 'Equipe'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['plano', 'Planejamento'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['briefings', 'Direcionamento da equipe'], ['perfil', 'Perfil (Eneagrama)'], ['documentos', 'Documentos'], ['relatorios', 'Relatórios']];
 // Menus suspensos fecham com um clique fora
 document.addEventListener('click', (e) => { if (!e.target.closest('.mais-wrap, #barra-baixo, .menu-escuro')) document.querySelectorAll('.menu-escuro, .mais-menu').forEach((m) => { m.hidden = true; m._wrap?.classList.remove('aberto'); }); });
 function abasComMais(principais, mais, atual, base) {
@@ -3224,7 +3224,7 @@ async function profInicio() {
 // Abas que cada área de profissional vê na ficha do atleta. Vale o que está marcado em
 // "Áreas que atende" no cadastro de equipe: as abas se somam entre as áreas da pessoa e nada é liberado por padrão.
 // Planejamento completo e Evolução ficam só com a Daiane.
-const TODAS_ABAS_PROF = [['visao', 'Visão geral'], ['evolucao', 'Evolução'], ['fisio_aval', 'Avaliação fisioterapêutica'], ['recuperacao', 'Recuperação'], ['plano', 'Planejamento'], ['perfil', 'Perfil (Eneagrama)'], ['briefings', 'Direcionamento da equipe'], ['laudos', 'Laudos e análise'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['treino', 'Planilha de treino'], ['relatorios', 'Relatórios'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins']];
+const TODAS_ABAS_PROF = [['visao', 'Visão geral'], ['evolucao', 'Evolução'], ['fisio_aval', 'Avaliação fisioterapêutica'], ['recuperacao', 'Recuperação'], ['plano', 'Planejamento'], ['perfil', 'Perfil (Eneagrama)'], ['briefings', 'Direcionamento da equipe'], ['laudos', 'Laudos e análise'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['treino', 'Planilha de treino'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins'], ['relatorios', 'Relatórios']];
 const ABAS_POR_AREA = {
   sono: ['visao', 'evolucao', 'laudos', 'mural', 'historia', 'relatorios', 'provas', 'checkins'],
   fisio: ['visao', 'evolucao', 'fisio_aval', 'recuperacao', 'avaliacao', 'mural', 'historia', 'relatorios', 'provas', 'exercicios', 'documentos', 'checkins'],
@@ -6140,6 +6140,58 @@ const botoesExecucao = (texto) => {
     h('button', { type: 'button', class: 'exec-bt', onclick: () => verExecucao(ex), title: 'Ver a execução' }, icone('play', 10), ex.nome))) : null;
 };
 
+// ── Exercícios por dia de treino e "Editar dia" (049, pedido da Daiane em 02/12/2026) ─────────
+// Cada dia tem uma lista de exercícios: nome (da biblioteca, com vídeo, ou "Outro" com link), séries,
+// repetições ou tempo, carga e observação. O texto livre, o volume e a intensidade continuam.
+function listaExerciciosDia(lista) {
+  const ok = (lista || []).filter((e) => e.nome);
+  if (!ok.length) return null;
+  return h('div', { class: 'ex-dia' }, ok.map((e) => {
+    const bib = EXERCICIOS.find((x) => x.nome === e.nome);
+    const dose = [e.series && `${e.series}×`, e.reps].filter(Boolean).join('');
+    return h('div', { class: 'ex-dia-item' },
+      bib ? h('button', { type: 'button', class: 'exec-bt', onclick: () => verExecucao(bib), title: 'Ver a execução' }, icone('play', 10), e.nome)
+        : e.video && seguroHttps(e.video) ? h('a', { class: 'exec-bt', href: seguroHttps(e.video), target: '_blank', rel: 'noopener' }, icone('play', 10), e.nome) : h('strong', { style: 'font-size:13px' }, e.nome),
+      h('span', { class: 'mudo', style: 'font-size:13px' }, [dose, e.carga, e.obs].filter(Boolean).join(' · ')));
+  }));
+}
+
+function editarDia(a, x, caixa, aoSalvar) {
+  const tipo = h('select', null, h('option', { value: '' }, '—'), opcoes(TIPOS_TREINO).map(([v, l]) => h('option', { value: v }, l))); tipo.value = x.tipo || '';
+  const desc = h('textarea', { rows: 2, placeholder: 'Ex.: 15 min aquecimento + 6×1 km forte / 2 min trote' }); desc.value = x.descricao || '';
+  const vol = h('input', { value: x.volume || '', placeholder: 'Ex.: 10 km ou 45 min' }), int = h('input', { value: x.intensidade || '', placeholder: 'Ex.: Z2, ritmo 5:30' });
+  const box = h('div', { class: 'presc-linhas' });
+  const addEx = (v = {}) => {
+    const campos = [['series', 'Séries', 1, 'number'], ['reps', 'Reps ou tempo', 1], ['carga', 'Carga', 1], ['obs', 'Observação', 2]];
+    const row = h('div', { class: 'presc-linha' }, campoExercicio('nome', 'Exercício', 3, v),
+      ...campos.map(([k, ph, larg, t]) => { const el = h('input', { placeholder: ph, 'data-k': k, type: t || 'text', style: `flex:${larg}` }); el.value = v[k] ?? ''; return el; }),
+      (() => { const el = h('input', { placeholder: 'Link do vídeo', 'data-k': 'video', type: 'url', style: 'flex:2' }); el.value = v.video ?? ''; el.hidden = !!EXERCICIOS.find((e) => e.nome === v.nome) || !v.nome; return el; })(),
+      h('button', { type: 'button', class: 'icone-bt perigo-ic', 'aria-label': 'Tirar exercício', onclick: () => row.remove() }, icone('x', 16)));
+    box.append(row);
+    row.querySelector('select.ex-sel')?.dispatchEvent(new Event('change'));
+  };
+  (x.exercicios?.length ? x.exercicios : []).forEach(addEx);
+  const ler = () => [...box.querySelectorAll('.presc-linha')].map((r) => Object.fromEntries([...r.querySelectorAll('[data-k]')].map((el) => [el.dataset.k, el.type === 'number' ? (el.value ? Number(el.value) : null) : el.value.trim()]))).filter((e) => e.nome);
+  const bt = h('button', { type: 'button', onclick: async () => {
+    bt.disabled = true;
+    try {
+      const exs = ler().map((e) => { const bib = EXERCICIOS.find((b) => b.nome === e.nome); return bib ? { ...e, video: '' } : e; });
+      if (exs.some((e) => e.video && !seguroHttps(e.video))) return toast('O link do vídeo precisa começar com https://', true);
+      await q(sb.from('sessoes_treino').update({ tipo: tipo.value || null, descricao: desc.value.trim() || null, volume: vol.value.trim() || null, intensidade: int.value.trim() || null, exercicios: exs }).eq('id', x.id));
+      toast('Dia salvo.'); aoSalvar();
+    } finally { bt.disabled = false; }
+  } }, 'Salvar o dia');
+  const dt = new Date(x.data + 'T12:00:00');
+  poe(limpa(caixa), h('div', { class: 'card novo-rel editar-dia' },
+    h('h2', null, `Editar ${DIAS[(dt.getDay() + 6) % 7].toLowerCase()}, ${fmtCurta(x.data)}`),
+    h('div', { class: 'grade' }, h('label', null, 'Tipo', tipo), h('label', null, 'Volume', vol), h('label', null, 'Intensidade', int)),
+    h('label', { style: 'display:block;margin-top:10px' }, 'Treino', desc),
+    h('h4', null, 'Exercícios'), h('p', { class: 'mudo', style: 'font-size:13px' }, 'Escolha na lista e o vídeo de execução vai junto. Não está na lista? Escolha "Outro" e escreva o nome e, se quiser, o link.'),
+    box, h('button', { type: 'button', class: 'leve mini', onclick: () => addEx() }, '+ exercício'),
+    h('div', { class: 'acoes' }, bt, h('button', { type: 'button', class: 'leve', onclick: () => limpa(caixa) }, 'Cancelar'))));
+  caixa.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+}
+
 function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) {
   const card = h('div', { class: 'semana' });
   const previstas = sessoes.filter((x) => x.tipo !== 'descanso');
@@ -6165,14 +6217,18 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
         const comentBox = h('div', { class: 'coment-box', hidden: !x.feito }, coment);
         direita = h('div', { class: 'sessao-dono' }, deslize(feito, { aoDesfazer: true }), comentBox);
       } else direita = h('span', { class: 'sessao-status' + (x.feito == null ? ' fraco' : '') }, pontoTexto(status));
-      return h('div', { class: 'item rel-item sessao' },
+      const cxDia = podeLancar ? h('div', { class: 'editar-dia-box' }) : null;
+      const linhaDia = h('div', { class: 'item rel-item sessao' },
         h('span', { class: 'data' }, h('b', null, String(dt.getDate()).padStart(2, '0')), DIAS[(dt.getDay() + 6) % 7].toLowerCase()),
         h('div', { class: 'item-txt' }, h('strong', null, TIPOS_TREINO[x.tipo] || x.tipo || 'Treino'),
           [x.descricao, x.volume, x.intensidade].filter(Boolean).length > 0 && h('div', { class: 'mudo pre', style: 'font-size:13px;margin-top:2px' }, [x.descricao, x.volume, x.intensidade].filter(Boolean).join(' · ')),
+          x.tipo !== 'descanso' && listaExerciciosDia(x.exercicios),
           x.tipo !== 'descanso' && botoesExecucao(x.descricao),
+          podeLancar && h('button', { type: 'button', class: 'link-bt', style: 'margin-top:6px', onclick: () => editarDia(a, x, cxDia, recarregar) }, 'Editar dia'),
           !ehDono && x.comentario_atleta && h('div', { style: 'font-size:14px;margin-top:6px' }, `"${x.comentario_atleta}"`),
           intervalsOAuth() && a.intervals_conectado_em && h('div', { class: 'atv-slot', 'data-data': x.data })),
         direita);
+      return cxDia ? h('div', { class: 'sessao-wrap' }, linhaDia, cxDia) : linhaDia;
     })) : vazio('Semana sem sessões.'));
   ver();
   if (intervalsOAuth() && a.intervals_conectado_em) preencheAtividades(card, a, sem, ehDono);
@@ -6240,7 +6296,7 @@ function formSemana(a, onde, sem, sessoes, aoSalvar) {
       const novas = linhas.filter((l) => l.tipo.value || l.desc.value.trim()).map((l) => {
         const data = somaDias(ini, l.i); const antes = sessoes.find((x) => x.data === data);   // preserva o que o atleta já marcou
         return { semana_id: salvo.id, atleta_id: a.id, data, tipo: l.tipo.value || null, descricao: l.desc.value.trim() || null, volume: l.vol.value.trim() || null, intensidade: l.int.value.trim() || null,
-          feito: antes?.feito ?? null, comentario_atleta: antes?.comentario_atleta ?? null };
+          feito: antes?.feito ?? null, comentario_atleta: antes?.comentario_atleta ?? null, exercicios: antes?.exercicios || [] };
       });
       if (novas.length) await q(sb.from('sessoes_treino').insert(novas));
       toast('Semana salva.'); aoSalvar(salvo);
