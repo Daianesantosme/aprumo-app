@@ -2088,7 +2088,7 @@ function leituraGrafico(svg, W, xs, { y, texto }) {
   return caixa;
 }
 
-function graficoLinha(semanas, valores, { min = 1, max = 4, passos = [1, 2, 3, 4], titulo, nome, cor = '#7A3326' }) {
+function graficoLinha(semanas, valores, { min = 1, max = 4, passos = [1, 2, 3, 4], titulo, nome, cor = '#7A3326', rotulo, un = '', vazioTxt = 'Sem check-in' }) {
   return desenhaNoTamanho((W) => {
     const H = ALTURA_GRAF, ml = 24, mr = 12, mt = 10, mb = 28, iw = W - ml - mr, ih = H - mt - mb;
     const x = (i) => ml + (semanas.length === 1 ? iw / 2 : (i * iw) / (semanas.length - 1)), y = (v) => mt + ih - ((v - min) / (max - min)) * ih;
@@ -2115,7 +2115,7 @@ function graficoLinha(semanas, valores, { min = 1, max = 4, passos = [1, 2, 3, 4
     valores.forEach((v, i) => { if (v == null) return; g.append(svgEl('circle', { cx: x(i), cy: y(v), r: i === ult ? 5 : 3.5, fill: i === ult ? cor : '#fff', stroke: cor, 'stroke-width': 1.5, class: 'g-ponto' })); });
     return leituraGrafico(g, W, semanas.map((_, i) => x(i)), {
       y: (i) => (valores[i] == null ? null : y(valores[i])),
-      texto: (i) => [h('b', null, valores[i] == null ? 'Sem check-in' : String(valores[i]).replace('.', ',')), h('span', null, `semana de ${ddmm(semanas[i])}`)],
+      texto: (i) => [h('b', null, valores[i] == null ? vazioTxt : String(valores[i]).replace('.', ',') + un), h('span', null, rotulo ? rotulo(semanas[i]) : `semana de ${ddmm(semanas[i])}`)],
     });
   });
 }
@@ -2172,6 +2172,7 @@ async function secaoEvolucao(a, corpo, quem, metrica = 'sono') {
     q(sb.from('sessoes_treino').select('data,feito,tipo').eq('atleta_id', a.id).gte('data', desde).lte('data', hoje())).then((l) => l.filter((r) => r.tipo !== 'descanso' && (r.data < hoje() || r.feito != null))),
     q(sb.from('provas').select('nome,data,prioridade,funcao,resultado,distancia_km,altimetria_m').eq('atleta_id', a.id)),
   ]);
+  const fisica = await blocoEvolucaoFisica(a); fisica.style.cssText = 'margin-top:40px;padding-top:32px;border-top:1px solid var(--linha);border-bottom:0';
   const porSemana = (lista) => semanas.map((sm) => lista.filter((r) => segunda(r.data) === sm));
   const media = (arr, k) => { const v = arr.map((r) => r[k]).filter((n) => n != null); return v.length ? Math.round((v.reduce((x, y) => x + y, 0) / v.length) * 10) / 10 : null; };
   const cs = porSemana(chks), ss = porSemana(sess);
@@ -2224,6 +2225,7 @@ async function secaoEvolucao(a, corpo, quem, metrica = 'sono') {
           graficoTreinos(semanas, feitos, previstos, { titulo: 'Treinos feitos por semana' }))),
     semDados && h('p', { class: 'mudo', style: 'margin:16px 0 0;font-size:13px' }, quem === 'atleta' ? 'Os gráficos se preenchem a partir dos seus primeiros check-ins e treinos registrados.' : 'Ainda sem check-ins ou treinos registrados nas últimas 12 semanas.'),
     leituras.length > 0 && h('div', { class: 'comentario', style: 'margin-top:24px' }, leituras.join(', e ').replace(/^./, (c) => c.toUpperCase()) + '.' + (quem === 'atleta' ? ' Vale contar para a equipe no próximo check-in.' : '')),
+    fisica,
     temporada && h('section', { class: 'bloco', style: 'margin-top:40px;padding-top:32px;border-top:1px solid var(--linha);border-bottom:0' }, h('h2', null, 'Linha da temporada'), temporada),
     !semDados && h('div', { style: 'margin-top:24px' }, tabela));
 }
@@ -4498,6 +4500,51 @@ function gorduraJP7(av, a) {
   const D = a.sexo === 'M' ? 1.112 - 0.00043499 * S + 0.00000055 * S * S - 0.00028826 * idade : 1.097 - 0.00046971 * S + 0.00000056 * S * S - 0.00012828 * idade;
   return { soma: S, pct: 495 / D - 450 };
 }
+// ---- Evolução física (pedido da Daiane, 02/12/2026): o que mudou no corpo entre as avaliações.
+// Peso, % de gordura estimado (Jackson-Pollock 7 dobras, Siri), massa gorda e massa magra (kg), soma das 9 dobras e cintura.
+const IND_FISICOS = [
+  ['peso', 'Peso', 'kg', 1, 'menos'], ['pct', '% de gordura (est.)', '%', 1, 'menos'], ['magra', 'Massa magra (est.)', 'kg', 1, 'mais'],
+  ['gorda', 'Massa gorda (est.)', 'kg', 1, 'menos'], ['soma9', 'Soma das 9 dobras', 'mm', 0, 'menos'], ['cintura', 'Cintura', 'cm', 1, 'menos'],
+];
+function serieFisica(lista, a) {
+  return [...lista].sort((x, y) => x.data.localeCompare(y.data)).map((av) => {
+    const g = gorduraJP7(av, a), peso = av.peso_kg != null ? Number(av.peso_kg) : null;
+    const gorda = g && peso ? peso * g.pct / 100 : null;
+    return { data: av.data, peso, pct: g ? g.pct : null, gorda, magra: gorda != null ? peso - gorda : null, soma9: soma9(av), cintura: av.cintura_cm != null ? Number(av.cintura_cm) : null };
+  });
+}
+async function blocoEvolucaoFisica(a, { lista, metrica = 'peso', caixa } = {}) {
+  lista = lista || await q(sb.from('avaliacoes_fisicas').select('*').eq('atleta_id', a.id).order('data'));
+  const serie = serieFisica(lista, a);
+  caixa = caixa || h('section', { class: 'bloco evo-fisica' });
+  const fmt = (v, d) => v == null ? '—' : v.toFixed(d).replace('.', ',');
+  const ind = IND_FISICOS.filter(([k]) => serie.some((r) => r[k] != null));
+  if (!serie.length || !ind.length) return poe(limpa(caixa), h('h2', null, 'Evolução física'), vazio('Ainda sem avaliação física com peso ou dobras. A evolução aparece a partir da primeira avaliação; a comparação, a partir da segunda.', { icone: 'clipboard', titulo: 'Sem avaliação física' }));
+  const ultimoCom = (k) => [...serie].reverse().find((r) => r[k] != null);
+  const primeiroCom = (k) => serie.find((r) => r[k] != null);
+  const tile = ([k, rot, un, d, bom]) => {
+    const u = ultimoCom(k), p0 = primeiroCom(k), delta = u && p0 && u !== p0 ? u[k] - p0[k] : null;
+    const melhor = delta == null || Math.abs(delta) < 0.05 ? null : (bom === 'mais' ? delta > 0 : delta < 0);
+    return h('div', { class: 'evo-tile' }, h('div', { class: 'evo-rot' }, rot), h('div', { class: 'evo-val' }, fmt(u?.[k], d), h('span', null, ' ' + un)),
+      h('div', { class: 'evo-delta' + (melhor === true ? ' bom' : melhor === false ? ' ruim' : '') }, delta == null ? 'primeira medida' : `${delta > 0 ? '+' : delta < 0 ? '−' : ''}${fmt(Math.abs(delta), d)} ${k === 'pct' ? 'p.p.' : un} desde ${fmtCurta(p0.data)}`));
+  };
+  const m = ind.find(([k]) => k === metrica) || ind[0], [km, rotM, unM, dM] = m;
+  const pts = serie.filter((r) => r[km] != null);
+  const vals = pts.map((r) => Math.round(r[km] * 10 ** dM) / 10 ** dM);
+  const lo = Math.min(...vals), hi = Math.max(...vals), folga = Math.max((hi - lo) * 0.25, km === 'soma9' ? 5 : 1);
+  const min = Math.floor(lo - folga), max = Math.ceil(hi + folga), passo = Math.max(1, Math.ceil((max - min) / 4));
+  const passos = []; for (let v = min; v <= max; v += passo) passos.push(v);
+  poe(limpa(caixa),
+    h('div', { class: 'linha entre', style: 'align-items:flex-start;margin-bottom:12px' },
+      h('div', null, h('h2', { style: 'margin:0' }, 'Evolução física'), h('div', { class: 'mudo', style: 'font-size:13px;margin-top:4px' }, `${serie.length} avaliaç${serie.length > 1 ? 'ões' : 'ão'} · de ${fmtCurta(serie[0].data)} a ${fmtCurta(serie[serie.length - 1].data)}`)),
+      ind.length > 1 && dropdown(ind.map(([k, r]) => [k, r]), km, (v) => blocoEvolucaoFisica(a, { lista, metrica: v, caixa }), { direita: true })),
+    h('div', { class: 'evo-grade' }, ind.map(tile)),
+    pts.length > 1 ? graficoLinha(pts.map((r) => r.data), vals, { min, max, passos, titulo: `${rotM} por avaliação`, nome: rotM, un: ' ' + unM, rotulo: (d) => `avaliação de ${fmtData(d)}`, cor: 'var(--verde)' })
+      : h('p', { class: 'mudo', style: 'font-size:13px' }, 'O gráfico aparece a partir da segunda avaliação.'),
+    h('p', { class: 'mudo', style: 'font-size:12px;margin-top:8px' }, '% de gordura, massa gorda e massa magra são estimativas pelas dobras (Jackson-Pollock, 7 das 9 dobras), e dependem de as dobras serem medidas pelo mesmo avaliador. Verde = mudou na direção desejada.'));
+  return caixa;
+}
+
 // ---- Prescrições de nutrição e fisioterapia (estruturada, texto livre e/ou PDF; o atleta marca a adesão do fisio)
 const AREAS_PRESC = { nutri: 'Nutrição', fisio: 'Fisioterapia' };
 const DIAS_CURTOS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
@@ -4922,22 +4969,42 @@ function editorPrescricao(a, caixa, p, podeAreas, recarrega) {
         if (e2) { await sb.storage.from('documentos').remove([caminho]); return toast(traduzErro(e2.message), true); }
         documento_id = d.id;
       }
-      const reg = { titulo: titulo.value.trim(), inicio: inicio.value || hoje(), fim: fim.value || null, texto: texto.value.trim() || null, itens: lerItens(), documento_id };
+      if (modo === 'pdf' && !documento_id) return toast('Escolha o arquivo da dieta.', true);
+      const reg = { titulo: titulo.value.trim(), inicio: inicio.value || hoje(), fim: fim.value || null, texto: texto.value.trim() || null, itens: modo === 'pdf' ? (p?.itens || null) : lerItens(), documento_id };
       const r = novo ? await sb.from('prescricoes').insert({ atleta_id: a.id, area, ...reg }) : await sb.from('prescricoes').update(reg).eq('id', p.id);
       if (r.error) return toast(traduzErro(r.error.message), true);
       toast(novo ? 'Registrado.' : 'Alterações salvas.');
       recarrega();
     } finally { bt.disabled = false; }
   } }, novo ? 'Registrar' : 'Salvar alterações');
-  poe(limpa(caixa), h('div', { class: 'card novo-rel presc-editor' },
-    h('h2', null, novo ? TELA_PRESC[area].novo : `Editar: ${TELA_PRESC[area].tit.toLowerCase()}`),
-    h('p', { class: 'mudo' }, 'Use o formato que preferir: os campos estruturados, o texto livre, o PDF, ou uma combinação. O atleta e a equipe vinculada veem.'),
-    h('div', { class: 'grade' }, selArea ? h('label', null, 'Área', selArea) : h('div', null, h('div', { class: 'mudo', style: 'font-size:12px' }, 'Área'), chipArea(area)),
-      h('label', null, 'Título', titulo), h('label', null, 'Início', inicio), h('label', null, 'Fim (opcional)', fim)),
+  // Novo: primeiro a escolha (anexar o PDF pronto ou preencher no app). Editar: formulário direto, com o PDF no topo.
+  let modo = novo ? null : 'form';
+  const nomeArq = h('span', { class: 'mudo', style: 'font-size:13px' }, p?.documento_id ? 'Já tem um arquivo. Escolha outro só se quiser trocar.' : 'PDF ou imagem, até 20 MB.');
+  arq.addEventListener('change', () => { nomeArq.textContent = arq.files[0] ? arq.files[0].name : 'PDF ou imagem, até 20 MB.'; if (arq.files[0] && !titulo.value.trim()) titulo.value = arq.files[0].name.replace(/\.[^.]+$/, ''); });
+  const zonaArq = () => h('div', { class: 'presc-anexo' }, icone('file', 20), h('div', null, h('strong', null, p?.documento_id ? 'Trocar o arquivo' : (area === 'nutri' ? 'Anexar a dieta' : 'Anexar os exercícios')), nomeArq), arq);
+  const cab = () => [h('h2', null, novo ? TELA_PRESC[area].novo : `Editar: ${TELA_PRESC[area].tit.toLowerCase()}`)];
+  const grade = () => h('div', { class: 'grade' }, selArea ? h('label', null, 'Área', selArea) : h('div', null, h('div', { class: 'mudo', style: 'font-size:12px' }, 'Área'), chipArea(area)),
+      h('label', null, 'Título', titulo), h('label', null, 'Início', inicio), h('label', null, 'Fim (opcional)', fim));
+  const rodape = () => h('div', { class: 'acoes' }, bt, h('button', { type: 'button', class: 'leve', onclick: () => limpa(caixa) }, 'Cancelar'));
+  const desenhaTela = () => {
+    if (!modo) return poe(limpa(caixa), h('div', { class: 'card novo-rel presc-editor' }, ...cab(),
+      h('p', { class: 'mudo' }, 'Como você quer enviar? O atleta e a equipe vinculada veem.'),
+      h('div', { class: 'presc-escolha' },
+        h('button', { type: 'button', class: 'presc-opcao', onclick: () => { modo = 'pdf'; desenhaTela(); } }, icone('file', 22), h('strong', null, area === 'nutri' ? 'Anexar a dieta em PDF' : 'Anexar em PDF'), h('span', null, 'Já tem o arquivo pronto. Leva 30 segundos.')),
+        h('button', { type: 'button', class: 'presc-opcao', onclick: () => { modo = 'form'; desenhaTela(); } }, icone('edit', 22), h('strong', null, area === 'nutri' ? 'Preencher a dieta no app' : 'Preencher no app'), h('span', null, area === 'nutri' ? 'Refeição por refeição. O atleta marca cada uma e conta o que comeu.' : 'Exercício por exercício, com vídeo. O atleta marca os dias.'))),
+      h('div', { class: 'acoes' }, h('button', { type: 'button', class: 'leve', onclick: () => limpa(caixa) }, 'Cancelar'))));
+    if (modo === 'pdf') return poe(limpa(caixa), h('div', { class: 'card novo-rel presc-editor' }, ...cab(),
+      zonaArq(), grade(), h('h4', null, 'Recado para o atleta (opcional)'), texto,
+      h('p', { class: 'mudo', style: 'font-size:13px' }, 'Com o PDF, o atleta marca o dia inteiro como feito. ', h('button', { type: 'button', class: 'link-bt', onclick: () => { modo = 'form'; desenhaTela(); } }, 'Preferir preencher no app')),
+      rodape()));
+    poe(limpa(caixa), h('div', { class: 'card novo-rel presc-editor' }, ...cab(),
+    zonaArq(),
+    grade(),
     estr,
     h('h4', null, 'Texto livre'), texto,
-    h('h4', null, p?.documento_id ? 'Trocar o PDF (opcional)' : 'PDF ou imagem (opcional)'), arq,
-    h('div', { class: 'acoes' }, bt, h('button', { type: 'button', class: 'leve', onclick: () => limpa(caixa) }, 'Cancelar'))));
+    rodape()));
+  };
+  desenhaTela();
   caixa.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
 }
 
@@ -5464,6 +5531,7 @@ async function secaoAvaliacoes(a, corpo, podeLancar) {
   const boxFotos = h('div');
   if (modoFotos(a)) { poe(corpo, boxFotos); secaoFotos(a, boxFotos); }
   if (!lista.length) return poe(corpo, vazio('Nenhuma avaliação física registrada.', { icone: 'clipboard', titulo: 'Sem avaliação física' }));
+  poe(corpo, h('div', { class: 'card' }, await blocoEvolucaoFisica(a, { lista })));
   poe(corpo, h('div', { class: 'card rolar' }, h('h2', null, 'Histórico'),
     h('table', { class: 'tabela' },
       h('thead', null, h('tr', null, ['Data', 'Peso', 'Σ 9 dobras', '% gordura (est.)', ...DOBRAS.map(([, l]) => l), 'Avaliador', ''].map((t) => h('th', null, t)))),

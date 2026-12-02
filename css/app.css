@@ -2021,3 +2021,24 @@ main#app:has(> div > .vazio-tela):not(:has(> div > .vazio-tela ~ :not(:empty), >
 .ciclo-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip-sel { background: #fff; border: 1px solid #E4DED6; color: inherit; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 500; min-height: 0; box-shadow: none; cursor: pointer; }
 .chip-sel.sel { background: var(--terra); border-color: var(--terra); color: #fff; }
+
+/* Nova prescrição: escolha entre anexar PDF e preencher */
+.presc-escolha { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 8px 0 4px; }
+.presc-opcao { height: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; background: #F6F1EA; color: inherit; border: 1px solid transparent; border-radius: 16px; padding: 18px; min-height: 0; box-shadow: none; cursor: pointer; font-weight: 400; }
+.presc-opcao:hover, .presc-opcao:focus-visible { border-color: var(--terra); background: #F3ECE3; }
+.presc-opcao strong { font-size: 16px; }
+.presc-opcao span { font-size: 13px; color: #6B625A; }
+.presc-anexo { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; border: 1.5px dashed #D8CFC4; border-radius: 14px; cursor: pointer; margin: 4px 0 14px; background: #FBF8F4; }
+.presc-anexo:hover { border-color: var(--terra); }
+.presc-anexo input[type=file] { flex: 1 1 260px; }
+.presc-anexo div { display: flex; flex-direction: column; gap: 2px; }
+
+/* Evolução física */
+.evo-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.evo-tile { background: #F6F1EA; border-radius: 14px; padding: 12px 14px; }
+.evo-rot { font-size: 12px; color: #6B625A; }
+.evo-val { font-family: Fraunces, serif; font-size: 22px; margin: 2px 0; }
+.evo-val span { font-family: inherit; font-size: 13px; color: #6B625A; }
+.evo-delta { font-size: 12px; color: #6B625A; }
+.evo-delta.bom { color: var(--verde); font-weight: 600; }
+.evo-delta.ruim { color: var(--terra); font-weight: 600; }
