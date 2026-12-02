@@ -5543,6 +5543,8 @@ async function secaoAvaliacoes(a, corpo, podeLancar) {
   const lista = await q(sb.from('avaliacoes_fisicas').select('*').eq('atleta_id', a.id).order('data', { ascending: false }));
   limpa(corpo);
   if (lista.length) poe(corpo, botaoImprimir(a, 'Avaliação física'));
+  // Evolução física primeiro: é o que nutricionista e treinador mais olham nesta aba.
+  if (lista.length) poe(corpo, h('div', { class: 'card' }, await blocoEvolucaoFisica(a, { lista })));
   if (podeLancar) poe(corpo, h('div', { class: 'card' }, h('h2', null, 'Nova avaliação'),
     h('p', { class: 'mudo' }, 'Dobras em milímetros (protocolo de 9 dobras). Quem lança fica registrado. O nutricionista vê e interpreta. O percentual de gordura é uma estimativa provisória, pela fórmula de Jackson-Pollock com 7 das 9 dobras (Siri).'),
     formulario([
@@ -5558,7 +5560,6 @@ async function secaoAvaliacoes(a, corpo, podeLancar) {
   const boxFotos = h('div');
   if (modoFotos(a)) { poe(corpo, boxFotos); secaoFotos(a, boxFotos); }
   if (!lista.length) return poe(corpo, vazio('Nenhuma avaliação física registrada.', { icone: 'clipboard', titulo: 'Sem avaliação física' }));
-  poe(corpo, h('div', { class: 'card' }, await blocoEvolucaoFisica(a, { lista })));
   poe(corpo, h('div', { class: 'card rolar' }, h('h2', null, 'Histórico'),
     h('table', { class: 'tabela' },
       h('thead', null, h('tr', null, ['Data', 'Peso', 'Σ 9 dobras', '% gordura (est.)', ...DOBRAS.map(([, l]) => l), 'Avaliador', ''].map((t) => h('th', null, t)))),
