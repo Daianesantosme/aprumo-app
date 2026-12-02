@@ -4891,6 +4891,78 @@ async function preparaAvatar(file) {
     return await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.86));
   } catch (_) { return null; }
 }
+// Janela de recorte: arrastar para posicionar, controle (ou pinça/roda do mouse) para aproximar.
+// Devolve o JPEG quadrado de 512 px, 'cancelou', ou null se a imagem não abrir.
+async function recortaFoto(file) {
+  let bmp;
+  try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (_) { return null; }
+  return new Promise((resolve) => {
+    const V = Math.min(320, window.innerWidth - 88);
+    const dpr = window.devicePixelRatio || 1;
+    const tela = h('canvas', { class: 'recorte-tela', width: Math.round(V * dpr), height: Math.round(V * dpr), style: `width:${V}px;height:${V}px`, 'aria-label': 'Arraste para posicionar a foto' });
+    const ctx = tela.getContext('2d');
+    const min = V / Math.min(bmp.width, bmp.height), max = min * 4;
+    let esc = min, x = (V - bmp.width * esc) / 2, y = (V - bmp.height * esc) / 2;
+    const prende = () => {
+      x = Math.min(0, Math.max(V - bmp.width * esc, x));
+      y = Math.min(0, Math.max(V - bmp.height * esc, y));
+    };
+    const desenha = () => {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, V, V);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(bmp, x, y, bmp.width * esc, bmp.height * esc);
+      ctx.beginPath(); ctx.rect(0, 0, V, V); ctx.arc(V / 2, V / 2, V / 2 - 1, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(30, 26, 23, .55)'; ctx.fill('evenodd');
+    };
+    const zoom = (novo, cx = V / 2, cy = V / 2) => {
+      novo = Math.min(max, Math.max(min, novo));
+      x = cx - (cx - x) * (novo / esc); y = cy - (cy - y) * (novo / esc); esc = novo;
+      prende(); desenha(); faixa.value = String(Math.round(((esc - min) / (max - min)) * 100));
+    };
+    const faixa = h('input', { type: 'range', min: '0', max: '100', value: '0', class: 'recorte-zoom', 'aria-label': 'Aproximar',
+      oninput: () => zoom(min + (max - min) * (Number(faixa.value) / 100)) });
+    // arrastar com um dedo/mouse; pinça com dois dedos
+    const toques = new Map(); let pinca = null;
+    const pos = (e) => { const r = tela.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    tela.addEventListener('pointerdown', (e) => { tela.setPointerCapture(e.pointerId); toques.set(e.pointerId, pos(e)); if (toques.size === 2) { const [a, b] = [...toques.values()]; pinca = { d: Math.hypot(a.x - b.x, a.y - b.y), esc }; } });
+    tela.addEventListener('pointermove', (e) => {
+      if (!toques.has(e.pointerId)) return;
+      const ant = toques.get(e.pointerId), at = pos(e); toques.set(e.pointerId, at);
+      if (toques.size === 2 && pinca) { const [a, b] = [...toques.values()]; zoom(pinca.esc * (Math.hypot(a.x - b.x, a.y - b.y) / pinca.d), (a.x + b.x) / 2, (a.y + b.y) / 2); }
+      else if (toques.size === 1) { x += at.x - ant.x; y += at.y - ant.y; prende(); desenha(); }
+    });
+    const solta = (e) => { toques.delete(e.pointerId); if (toques.size < 2) pinca = null; };
+    tela.addEventListener('pointerup', solta); tela.addEventListener('pointercancel', solta);
+    tela.addEventListener('wheel', (e) => { e.preventDefault(); const p0 = pos(e); zoom(esc * Math.exp(-e.deltaY * 0.0015), p0.x, p0.y); }, { passive: false });
+
+    const antes = document.activeElement;
+    const fecha = (v) => { fundo.classList.add('saindo'); setTimeout(() => fundo.remove(), 180); document.removeEventListener('keydown', tecla, true); antes?.focus?.(); bmp.close?.(); resolve(v); };
+    const usar = () => {
+      const lado = V / esc, t = Math.min(512, Math.round(lado));
+      const c = document.createElement('canvas'); c.width = c.height = t;
+      const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+      g.drawImage(bmp, -x / esc, -y / esc, lado, lado, 0, 0, t, t);
+      c.toBlob((b) => fecha(b || null), 'image/jpeg', 0.86);
+    };
+    const btOk = h('button', { type: 'button', onclick: usar }, 'Usar foto');
+    const caixa = h('div', { class: 'modal recorte', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'rec-tit' },
+      h('h2', { id: 'rec-tit' }, 'Ajustar foto'),
+      h('p', { class: 'mudo' }, 'Arraste para posicionar. Use o controle para aproximar.'),
+      tela,
+      h('div', { class: 'recorte-faixa' }, icone('search', 16), faixa),
+      h('div', { class: 'modal-acoes' }, h('button', { type: 'button', class: 'leve', onclick: () => fecha('cancelou') }, 'Cancelar'), btOk));
+    const fundo = h('div', { class: 'modal-fundo', onmousedown: (e) => { if (e.target === fundo) fecha('cancelou'); } }, caixa);
+    const tecla = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fecha('cancelou'); }
+      if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); usar(); }
+    };
+    document.addEventListener('keydown', tecla, true);
+    document.body.append(fundo);
+    desenha(); btOk.focus();
+  });
+}
+
 // Bloco "Foto de perfil": em Meu perfil (atleta) e em Minha conta (todos)
 function blocoFoto() {
   const uid = S.session.user.id;
@@ -4906,7 +4978,8 @@ function blocoFoto() {
     if (!/^image\//.test(f.type)) return toast('Escolha uma imagem (JPG, PNG ou HEIC).', true);
     bt.disabled = true;
     try {
-      const blob = await preparaAvatar(f);
+      const blob = await recortaFoto(f);
+      if (blob === 'cancelou') return;
       if (!blob) return toast('Não deu para ler esta imagem. Tente outra, em JPG ou PNG.', true);
       const up = await sb.storage.from('avatares').upload(`${uid}.jpg`, blob, { upsert: true, contentType: 'image/jpeg', cacheControl: '60' });
       if (up.error) return toast(traduzErro(up.error.message), true);
@@ -4919,7 +4992,7 @@ function blocoFoto() {
   } });
   const bt = h('button', { type: 'button', class: 'sec mini', onclick: () => arq.click() }, icone('upload', 16), h('span', null, 'Enviar foto'));
   const tirar = h('button', { type: 'button', class: 'icone-bt perigo-ic', title: 'Tirar foto', 'aria-label': 'Tirar foto', onclick: async () => {
-    if (!confirm('Tirar a sua foto? Voltam a aparecer as suas iniciais.')) return;
+    if (!(await confirma('Tirar a sua foto? Voltam a aparecer as suas iniciais.', { ok: 'Tirar foto', perigo: true }))) return;
     await sb.storage.from('avatares').remove([`${uid}.jpg`]);
     const { error } = await sb.from('perfis').update({ foto_em: null }).eq('id', uid);
     if (error) return toast(traduzErro(error.message), true);

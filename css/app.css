@@ -1957,3 +1957,17 @@ textarea { overflow-y: hidden; resize: none; }
 h1 + .foto-perfil { margin: 8px 0 24px; }
 .foto-perfil-txt { min-width: 0; }
 .foto-perfil-txt .mudo { font-size: 14px; margin-top: 2px; }
+
+/* janela de recorte da foto de perfil */
+.modal.recorte { width: auto; max-width: calc(100vw - 40px); }
+.recorte .mudo { margin: 4px 0 16px; font-size: 14px; }
+.recorte-tela { display: block; margin: 0 auto; border-radius: 12px; background: var(--fundo); touch-action: none; cursor: grab; }
+.recorte-tela:active { cursor: grabbing; }
+.recorte-faixa { display: flex; align-items: center; gap: 12px; margin: 16px 0 4px; color: var(--cinza); }
+.recorte-zoom { flex: 1; height: 24px; padding: 0; accent-color: var(--terra); background: transparent; }
+
+/* Página que só tem a tela vazia: sem o título em cima (se não houver ação ao lado) e com o vazio no meio do cartão */
+main#app:has(> div > .vazio-tela:only-child) { display: flex; flex-direction: column; }
+main#app:has(> div > .vazio-tela:only-child) > .cabeca:not(:has(.cabeca-acoes > *)) { display: none; }
+main#app > div:has(> .vazio-tela:only-child) { flex: 1; display: flex; align-items: center; justify-content: center; }
+main#app > div > .vazio-tela:only-child { padding-top: 0; padding-bottom: 0; }
