@@ -1971,3 +1971,10 @@ main#app:has(> div > .vazio-tela:only-child) { display: flex; flex-direction: co
 main#app:has(> div > .vazio-tela:only-child) > .cabeca:not(:has(.cabeca-acoes > *)) { display: none; }
 main#app > div:has(> .vazio-tela:only-child) { flex: 1; display: flex; align-items: center; justify-content: center; }
 main#app > div > .vazio-tela:only-child { padding-top: 0; padding-bottom: 0; }
+
+/* Meu perfil salva sozinho: aviso discreto do estado */
+.auto-salvo { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 16px; font-size: 13px; color: var(--cinza); }
+.auto-salvo::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #D6CCC0; flex: none; }
+.auto-salvo.ok::before { background: var(--verde); }
+.auto-salvo.erro { color: var(--alerta); }
+.auto-salvo.erro::before { background: var(--alerta); }

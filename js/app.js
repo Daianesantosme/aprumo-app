@@ -5633,7 +5633,7 @@ function leLinhaProva(l) {
 function editorProvas(t) {
   if (!t || t._editor) return;
   const box = h('div', { class: 'presc-linhas provas-linhas' });
-  const grava = () => { t.value = [...box.children].map((r) => { const [n, d, o] = [...r.querySelectorAll('input')].map((x) => x.value.trim()); return [n, d, o].filter(Boolean).join(' · '); }).filter(Boolean).join('\n'); };
+  const grava = () => { queueMicrotask(() => t.dispatchEvent(new Event('change', { bubbles: true }))); t.value = [...box.children].map((r) => { const [n, d, o] = [...r.querySelectorAll('input')].map((x) => x.value.trim()); return [n, d, o].filter(Boolean).join(' · '); }).filter(Boolean).join('\n'); };
   const linha = (v = {}) => {
     const i = (ph, val, larg, extra = {}) => h('input', { placeholder: ph, value: val || '', style: `flex:${larg}`, oninput: grava, ...extra });
     const r = h('div', { class: 'presc-linha' }, i('Prova', v.nome, 3, { 'aria-label': 'Prova' }), i('dd/mm/aaaa', v.data, 1, { 'aria-label': 'Data', inputmode: 'numeric' }), i('Distância ou observação', v.obs, 2, { 'aria-label': 'Distância ou observação' }),
@@ -5816,23 +5816,41 @@ async function atletaMeuPerfil(a, corpo) {
   ];
   const ini = { ...a, inicio_corrida: a.inicio_corrida ? a.inicio_corrida.slice(0, 7) : '' };
   const em = editorMarcas(a.marcas);
+  const estado = h('span', { class: 'auto-salvo', 'aria-live': 'polite' }, 'As alterações são salvas sozinhas');
+  const marca = (txt, erro) => { estado.textContent = txt; estado.classList.toggle('erro', !!erro); estado.classList.toggle('ok', !erro && /^Salvo/.test(txt)); };
   const fp = formulario(campos, ini, async (v) => {
-      const rm = em.ler(); if (rm.erro) return toast(rm.erro, true);
+      const rm = em.ler(); if (rm.erro) return marca(rm.erro, true);
       v.marcas = rm.valor;
       v.categoria = categoriaCBAT(v.nascimento, v.sexo)?.cat || null;
       if (v.inicio_corrida) v.inicio_corrida = v.inicio_corrida.slice(0, 7) + '-01';
-      if (v.intervals_id !== undefined) { const id = normalizaIntervals(v.intervals_id); if (id === false) return toast('ID do intervals.icu inválido. Ex.: i123456', true); v.intervals_id = id; }
-      await q(sb.from('atletas').update(v).eq('id', a.id));
-      Object.assign(a, v); toast('Perfil atualizado.');
+      if (v.intervals_id !== undefined) { const id = normalizaIntervals(v.intervals_id); if (id === false) return marca('Confira o ID do intervals.icu. Ex.: i123456', true); v.intervals_id = id; }
+      marca('Salvando…');
+      const { error } = await sb.from('atletas').update(v).eq('id', a.id);
+      if (error) return marca(traduzErro(error.message), true);
+      Object.assign(a, v); marca('Salvo');
     }, 'Salvar alterações');
   fp.querySelector('.acoes').before(em.el);
+  // sem botão: cada mudança salva sozinha (espera a pessoa parar de digitar)
+  fp.querySelector('.acoes').hidden = true;
+  let espera = null;
+  const salvaJa = () => {
+    clearTimeout(espera); espera = null;
+    if (!fp.isConnected) return;
+    if (!fp.checkValidity()) { const inv = fp.querySelector(':invalid'); return marca(`Falta preencher: ${inv?.closest('.campo')?.querySelector('label')?.textContent?.replace(/\s*\*$/, '') || 'um campo obrigatório'}`, true); }
+    fp.requestSubmit();
+  };
+  const agenda = () => { clearTimeout(espera); marca('Alterações ainda não salvas'); espera = setTimeout(salvaJa, 900); };
+  fp.addEventListener('input', agenda); fp.addEventListener('change', agenda);
+  fp.addEventListener('focusout', () => { if (espera) salvaJa(); });
+  addEventListener('hashchange', () => { if (espera) salvaJa(); }, { once: true });
+  addEventListener('pagehide', () => { if (espera) salvaJa(); }, { once: true });
   anexaSeletorProvas(fp);
   const pa = await q(sb.from('perfil_atleta').select('*').eq('atleta_id', a.id).maybeSingle());
   const itens = [['motivacao', 'Motivação central'], ['tendencia_pressao', 'Tendência automática sob pressão'], ['recurso', 'Recurso mais elevado'], ['padrao_atencao', 'Padrão de atenção'], ['reacao_sobrecarga', 'Como tende a reagir sob sobrecarga'], ['sinal_abertura', 'Sinal de que está se abrindo']].filter(([k]) => pa?.[k]);
   const ficha = itens.length ? h('div', { class: 'card' }, h('h2', null, 'Ficha rápida do seu perfil'),
     h('div', { class: 'ficha-rapida' }, itens.map(([k, l]) => h('div', null, h('div', { class: 'mudo', style: 'font-size:13px;font-weight:500;margin-bottom:4px' }, l), h('div', { class: 'pre' }, pa[k]))))) : null;
   poe(limpa(corpo), h('div', { class: 'card' }, blocoFoto()), ficha, h('div', { class: 'card' }, h('h2', null, 'Meu perfil'),
-    h('p', { class: 'mudo' }, 'Mudou alguma coisa? Atualize aqui. A Daiane é avisada da alteração. Plano e serviços são ajustados com ela.'), fp));
+    h('p', { class: 'mudo' }, 'Mudou alguma coisa? É só editar: cada alteração é salva sozinha e a Daiane é avisada. Plano e serviços são ajustados com ela.'), estado, fp));
 }
 
 iniciar();
