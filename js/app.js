@@ -3630,11 +3630,13 @@ async function atletaInicio(a, corpo) {
   const dias = ultimo[0] ? Math.floor((Date.now() - new Date(ultimo[0].data + 'T12:00:00')) / 864e5) : null;
   const diag = (await q(sb.from('documentos').select('*').eq('atleta_id', a.id).eq('tipo', 'diagnostico').order('criado_em', { ascending: false }).limit(1)))[0];
   const qok = await questionariosConcluidos(a);
+  const avisoCiclo = await lembreteCiclo(a, () => atletaInicio(a, corpo));
   const alvo = provas.find((p2) => funcaoDe(p2) === 'alvo');
   const diasAlvo = alvo ? Math.round((new Date(alvo.data + 'T12:00:00') - new Date(hoje() + 'T12:00:00')) / 864e5) : null;
   const previstas = sess.filter((x) => x.tipo !== 'descanso'); const feitas = previstas.filter((x) => x.feito === true).length;
   const tile = (rot, n, suf, extra) => h('div', { class: 'tile' + (extra ? ' tile-logo' : '') }, h('div', null, h('div', { class: 'tile-rot' }, rot), h('div', { class: 'tile-num' }, n, suf && h('span', { class: 'suf' }, suf))), extra);
   const fazer = [
+    avisoCiclo,
     a.entrevista_em && !qok && itemLista({ avatar: false, titulo: 'Questionários de perfil', sub: 'Faltam os dois questionários de perfil. Eles completam a leitura da sua entrevista.', acao: h('a', { class: 'botao mini', href: '#/eu/questionarios' }, 'Responder questionários') }),
     !a.entrevista_em && itemLista({ avatar: false, titulo: 'Sua entrevista de perfil', sub: qok ? 'É nela que o seu planejamento começa. Escolha um horário com a Daiane.' : 'Antes de agendar, responda os dois questionários de perfil. Levam uns 10 minutos.',
       acao: qok ? h('a', { class: 'botao mini', href: LINK_AGENDA, target: '_blank', rel: 'noopener' }, 'Agendar entrevista') : h('a', { class: 'botao mini', href: '#/eu/questionarios' }, 'Responder questionários') }),
@@ -5248,10 +5250,28 @@ function galeriaFotos(fotos, urls, apagar) {
 // O app calcula a fase e a próxima menstruação prevista; o treinador vê o aviso na planilha.
 // Dado de saúde: só a atleta, a admin e, se ela autorizar, treino, fisioterapia e nutrição vinculados.
 const CICLO_SITUACAO = [['regular', 'Menstruo todo mês, com ciclo regular'], ['irregular', 'Menstruo, mas o ciclo é irregular'], ['contraceptivo_continuo', 'Uso contraceptivo contínuo e não menstruo'], ['sem_menstruacao', 'Não menstruo (outro motivo)'], ['prefiro_nao', 'Prefiro não informar']];
-const CICLO_SINTOMAS = [['colica', 'Cólica'], ['fluxo_intenso', 'Fluxo intenso'], ['cansaco', 'Cansaço'], ['dor_cabeca', 'Dor de cabeça'], ['enjoo', 'Enjoo'], ['inchaco', 'Inchaço'], ['dor_lombar', 'Dor lombar'], ['tontura', 'Tontura ou fraqueza'], ['humor', 'Irritabilidade ou humor baixo'], ['sono_ruim', 'Sono ruim'], ['sem_sintomas', 'Sem sintomas']];
+const CICLO_SINTOMAS = [['tudo_bem', 'Tudo bem: normal, forte'], ['colica', 'Cólica'], ['fluxo_intenso', 'Fluxo intenso'], ['cansaco', 'Cansaço'], ['dor_cabeca', 'Dor de cabeça'], ['enjoo', 'Enjoo'], ['inchaco', 'Inchaço'], ['dor_lombar', 'Dor lombar'], ['tontura', 'Tontura ou fraqueza'], ['humor', 'Irritabilidade ou humor baixo'], ['sono_ruim', 'Sono ruim']];
 const CICLO_IMPACTO = { normal: 'Treinei normal', reduzir: 'Precisei reduzir', nao_treinar: 'Não consegui treinar' };
 const difDias = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
 const SEM_PREVISAO = ['contraceptivo_continuo', 'sem_menstruacao', 'prefiro_nao'];
+// Nível de disfunção que o ciclo gera (para adequar o treino): 0 nenhum · 1 leve · 2 moderado · 3 alto.
+const NIVEL_CICLO = [['Sem impacto', 'var(--verde)'], ['Leve', '#B8A23A'], ['Moderado', '#D9822B'], ['Alto', '#B3261E']];
+function nivelRegistro(r) {
+  if (r.impacto === 'nao_treinar' || (r.colica ?? 0) >= 8) return 3;
+  if (r.impacto === 'reduzir' || (r.colica ?? 0) >= 6) return 2;
+  if ((r.sintomas || []).includes('tudo_bem') && (r.colica ?? 0) <= 2) return 0;
+  if ((r.colica ?? 0) >= 3 || (r.sintomas || []).some((k) => k !== 'tudo_bem')) return 1;
+  return r.colica == null && !r.impacto && !(r.sintomas || []).length ? null : 0;
+}
+// Em que ponto do ciclo cai cada prova futura (estimativa pela média).
+function provasNoCiclo(c, provas) {
+  if (c.semPrevisao || !c.ultimo) return [];
+  return (provas || []).filter((p) => p.data >= hoje() && difDias(hoje(), p.data) <= 200).map((p) => {
+    const dia = (((difDias(c.ultimo, p.data)) % c.media) + c.media) % c.media + 1;
+    const tipo = dia <= c.durMenst ? 'menstruação' : dia >= c.media - 4 ? 'TPM' : null;
+    return tipo && { p, dia, tipo };
+  }).filter(Boolean);
+}
 
 function calcCiclo(perfil, regs) {
   const lista = [...(regs || [])].sort((x, y) => y.inicio.localeCompare(x.inicio));
@@ -5264,7 +5284,9 @@ function calcCiclo(perfil, regs) {
   const colicaMedia = colicas.length ? Math.round(colicas.reduce((s, n) => s + n, 0) / colicas.length) : null;
   const impactos = recentes.map((r) => r.impacto).filter(Boolean);
   const impactoComum = ['nao_treinar', 'reduzir', 'normal'].find((k) => impactos.filter((x) => x === k).length * 2 >= impactos.length && impactos.includes(k)) || null;
-  const base = { lista, media, durMenst, colicaMedia, impactoComum, baseCalc: intervalos.length ? `média dos últimos ${intervalos.length} ciclo${intervalos.length > 1 ? 's' : ''}` : 'duração informada' };
+  const niveis = recentes.map(nivelRegistro).filter((n) => n != null).sort((x, y) => x - y);
+  const nivel = niveis.length ? niveis[Math.floor((niveis.length - 1) / 2) + (niveis.length % 2 ? 0 : 1)] : null;   // mediana, puxando para o maior
+  const base = { lista, media, durMenst, colicaMedia, impactoComum, nivel, baseCalc: intervalos.length ? `média dos últimos ${intervalos.length} ciclo${intervalos.length > 1 ? 's' : ''}` : 'duração informada' };
   if (!lista.length || SEM_PREVISAO.includes(perfil?.situacao)) return { ...base, semPrevisao: true };
   const ultimo = lista[0].inicio, dia = difDias(ultimo, hoje()) + 1;
   let proxima = somaDias(ultimo, media);
@@ -5277,47 +5299,74 @@ function calcCiclo(perfil, regs) {
   for (let ini = proxima, k = 0; k < 3 && ini <= somaDias(hoje(), 42); ini = somaDias(ini, media), k++) janelas.push([ini, somaDias(ini, durMenst - 1)]);
   return { ...base, ultimo, dia: dia <= media + 10 ? dia : null, fase, proxima: dia <= media + 10 ? proxima : null, atrasada, naMenstruacao, janelas, irregular: perfil?.situacao === 'irregular' };
 }
-const pesoCiclo = (c) => (c.colicaMedia ?? 0) >= 6 || ['reduzir', 'nao_treinar'].includes(c.impactoComum);
+const pesoCiclo = (c) => (c.nivel ?? 0) >= 2;
 
 async function carregaCiclo(a) {
-  const [per, regs] = await Promise.all([
+  const [per, regs, provas] = await Promise.all([
     q(sb.from('ciclo_perfil').select('*').eq('atleta_id', a.id)),
     q(sb.from('ciclo_registros').select('*').eq('atleta_id', a.id).order('inicio', { ascending: false }).limit(24)),
+    q(sb.from('provas').select('id,nome,data,funcao,prioridade').eq('atleta_id', a.id).gte('data', hoje()).order('data').limit(20)),
   ]);
-  return { perfil: per[0] || null, regs };
+  return { perfil: per[0] || null, regs, provas };
 }
 const podeVerCicloTela = (a) => a.sexo === 'F' && (S.perfil.papel === 'admin' || (S.perfil.papel === 'atleta' && S.atleta?.id === a.id) || minhasAreas().some((x) => ['treino', 'fisio', 'nutri'].includes(x)));
 
 // Texto para quem prescreve: o que fazer com a informação.
 function orientacaoCiclo(c, { curta } = {}) {
   if (c.semPrevisao) return null;
-  const hist = [c.colicaMedia != null && `cólica ${c.colicaMedia}/10`, c.impactoComum && { normal: 'treinou normal', reduzir: 'precisou reduzir o treino', nao_treinar: 'não conseguiu treinar' }[c.impactoComum]].filter(Boolean).join(', ');
+  const hist = [c.nivel != null && `impacto ${NIVEL_CICLO[c.nivel][0].toLowerCase()}`, c.colicaMedia != null && `cólica ${c.colicaMedia}/10`, c.impactoComum && { normal: 'treinou normal', reduzir: 'precisou reduzir o treino', nao_treinar: 'não conseguiu treinar' }[c.impactoComum]].filter(Boolean).join(', ');
   const j = c.janelas?.[0], intervalo = j && `${fmtCurta(j[0])} a ${fmtCurta(j[1])}`;
-  if (c.naMenstruacao) return `Menstruada agora (dia ${c.dia}).${hist ? ` Nos últimos ciclos: ${hist}.` : ''}${pesoCiclo(c) ? ' Sem sessão de alta intensidade nestes dias; confirme com ela como está antes de treino-chave.' : curta ? '' : ' Costuma treinar normal; confirme como está.'}`;
+  if (c.naMenstruacao) return `Menstruada agora (dia ${c.dia}).${hist ? ` Nos últimos ciclos: ${hist}.` : ''}${pesoCiclo(c) ? ' Sem sessão de alta intensidade nestes dias; confirme com ela como está antes de treino-chave.' : c.nivel === 0 ? ' Costuma passar bem: treino normal.' : curta ? '' : ' Confirme como está.'}`;
   if (!j) return null;
   const emDias = difDias(hoje(), j[0]);
   if (emDias > 14 && curta) return null;
+  if (curta && c.nivel === 0) return null;   // costuma passar bem: não precisa avisar
   return `Menstruação prevista de ${intervalo}${emDias >= 0 ? ` (em ${emDias} dia${emDias === 1 ? '' : 's'})` : ''}.${hist ? ` Nos últimos ciclos: ${hist}.` : ''}${pesoCiclo(c) ? ' Planeje esses dias com intensidade menor e sem treino-chave ou teste.' : ''}${c.irregular ? ' Ciclo irregular: a previsão é aproximada.' : ''}`;
 }
 
 // Aviso na planilha de treino (treinador, admin e a própria atleta).
 async function avisoCicloTreino(a) {
   if (!podeVerCicloTela(a)) return null;
-  const { perfil, regs } = await carregaCiclo(a);
+  const { perfil, regs, provas } = await carregaCiclo(a);
   if (!perfil || !regs.length) return null;
-  const c = calcCiclo(perfil, regs), txt = orientacaoCiclo(c, { curta: true });
-  if (!txt) return null;
+  const c = calcCiclo(perfil, regs), txt0 = orientacaoCiclo(c, { curta: true });
   const ehDono = S.perfil.papel === 'atleta';
+  const coinc = provasNoCiclo(c, provas).filter((x) => difDias(hoje(), x.p.data) <= 120);
+  const txtProva = coinc.length ? coinc.map((x) => `${x.p.nome} (${fmtCurta(x.p.data)}) deve cair ${x.tipo === 'TPM' ? 'na TPM' : 'na menstruação'}, dia ${x.dia} do ciclo`).join('; ') + `.${pesoCiclo(c) ? ' Considere isso no polimento e na estratégia de prova.' : ''} Estimativa pela média dos ciclos.` : '';
+  const txt = [txt0, txtProva].filter(Boolean).join(' ');
+  if (!txt) return null;
   return h('div', { class: 'card ciclo-aviso' + (pesoCiclo(c) ? ' forte' : '') },
     h('div', { class: 'ciclo-aviso-rot' }, ehDono ? 'Seu ciclo' : 'Ciclo menstrual'),
     h('div', null, ehDono ? txt.replace('Menstruada agora', 'Você está menstruada').replace(' Sem sessão de alta intensidade nestes dias; confirme com ela como está antes de treino-chave.', ' Seu treinador vê este aviso para ajustar a intensidade.').replace(' Planeje esses dias com intensidade menor e sem treino-chave ou teste.', ' Seu treinador vê este aviso para planejar esses dias.') : txt),
     h('a', { href: ehDono ? '#/eu/avaliacao' : `#/a/${a.id}/avaliacao`, class: 'acao', style: 'font-size:13px' }, ehDono ? 'Registrar ou ver o ciclo' : 'Ver o histórico do ciclo'));
 }
 
+// Lembrete na tela inicial da atleta: TPM e início previsto, para ela confirmar; fim, quando passar da duração habitual.
+async function lembreteCiclo(a, recarregar) {
+  if (a.sexo !== 'F') return null;
+  const { perfil, regs } = await carregaCiclo(a);
+  if (!perfil || !regs.length || SEM_PREVISAO.includes(perfil.situacao)) return null;
+  const c = calcCiclo(perfil, regs), chave = 'ciclo-adiado-' + hoje();
+  try { if (localStorage.getItem(chave)) return null; } catch (e) { /* sem storage */ }
+  const adiar = h('button', { class: 'leve mini', onclick: () => { try { localStorage.setItem(chave, '1'); } catch (e) { /* sem storage */ } recarregar(); } }, 'Ainda não');
+  const aberto = regs[0] && !regs[0].fim ? regs[0] : null;
+  if (aberto && difDias(aberto.inicio, hoje()) + 1 > c.durMenst)
+    return itemLista({ avatar: false, titulo: 'Sua menstruação já terminou?', sub: `Começou em ${fmtCurta(aberto.inicio)}. Registrar o fim deixa a previsão mais precisa.`,
+      acao: h('div', { class: 'linha', style: 'gap:6px' }, h('button', { class: 'mini', onclick: async () => { await q(sb.from('ciclo_registros').update({ fim: hoje() }).eq('id', aberto.id)); toast('Fim registrado.'); recarregar(); } }, 'Terminou'), adiar) });
+  if (aberto || !c.dia) return null;
+  const faltam = c.proxima ? difDias(hoje(), c.proxima) : null;
+  if (!(c.atrasada || c.fase === 'Pré-menstrual' || (faltam != null && faltam <= 2))) return null;
+  const sub = c.atrasada ? `Estava prevista para ${fmtCurta(somaDias(c.ultimo, c.media))} (${c.atrasada} dia${c.atrasada > 1 ? 's' : ''} de atraso). Já começou?`
+    : faltam === 0 ? 'Prevista para hoje. Já começou?' : `Fase pré-menstrual: a menstruação está prevista para ${fmtCurta(c.proxima)}${faltam != null ? ` (em ${faltam} dia${faltam === 1 ? '' : 's'})` : ''}. Quando começar, é só tocar em Começou.`;
+  return itemLista({ avatar: false, titulo: faltam != null && faltam <= 2 || c.atrasada ? 'Sua menstruação começou?' : 'TPM prevista', sub,
+    acao: h('div', { class: 'linha', style: 'gap:6px' },
+      h('button', { class: 'mini', onclick: async () => { await q(sb.from('ciclo_registros').insert({ atleta_id: a.id, inicio: hoje() })); toast('Registrado. Conte como está se sentindo.'); location.hash = '#/eu/avaliacao'; } }, 'Começou'), adiar) });
+}
+
 async function secaoCiclo(a, box) {
   if (!podeVerCicloTela(a)) return;
   const ehDono = S.perfil.papel === 'atleta' && S.atleta?.id === a.id, ehAdmin = S.perfil.papel === 'admin', edita = ehDono || ehAdmin;
-  const { perfil, regs } = await carregaCiclo(a);
+  const { perfil, regs, provas } = await carregaCiclo(a);
   const recarrega = () => secaoCiclo(a, box);
   limpa(box);
   if (!perfil && !edita) return poe(box, h('div', { class: 'card' }, h('h2', null, 'Ciclo menstrual'), h('p', { class: 'mudo' }, 'A atleta ainda não compartilhou o acompanhamento do ciclo com a equipe.')));
@@ -5325,7 +5374,6 @@ async function secaoCiclo(a, box) {
     { k: 'situacao', label: 'Como é o seu ciclo hoje', tipo: 'select', vazio: false, opcoes: CICLO_SITUACAO, cheio: true },
     { k: 'duracao_ciclo', label: 'Duração habitual do ciclo (dias)', tipo: 'number', ajuda: 'Do primeiro dia de uma menstruação até o dia anterior à próxima. Se não souber, deixe 28.' },
     { k: 'duracao_menstruacao', label: 'Quantos dias a menstruação dura', tipo: 'number' },
-    { k: 'contraceptivo', label: 'Usa contraceptivo? Qual?', ph: 'Ex.: pílula, DIU hormonal, DIU de cobre, nenhum' },
     { k: 'sintomas_habituais', label: 'Como você costuma se sentir quando está menstruada', tipo: 'textarea', linhas: 2, ph: 'Ex.: cólica forte no 1º e 2º dia, fico sem energia; do 3º dia em diante treino normal.' },
     { k: 'compartilhar', label: 'Autorizo o treinador, o fisioterapeuta e o nutricionista da minha equipe a ver estes dados para ajustar meus treinos.', tipo: 'check', cheio: true, ajuda: 'Você pode retirar a autorização quando quiser. Sem ela, só você e a Daiane veem.' },
   ], perfil || { situacao: 'regular', duracao_ciclo: 28, duracao_menstruacao: 5 }, async (v) => {
@@ -5342,7 +5390,10 @@ async function secaoCiclo(a, box) {
     const col = h('input', { type: 'range', min: 0, max: 10, step: 1, value: r?.colica ?? 0 }), colTxt = h('strong', null, `${r?.colica ?? 0}/10`);
     col.addEventListener('input', () => { colTxt.textContent = `${col.value}/10`; });
     const marcados = new Set(r?.sintomas || []);
-    const chips = h('div', { class: 'ciclo-chips' }, CICLO_SINTOMAS.map(([k, l]) => { const b = h('button', { type: 'button', class: 'chip-sel' + (marcados.has(k) ? ' sel' : ''), 'aria-pressed': String(marcados.has(k)), onclick: () => { marcados.has(k) ? marcados.delete(k) : marcados.add(k); b.classList.toggle('sel'); b.setAttribute('aria-pressed', String(marcados.has(k))); } }, l); return b; }));
+    const chips = h('div', { class: 'ciclo-chips' }, CICLO_SINTOMAS.map(([k, l]) => { const b = h('button', { type: 'button', class: 'chip-sel' + (marcados.has(k) ? ' sel' : ''), 'aria-pressed': String(marcados.has(k)), onclick: () => {
+      if (marcados.has(k)) marcados.delete(k); else { marcados.add(k); if (k === 'tudo_bem') [...marcados].forEach((x) => x !== 'tudo_bem' && marcados.delete(x)); else marcados.delete('tudo_bem'); }
+      chips.querySelectorAll('.chip-sel').forEach((el) => { const on = marcados.has(el.dataset.k); el.classList.toggle('sel', on); el.setAttribute('aria-pressed', String(on)); });
+    } }, l); b.dataset.k = k; return b; }));
     const imp = h('select', null, h('option', { value: '' }, '—'), Object.entries(CICLO_IMPACTO).map(([k, l]) => h('option', { value: k }, l))); imp.value = r?.impacto || '';
     const obs = h('textarea', { rows: 2, placeholder: 'Algo mais? Ex.: cólica só no 1º dia; tontura no longão de sábado.' }); obs.value = r?.obs || '';
     const salvar = h('button', { type: 'button', onclick: async () => {
@@ -5366,15 +5417,18 @@ async function secaoCiclo(a, box) {
     : h('div', { class: 'ciclo-grade' },
       h('div', { class: 'ciclo-tile' }, h('div', { class: 'ciclo-rot' }, 'Hoje'), h('div', { class: 'ciclo-val' }, c.dia ? `Dia ${c.dia}` : '—'), h('div', { class: 'mudo' }, c.fase || 'Registro desatualizado')),
       h('div', { class: 'ciclo-tile' }, h('div', { class: 'ciclo-rot' }, 'Próxima menstruação'), h('div', { class: 'ciclo-val' }, c.atrasada ? `${c.atrasada} dia${c.atrasada > 1 ? 's' : ''} de atraso` : c.proxima ? fmtCurta(c.proxima) : '—'), h('div', { class: 'mudo' }, c.proxima && !c.atrasada ? `em ${difDias(hoje(), c.proxima)} dias · ciclo de ${c.media} dias (${c.baseCalc})` : `ciclo de ${c.media} dias`)),
-      h('div', { class: 'ciclo-tile' + (pesoCiclo(c) ? ' alerta' : '') }, h('div', { class: 'ciclo-rot' }, 'Nos últimos ciclos'), h('div', { class: 'ciclo-val' }, c.colicaMedia != null ? `Cólica ${c.colicaMedia}/10` : '—'), h('div', { class: 'mudo' }, c.impactoComum ? CICLO_IMPACTO[c.impactoComum] : 'sem registro de treino')));
+      h('div', { class: 'ciclo-tile' + (pesoCiclo(c) ? ' alerta' : '') }, h('div', { class: 'ciclo-rot' }, 'Impacto do ciclo'), h('div', { class: 'ciclo-val' }, c.nivel != null ? NIVEL_CICLO[c.nivel][0] : '—'), h('div', { class: 'mudo' }, [c.colicaMedia != null && `cólica média ${c.colicaMedia}/10`, c.impactoComum && CICLO_IMPACTO[c.impactoComum].toLowerCase()].filter(Boolean).join(' · ') || 'registre como se sentiu')));
+  const coinc = provasNoCiclo(c, provas);
   const orient = !ehDono && orientacaoCiclo(c);
   poe(box, h('div', { class: 'card' },
     h('div', { class: 'linha entre' }, h('h2', null, 'Ciclo menstrual'),
       !ehDono && h('span', { class: 'chip' }, perfil.compartilhar ? 'Compartilhado com a equipe' : 'Só a atleta e a Daiane')),
     resumo,
-    orient && h('div', { class: 'ciclo-aviso forte', style: 'margin-top:12px' }, h('div', { class: 'ciclo-aviso-rot' }, 'Para o treino'), h('div', null, orient)),
+    orient && h('div', { class: 'ciclo-aviso' + (pesoCiclo(c) ? ' forte' : ''), style: 'margin-top:12px' }, h('div', { class: 'ciclo-aviso-rot' }, 'Para o treino'), h('div', null, orient)),
+    coinc.length > 0 && h('div', { class: 'ciclo-aviso' + (pesoCiclo(c) ? ' forte' : ''), style: 'margin-top:12px' }, h('div', { class: 'ciclo-aviso-rot' }, 'Provas no ciclo'),
+      coinc.map((x) => h('div', null, h('strong', null, `${x.p.nome} · ${fmtCurta(x.p.data)}`), `: deve cair ${x.tipo === 'TPM' ? 'na TPM' : 'na menstruação'} (dia ${x.dia} do ciclo).`)),
+      h('div', { class: 'mudo', style: 'font-size:12px' }, 'Estimativa pela média dos ciclos; fica mais precisa a cada registro.')),
     perfil.sintomas_habituais && h('div', { class: 'comentario', style: 'margin-top:12px' }, h('strong', null, ehDono ? 'Como você costuma ficar: ' : 'Como ela costuma ficar: '), perfil.sintomas_habituais),
-    perfil.contraceptivo && h('div', { class: 'mudo', style: 'font-size:13px;margin-top:6px' }, `Contraceptivo: ${perfil.contraceptivo}`),
     edita && !SEM_PREVISAO.includes(perfil.situacao) && h('div', { class: 'acoes', style: 'justify-content:flex-start;margin-top:12px' },
       aberto ? [h('button', { onclick: async () => { await q(sb.from('ciclo_registros').update({ fim: hoje() }).eq('id', aberto.id)); toast('Fim registrado.'); recarrega(); } }, 'Minha menstruação terminou hoje'),
           h('button', { class: 'leve', onclick: () => formReg(aberto, area) }, 'Atualizar como estou')]
@@ -5382,7 +5436,7 @@ async function secaoCiclo(a, box) {
     area,
     regs.length > 0 && [h('h3', { class: 'presc-sub' }, 'Histórico'), h('div', { class: 'lista' }, regs.map((r) => h('div', { class: 'item rel-item sessao' },
       h('span', { class: 'data larga' }, h('b', null, fmtCurta(r.inicio)), r.fim ? ` a ${fmtCurta(r.fim)}` : ' · em curso'),
-      h('div', { class: 'item-txt' }, h('strong', null, [r.colica != null && `Cólica ${r.colica}/10`, r.impacto && CICLO_IMPACTO[r.impacto]].filter(Boolean).join(' · ') || 'Sem detalhes'),
+      h('div', { class: 'item-txt' }, h('strong', null, [nivelRegistro(r) != null && NIVEL_CICLO[nivelRegistro(r)][0], r.colica != null && `cólica ${r.colica}/10`, r.impacto && CICLO_IMPACTO[r.impacto].toLowerCase()].filter(Boolean).join(' · ') || 'Sem detalhes'),
         (r.sintomas || []).length > 0 && h('div', { class: 'mudo', style: 'font-size:13px' }, r.sintomas.map((k) => CICLO_SINTOMAS.find(([x]) => x === k)?.[1] || k).join(', ')),
         r.obs && h('div', { class: 'pre', style: 'font-size:13px;margin-top:2px' }, r.obs)),
       edita ? h('div', { class: 'linha', style: 'gap:4px' },
