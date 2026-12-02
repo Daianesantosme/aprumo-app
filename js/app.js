@@ -1437,7 +1437,7 @@ async function adminVisao(a, corpo) {
       h('div', { class: 'linha entre', style: 'margin-top:12px' }, h('span', { class: 'mudo', style: 'font-size:12px' }, ant ? `Check-in anterior: dor ${ant.dor ?? '—'} (${fmtData(ant.data)})` : ''), h('a', { class: 'acao', href: `#/a/${a.id}/evolucao` }, 'Ver evolução')),
     ] : vazio('Ainda não fez check-in.'));
   const relat = h('section', { class: 'bloco' },
-    h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Relatórios recentes'), rels.length > 3 && h('a', { class: 'acao', href: `#/a/${a.id}/relatorios` }, `Ver os ${rels.length}`)),
+    h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Relatórios recentes'), rels.length > 3 && h('a', { class: 'botao leve mini ver-mais', href: `#/a/${a.id}/relatorios` }, `Ver os ${rels.length}`, icone('chevron-right', 14))),
     rels.length ? h('div', { class: 'lista' }, rels.slice(0, 3).map((r) => { const [d, m] = diaMes(r.data_atendimento || r.criado_em.slice(0, 10)); return h('a', { class: 'item prox', href: `#/a/${a.id}/relatorios` },
       h('span', { class: 'data' }, h('b', null, d), m),
       h('div', { class: 'item-txt' }, h('div', { class: 'rel-tit' }, h('i', { class: 'ponto', style: `background:${COR_AREA[r.area] || 'var(--cinza)'}` }), h('strong', null, AREAS[r.area] || r.area), h('span', { class: 'mudo' }, r.autor_nome || ''), r.alertas && h('span', { class: 'chip alerta' }, 'alerta')),
@@ -3591,7 +3591,7 @@ async function atletaInicio(a, corpo) {
     h('div', { class: 'colunas', style: 'margin-top:40px' },
       h('div', { class: 'col-principal' },
         h('section', { class: 'bloco' }, h('h2', null, 'Para fazer'), fazer.length ? h('div', { class: 'lista' }, fazer) : vazio('Tudo em dia por aqui.')),
-        h('section', { class: 'bloco' }, h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Esta semana'), h('a', { class: 'acao', href: '#/eu/treino' }, 'Meu treino')),
+        h('section', { class: 'bloco' }, h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Esta semana'), h('a', { class: 'botao leve mini ver-mais', href: '#/eu/treino' }, 'Meu treino', icone('chevron-right', 14))),
           previstas.length ? h('div', { class: 'lista' }, previstas.map((x) => { const dt = new Date(x.data + 'T12:00:00'); return h('a', { class: 'item prox', href: '#/eu/treino' },
             h('span', { class: 'data' }, h('b', null, String(dt.getDate()).padStart(2, '0')), DIAS[(dt.getDay() + 6) % 7].toLowerCase()),
             h('div', { class: 'item-txt' }, h('strong', null, TIPOS_TREINO[x.tipo] || x.tipo || 'Treino'), h('div', { class: 'mudo' }, [x.descricao, x.volume, x.intensidade].filter(Boolean).join(' · '))),
