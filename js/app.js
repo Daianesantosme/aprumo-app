@@ -1850,7 +1850,7 @@ async function telaAvisos() {
       naoLidos.length > 0 && h('button', { class: 'sec mini', onclick: async () => {
         await q(sb.from('avisos').update({ lido_em: new Date().toISOString() }).is('lido_em', null)); toast('Tudo marcado como lido.'); desenhaTopo(); telaAvisos();
       } }, 'Marcar tudo como lido')),
-    h('p', { class: 'mudo' }, 'Tudo que a equipe ou os atletas criam, alteram ou apagam. O que você mesma faz não gera aviso. Cada aviso também vai para o seu e-mail.'),
+    h('p', { class: 'mudo' }, S.perfil.papel === 'admin' ? 'Tudo que a equipe ou os atletas criam, alteram ou apagam. O que você mesma faz não gera aviso.' : 'Avisos dos seus atletas, como quando um deles avisa a equipe sobre lesão, doença ou imprevisto.'),
     lista.length ? h('div', { class: 'card' }, lista.map((x) => h('div', { class: 'aviso' + (x.lido_em ? '' : ' novo'), onclick: () => abrir(x) },
       h('div', { class: 'linha entre' }, h('strong', null, x.titulo), h('span', { class: 'mudo', style: 'font-size:.8rem' }, fmtDataHora(x.criado_em))),
       (x.detalhe || x.autor_nome) && h('div', { class: 'mudo', style: 'font-size:.88rem' }, [x.detalhe, x.autor_nome && `por ${x.autor_nome}`].filter(Boolean).join(' · '))))) : h('div', { class: 'card' }, vazio('Nenhum aviso ainda.', { icone: 'bell', titulo: 'Sem avisos' })));
