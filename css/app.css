@@ -2065,3 +2065,10 @@ main#app:has(> div > .vazio-tela):not(:has(> div > .vazio-tela ~ :not(:empty), >
 .ex-dia-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .editar-dia-box:empty { display: none; }
 .editar-dia .presc-linha input[data-k=series] { max-width: 80px; }
+
+/* Treino: adaptado e não feito (050) */
+.sessao-outro { margin-top: 6px; }
+.sessao-alt .link-bt { font-size: 13px; }
+.sessao-justif { font-size: 13px; background: #F6F1EA; border-radius: 10px; padding: 8px 12px; margin-bottom: 6px; max-width: 320px; }
+.sessao-outro-form { display: flex; flex-direction: column; gap: 6px; max-width: 320px; }
+.sessao-outro-form textarea { width: 100%; }

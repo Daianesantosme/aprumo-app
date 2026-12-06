@@ -4418,7 +4418,7 @@ async function adminCalendario(mes, filtroAtleta = '', diaSel, dir) {
       ] : [
         !atl && linhaPop('user', it.x.atletas?.nome || nomeDe(it.x.atleta_id)),
         linhaPop('activity', it.x.descricao, it.x.volume),
-        linhaPop('check', it.x.feito === true ? 'Feito' : it.x.feito === false ? 'Não feito' : 'Ainda não marcado'),
+        linhaPop('check', it.x.feito === true && it.x.adaptado ? 'Adaptado' : it.x.feito === true ? 'Feito' : it.x.feito === false ? 'Não feito' : 'Ainda não marcado'),
       ],
       atl && it.data >= hoje() && h('a', { class: 'pop-google', href: googleDe(it), target: '_blank', rel: 'noopener' }, icone('calendar', 16), 'Adicionar ao Google Agenda'),
       h('div', { class: 'pop-dica' }, 'Dois cliques no evento abrem a página completa.'),
@@ -6219,15 +6219,49 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
     sem.observacoes && h('div', { class: 'comentario', style: 'margin:0 0 16px' }, sem.observacoes),
     sessoes.length ? h('div', { class: 'lista' }, sessoes.map((x) => {
       const dt = new Date(x.data + 'T12:00:00');
-      const status = x.feito === true ? ['var(--verde)', 'Feito'] : x.feito === false ? ['var(--cinza)', 'Não feito'] : ['#E4DED6', 'Não marcado'];
+      // Três desfechos (pedido da Daiane, 06/12/2026): feito, adaptado (o que fez e por quê) e não feito (justificativa).
+      const status = x.feito === true && x.adaptado ? ['var(--dourado)', 'Adaptado'] : x.feito === true ? ['var(--verde)', 'Feito'] : x.feito === false ? ['var(--cinza)', 'Não feito'] : ['#E4DED6', 'Não marcado'];
       let direita;
       if (ehDono) {
-        const feito = h('input', { type: 'checkbox', checked: !!x.feito, 'aria-label': `Marcar ${TIPOS_TREINO[x.tipo] || 'treino'} como feito` });
-        const coment = h('input', { value: x.comentario_atleta || '', placeholder: 'Como foi? (opcional)', class: 'coment-atleta' });
-        const salvar = async () => { await q(sb.from('sessoes_treino').update({ feito: feito.checked, comentario_atleta: coment.value.trim() || null }).eq('id', x.id)); x.feito = feito.checked; x.comentario_atleta = coment.value.trim(); comentBox.hidden = !feito.checked; toast(feito.checked ? 'Treino marcado como feito.' : 'Registrado.'); };
+        const feito = h('input', { type: 'checkbox', checked: x.feito === true && !x.adaptado, 'aria-label': `Marcar ${TIPOS_TREINO[x.tipo] || 'treino'} como feito` });
+        const coment = h('input', { value: x.feito === true && !x.adaptado ? (x.comentario_atleta || '') : '', placeholder: 'Como foi? (opcional)', class: 'coment-atleta' });
+        const grava = async (dados, msg) => { await q(sb.from('sessoes_treino').update(dados).eq('id', x.id)); Object.assign(x, dados); toast(msg); };
+        const salvar = async () => {
+          if (feito.checked) await grava({ feito: true, adaptado: false, comentario_atleta: coment.value.trim() || null }, 'Treino marcado como feito.');
+          else if (x.feito === true && !x.adaptado) await grava({ feito: null, adaptado: false, comentario_atleta: null }, 'Marcação desfeita.');
+          desenhaOutro();
+        };
         feito.addEventListener('change', salvar); coment.addEventListener('change', salvar);
-        const comentBox = h('div', { class: 'coment-box', hidden: !x.feito }, coment);
-        direita = h('div', { class: 'sessao-dono' }, deslize(feito, { aoDesfazer: true }), comentBox);
+        const comentBox = h('div', { class: 'coment-box', hidden: !(x.feito === true && !x.adaptado) }, coment);
+        feito.addEventListener('change', () => { comentBox.hidden = !feito.checked; });
+        const outro = h('div', { class: 'sessao-outro' });
+        const abre = (modo) => {
+          const ehAd = modo === 'adaptado';
+          const ta = h('textarea', { rows: 2, placeholder: ehAd ? 'O que você fez no lugar e por quê? Ex.: troquei o intervalado por 40 min leves, acordei com a panturrilha travada.' : 'Por que não fez? Ex.: dor no joelho, trabalho até tarde, chuva forte.' });
+          if ((ehAd && x.adaptado) || (!ehAd && x.feito === false)) ta.value = x.comentario_atleta || '';
+          const ok = h('button', { type: 'button', class: 'mini', onclick: async () => {
+            if (!ta.value.trim()) return toast(ehAd ? 'Conte o que você fez e por quê.' : 'Conte por que não fez.', true);
+            await grava(ehAd ? { feito: true, adaptado: true, comentario_atleta: ta.value.trim() } : { feito: false, adaptado: false, comentario_atleta: ta.value.trim() }, ehAd ? 'Registrado como adaptado.' : 'Registrado como não feito.');
+            feito.checked = false; comentBox.hidden = true; novoDeslize(); desenhaOutro();
+          } }, 'Salvar');
+          poe(limpa(outro), h('div', { class: 'sessao-outro-form' }, h('label', { class: 'mudo', style: 'font-size:13px' }, ehAd ? 'Adaptei o treino' : 'Não fiz o treino'), ta,
+            h('div', { class: 'linha', style: 'gap:8px' }, ok, h('button', { type: 'button', class: 'leve mini', onclick: desenhaOutro }, 'Cancelar'))));
+          ta.focus();
+        };
+        const desenhaOutro = () => {
+          const marcado = x.feito === false || (x.feito === true && x.adaptado);
+          poe(limpa(outro),
+            marcado && h('div', { class: 'sessao-justif' }, h('strong', null, x.adaptado ? 'Adaptado: ' : 'Não feito: '), x.comentario_atleta || ''),
+            h('div', { class: 'linha sessao-alt', style: 'gap:12px' },
+              h('button', { type: 'button', class: 'link-bt', onclick: () => abre('adaptado') }, x.adaptado ? 'Editar adaptação' : 'Adaptei'),
+              h('button', { type: 'button', class: 'link-bt', onclick: () => abre('nao') }, x.feito === false ? 'Editar justificativa' : 'Não fiz'),
+              marcado && h('button', { type: 'button', class: 'link-bt mudo', onclick: async () => { await grava({ feito: null, adaptado: false, comentario_atleta: null }, 'Marcação desfeita.'); desenhaOutro(); } }, 'Desfazer')));
+        };
+        // o deslize não acompanha mudança feita por código: quando vira adaptado ou não feito, refaz o controle
+        const slotDeslize = h('div');
+        const novoDeslize = () => poe(limpa(slotDeslize), deslize(feito, { aoDesfazer: true }));
+        novoDeslize(); desenhaOutro();
+        direita = h('div', { class: 'sessao-dono' }, slotDeslize, comentBox, outro);
       } else direita = h('span', { class: 'sessao-status' + (x.feito == null ? ' fraco' : '') }, pontoTexto(status));
       const cxDia = podeLancar ? h('div', { class: 'editar-dia-box' }) : null;
       const linhaDia = h('div', { class: 'item rel-item sessao' },
@@ -6237,7 +6271,7 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
           x.tipo !== 'descanso' && listaExerciciosDia(x.exercicios),
           x.tipo !== 'descanso' && botoesExecucao(x.descricao),
           podeLancar && h('button', { type: 'button', class: 'link-bt', style: 'margin-top:6px', onclick: () => editarDia(a, x, cxDia, recarregar) }, 'Editar dia'),
-          !ehDono && x.comentario_atleta && h('div', { style: 'font-size:14px;margin-top:6px' }, `"${x.comentario_atleta}"`),
+          !ehDono && x.comentario_atleta && h('div', { style: 'font-size:14px;margin-top:6px' }, x.adaptado ? h('strong', null, 'O que fez: ') : x.feito === false ? h('strong', null, 'Justificativa: ') : null, x.adaptado || x.feito === false ? x.comentario_atleta : `"${x.comentario_atleta}"`),
           intervalsOAuth() && a.intervals_conectado_em && h('div', { class: 'atv-slot', 'data-data': x.data })),
         direita);
       return cxDia ? h('div', { class: 'sessao-wrap' }, linhaDia, cxDia) : linhaDia;
@@ -6308,7 +6342,7 @@ function formSemana(a, onde, sem, sessoes, aoSalvar) {
       const novas = linhas.filter((l) => l.tipo.value || l.desc.value.trim()).map((l) => {
         const data = somaDias(ini, l.i); const antes = sessoes.find((x) => x.data === data);   // preserva o que o atleta já marcou
         return { semana_id: salvo.id, atleta_id: a.id, data, tipo: l.tipo.value || null, descricao: l.desc.value.trim() || null, volume: l.vol.value.trim() || null, intensidade: l.int.value.trim() || null,
-          feito: antes?.feito ?? null, comentario_atleta: antes?.comentario_atleta ?? null, exercicios: antes?.exercicios || [] };
+          feito: antes?.feito ?? null, adaptado: antes?.adaptado ?? false, comentario_atleta: antes?.comentario_atleta ?? null, exercicios: antes?.exercicios || [] };
       });
       if (novas.length) await q(sb.from('sessoes_treino').insert(novas));
       toast('Semana salva.'); aoSalvar(salvo);
