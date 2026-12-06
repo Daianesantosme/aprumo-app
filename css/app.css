@@ -2020,7 +2020,7 @@ main#app:has(> div > .vazio-tela):not(:has(> div > .vazio-tela ~ :not(:empty), >
 .ciclo-campo input[type=range] { width: 100%; accent-color: var(--terra); }
 .ciclo-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip-sel { background: #fff; border: 1px solid #E4DED6; color: inherit; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 500; min-height: 0; box-shadow: none; cursor: pointer; }
-.chip-sel.sel { background: var(--terra); border-color: var(--terra); color: #fff; }
+.chip-sel.on { background: var(--terra); border-color: var(--terra); color: #fff; }
 
 /* Nova prescrição: escolha entre anexar PDF e preencher */
 .presc-escolha { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 8px 0 4px; }
@@ -2072,3 +2072,11 @@ main#app:has(> div > .vazio-tela):not(:has(> div > .vazio-tela ~ :not(:empty), >
 .sessao-justif { font-size: 13px; background: #F6F1EA; border-radius: 10px; padding: 8px 12px; margin-bottom: 6px; max-width: 320px; }
 .sessao-outro-form { display: flex; flex-direction: column; gap: 6px; max-width: 320px; }
 .sessao-outro-form textarea { width: 100%; }
+
+/* Avisar a equipe (051) */
+.avisar-equipe { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; background: #F6F1EA; border-radius: 16px; padding: 14px 18px; margin-bottom: 20px; }
+.ocorr-aviso { background: #F8E9E6; border-left: 4px solid var(--terra); margin-bottom: 16px; display: flex; flex-direction: column; gap: 10px; }
+.ocorr-item { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.ocorr-item > div { flex: 1 1 260px; }
+.ocorr-form .ciclo-campo { margin-top: 12px; }
+.chip-sel:hover { border-color: var(--terra); transform: none; }

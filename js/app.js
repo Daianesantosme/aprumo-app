@@ -941,7 +941,7 @@ function desenhaTopo() {
   poe($topo,
     h('div', { class: 'lat-topo' },
       h('a', { class: 'marca', href: '#/' }, h('span', null, '[ '), 'aprumo', h('span', null, ' ]')),
-      h('div', { class: 'lat-acoes' }, p?.papel === 'admin' && sinoAvisos(),
+      h('div', { class: 'lat-acoes' }, ['admin', 'profissional'].includes(p?.papel) && sinoAvisos(),
         meuAvatar(nome, 'so-celular', { tag: 'a', href: '#/conta', title: 'Minha conta', 'aria-label': 'Minha conta' }))),
     links.length > 0 && indicador(h('nav', { class: 'lateral' }, links.map(item)), 'lateral'),
     h('div', { class: 'lat-pe' },
@@ -1511,7 +1511,8 @@ async function adminVisao(a, corpo) {
   const provasB = h('section', { class: 'bloco' }, h('h2', null, 'Próximas provas'),
     provas.length ? h('div', { class: 'lista-provas' }, provas.map((p) => { const f = funcaoDe(p); return h('a', { class: 'prova-mini', href: `#/a/${a.id}/provas` }, logoProva(p.nome, 48),
       h('div', null, h('strong', null, p.nome), h('div', { class: f === 'alvo' ? 'alvo' : 'mudo' }, `${fmtCurta(p.data)}${f ? ' · ' + FUNCOES[f].toLowerCase() : ''}`))); })) : h('div', { class: 'mudo', style: 'font-size:13px' }, 'Nenhuma prova marcada.'));
-  poe(limpa(corpo), h('div', { class: 'colunas visao' }, h('div', { class: 'col-principal' }, checkin, relat), h('aside', null, semana, provasB, rot)));
+  const ocorrCard = cartaoOcorrencias(a, await ocorrenciasAbertas(a.id), { podeResolver: true, aoMudar: () => adminVisao(a, corpo) });
+  poe(limpa(corpo), ocorrCard, h('div', { class: 'colunas visao' }, h('div', { class: 'col-principal' }, checkin, relat), h('aside', null, semana, provasB, rot)));
 }
 const fmtCurta = (d) => { const [dd, m] = diaMes(d); return `${Number(dd)} ${m}`; };
 
@@ -2264,12 +2265,13 @@ function miniLinha(vals, cor = '#1F8250', min = 1, max = 4) {
 async function dadosEvolucao(ativos) {
   if (!ativos.length) return [];
   const ids = ativos.map((a) => a.id), semanas = semanasRecentes(8), desde = semanas[0], d30 = new Date(Date.now() - 30 * 864e5).toISOString();
-  const [chks, sess, provas, rels, recs] = await Promise.all([
+  const [chks, sess, provas, rels, recs, ocorrs] = await Promise.all([
     q(sb.from('checkins').select('atleta_id,data,sono,energia,motivacao,dor').in('atleta_id', ids).gte('data', desde)),
     q(sb.from('sessoes_treino').select('atleta_id,data,feito').in('atleta_id', ids).gte('data', desde).lte('data', hoje())),
     q(sb.from('provas').select('atleta_id,nome,data,prioridade,funcao').in('atleta_id', ids).gte('data', hoje())),
     q(sb.from('relatorios').select('atleta_id,area,alertas,criado_em').in('atleta_id', ids).gte('criado_em', d30)),
     q(sb.from('checkins').select('atleta_id,data').in('atleta_id', ids).order('data', { ascending: false }).limit(500)),
+    q(sb.from('ocorrencias').select('atleta_id,tipo,gravidade').in('atleta_id', ids).is('resolvido_em', null)),
   ]);
   return ativos.map((a) => {
     const c = chks.filter((r) => r.atleta_id === a.id), ss = sess.filter((r) => r.atleta_id === a.id && (r.data < hoje() || r.feito != null));
@@ -2283,6 +2285,7 @@ async function dadosEvolucao(ativos) {
     const motiv = c.filter((r) => r.motivacao != null).sort((x, y) => (x.data < y.data ? -1 : 1)).map((r) => r.motivacao);
     const caindo = motiv.length >= 4 && (motiv.slice(-2).reduce((x, y) => x + y, 0) / 2) <= (motiv.slice(0, 2).reduce((x, y) => x + y, 0) / 2) - 1;
     const sinais = [];
+    ocorrs.filter((o) => o.atleta_id === a.id).forEach((o) => sinais.push(['critico', `avisou: ${TIPOS_OCORR[o.tipo].split(' (')[0].toLowerCase()}`]));
     if (diasSem == null) sinais.push(['alerta', 'nunca fez check-in']); else if (diasSem >= 8) sinais.push(['alerta', `sem check-in há ${diasSem} dias`]);
     if (dorMax >= 5) sinais.push(['critico', `dor ${dorMax} (14 dias)`]);
     if (ader != null && ader < 60) sinais.push(['alerta', `treinos feitos ${ader}%`]);
@@ -3151,6 +3154,7 @@ async function rotasProfissional() {
   const [r0, id, aba] = rota();
   if (r0 !== 'a') S.ultimaFicha = null;
   if (r0 === 'a' && id) return profAtleta(id, aba || 'visao');
+  if (r0 === 'avisos') return telaAvisos();
   if (r0 === 'coletivos') return telaColetivos();
   if (r0 === 'calendario' && areasDe(S.perfil).includes('treino')) return adminCalendario();
   if (r0 === 'ev' && id) return telaEvento(id);
@@ -3579,8 +3583,9 @@ async function profAtleta(id, aba) {
     prox && prox !== alvo ? ` Próxima prova: ${prox.nome} em ${dias(prox.data)} dias.` : '');
   const info = (rot, val) => val && h('div', { style: 'margin-bottom:.6rem' }, h('div', { class: 'mudo', style: 'font-size:.8rem;font-weight:600' }, rot), h('div', { class: 'pre' }, val));
   const avisoCiclo = await avisoCicloTreino(a);
+  const ocorrCard = cartaoOcorrencias(a, await ocorrenciasAbertas(a.id), { podeResolver: false });
   const fisioCard = minhasAreas().some((x) => ['treino', 'recuperacao'].includes(x)) ? await cartaoFisio(a) : null;
-  poe(limpa(corpo), fichaPdf, avisoCiclo, fisioCard,
+  poe(limpa(corpo), ocorrCard, fichaPdf, avisoCiclo, fisioCard,
     h('div', { class: 'card' }, h('h2', null, 'Direcionamento para o seu atendimento'),
       contextoTemporada,
       bs.filter((b) => b.conteudo || (b.campos && Object.keys(b.campos).length)).length
@@ -3669,6 +3674,64 @@ async function rotasAtleta() {
 }
 
 // ---- Início do atleta: o que fazer agora, a semana e o que vem por aí
+// ── Avisar a equipe (051, pedido da Daiane em 06/12/2026) ──────────────────────────────────────
+// O atleta notifica lesão, dor, doença, outro problema de saúde ou imprevisto. Todos os profissionais vinculados e a
+// admin recebem no sininho. Quando melhora, "Já estou bem" avisa de novo.
+const TIPOS_OCORR = { lesao: 'Lesão ou dor', doenca: 'Doença (gripe, febre, virose)', saude: 'Outro problema de saúde', pessoal: 'Imprevisto (viagem, trabalho, família)', outro: 'Outra coisa' };
+const GRAV_OCORR = { leve: 'Leve', moderada: 'Moderada', forte: 'Forte' };
+const TREINO_OCORR = { nao: 'Consigo treinar normal', reduzir: 'Preciso reduzir', parar: 'Preciso parar' };
+const TREINO_OCORR_EQUIPE = { nao: 'treino segue normal', reduzir: 'precisa reduzir o treino', parar: 'precisa parar de treinar' };
+
+function formOcorrencia(a, box, aoSalvar) {
+  const escolha = (mapa, valor, nome) => {
+    let atual = valor;
+    const el = h('div', { class: 'ciclo-chips', role: 'group', 'aria-label': nome }, Object.entries(mapa).map(([k, l]) => {
+      const b = h('button', { type: 'button', class: 'chip-sel' + (k === atual ? ' on' : ''), 'aria-pressed': String(k === atual), onclick: () => {
+        atual = k; el.querySelectorAll('.chip-sel').forEach((x) => { const on = x.dataset.k === k; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+      } }, l); b.dataset.k = k; return b;
+    }));
+    el.valor = () => atual; return el;
+  };
+  const tipo = escolha(TIPOS_OCORR, null, 'O que aconteceu'), grav = escolha(GRAV_OCORR, 'moderada', 'Intensidade'), treino = escolha(TREINO_OCORR, 'reduzir', 'E o treino?');
+  const desc = h('textarea', { rows: 3, placeholder: 'Conte o que está acontecendo. Ex.: dor na lateral do joelho direito desde o longão de sábado, piora na descida.' });
+  const desde = h('input', { type: 'date', value: hoje(), max: hoje() });
+  const bt = h('button', { type: 'button', onclick: async () => {
+    if (!tipo.valor()) return toast('Escolha o que aconteceu.', true);
+    if (!desc.value.trim()) return toast('Conte em poucas palavras o que está acontecendo.', true);
+    bt.disabled = true;
+    try {
+      await q(sb.from('ocorrencias').insert({ atleta_id: a.id, tipo: tipo.valor(), descricao: desc.value.trim(), gravidade: grav.valor(), afeta_treino: treino.valor(), desde: desde.value || hoje() }));
+      toast('Equipe avisada. Cada profissional recebeu no app.'); aoSalvar();
+    } finally { bt.disabled = false; }
+  } }, 'Avisar a equipe');
+  poe(limpa(box), h('div', { class: 'card novo-rel ocorr-form' },
+    h('h2', null, 'Avisar a equipe'),
+    h('p', { class: 'mudo' }, 'Todos os profissionais que acompanham você recebem este aviso na hora. Em emergência, procure atendimento médico.'),
+    h('div', { class: 'ciclo-campo' }, 'O que aconteceu', tipo),
+    h('label', { class: 'ciclo-campo' }, 'Conte o que está acontecendo', desc),
+    h('div', { class: 'linha', style: 'gap:16px;flex-wrap:wrap;align-items:flex-start' },
+      h('div', { class: 'ciclo-campo' }, 'Intensidade', grav), h('label', { class: 'ciclo-campo' }, 'Desde', desde)),
+    h('div', { class: 'ciclo-campo' }, 'E o treino?', treino),
+    h('div', { class: 'acoes', style: 'justify-content:flex-start' }, bt, h('button', { type: 'button', class: 'leve', onclick: () => limpa(box) }, 'Cancelar'))));
+  box.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+}
+
+function cartaoOcorrencias(a, abertas, { podeResolver, aoMudar }) {
+  if (!abertas.length) return null;
+  const ehAtleta = S.perfil.papel === 'atleta';
+  return h('div', { class: 'card ocorr-aviso' },
+    h('div', { class: 'ciclo-aviso-rot' }, ehAtleta ? 'Você avisou a equipe' : `${primeiroNome(a.nome)} avisou a equipe`),
+    abertas.map((o) => h('div', { class: 'ocorr-item' },
+      h('div', null, h('strong', null, `${TIPOS_OCORR[o.tipo]} · ${GRAV_OCORR[o.gravidade].toLowerCase()}`),
+        h('div', { class: 'pre', style: 'margin:2px 0' }, o.descricao),
+        h('div', { class: 'mudo', style: 'font-size:13px' }, `Desde ${fmtCurta(o.desde)} · ${ehAtleta ? TREINO_OCORR[o.afeta_treino] : TREINO_OCORR_EQUIPE[o.afeta_treino]}`)),
+      podeResolver && h('button', { type: 'button', class: 'sec mini', onclick: async () => {
+        await q(sb.from('ocorrencias').update({ resolvido_em: new Date().toISOString() }).eq('id', o.id));
+        toast(ehAtleta ? 'Que bom! A equipe foi avisada.' : 'Marcado como resolvido.'); aoMudar();
+      } }, ehAtleta ? 'Já estou bem' : 'Marcar como resolvido'))));
+}
+const ocorrenciasAbertas = (atletaId) => q(sb.from('ocorrencias').select('*').eq('atleta_id', atletaId).is('resolvido_em', null).order('criado_em', { ascending: false }));
+
 async function atletaInicio(a, corpo) {
   const ini = segunda(hoje()), fim = somaDias(ini, 6);
   const [provas, ultimo, planos, sess, eq] = await Promise.all([
@@ -3682,6 +3745,12 @@ async function atletaInicio(a, corpo) {
   const diag = (await q(sb.from('documentos').select('*').eq('atleta_id', a.id).eq('tipo', 'diagnostico').order('criado_em', { ascending: false }).limit(1)))[0];
   const qok = await questionariosConcluidos(a);
   const avisoCiclo = await lembreteCiclo(a, () => atletaInicio(a, corpo));
+  const abertas = await ocorrenciasAbertas(a.id), caixaOcorr = h('div');
+  const blocoAvisar = h('div', null,
+    cartaoOcorrencias(a, abertas, { podeResolver: true, aoMudar: () => atletaInicio(a, corpo) }),
+    h('div', { class: 'avisar-equipe' }, h('div', null, h('strong', null, 'Aconteceu alguma coisa?'), h('div', { class: 'mudo', style: 'font-size:13px' }, 'Lesão, dor, gripe, imprevisto: avise e toda a sua equipe fica sabendo na hora.')),
+      h('button', { type: 'button', class: 'sec', onclick: () => formOcorrencia(a, caixaOcorr, () => atletaInicio(a, corpo)) }, icone('bell', 16), ' Avisar a equipe')),
+    caixaOcorr);
   const alvo = provas.find((p2) => funcaoDe(p2) === 'alvo');
   const diasAlvo = alvo ? Math.round((new Date(alvo.data + 'T12:00:00') - new Date(hoje() + 'T12:00:00')) / 864e5) : null;
   const previstas = sess.filter((x) => x.tipo !== 'descanso'); const feitas = previstas.filter((x) => x.feito === true).length;
@@ -3699,6 +3768,7 @@ async function atletaInicio(a, corpo) {
   const externo = a.treinador_nome || a.treinador_assessoria;
   const equipe = [...lista.map((m) => [AREAS[m.area] || m.area, [m.nome, m.organizacao].filter(Boolean).join(' · ')]), ...(externo && !lista.some((m) => m.area === 'treino') ? [['Treino', [a.treinador_nome, a.treinador_assessoria].filter(Boolean).join(' · ')]] : [])];
   poe(limpa(corpo),
+    blocoAvisar,
     h('div', { class: 'tiles tiles-inicio' },
       alvo ? tile(`Prova-alvo · ${alvo.nome}`, String(diasAlvo), 'dias', logoProva(alvo.nome, 52)) : tile('Prova-alvo', '—', null),
       tile('Treinos da semana', String(feitas), `/${previstas.length}`),
@@ -5533,9 +5603,9 @@ async function secaoCiclo(a, box) {
     const col = h('input', { type: 'range', min: 0, max: 10, step: 1, value: r?.colica ?? 0 }), colTxt = h('strong', null, `${r?.colica ?? 0}/10`);
     col.addEventListener('input', () => { colTxt.textContent = `${col.value}/10`; });
     const marcados = new Set(r?.sintomas || []);
-    const chips = h('div', { class: 'ciclo-chips' }, CICLO_SINTOMAS.map(([k, l]) => { const b = h('button', { type: 'button', class: 'chip-sel' + (marcados.has(k) ? ' sel' : ''), 'aria-pressed': String(marcados.has(k)), onclick: () => {
+    const chips = h('div', { class: 'ciclo-chips' }, CICLO_SINTOMAS.map(([k, l]) => { const b = h('button', { type: 'button', class: 'chip-sel' + (marcados.has(k) ? ' on' : ''), 'aria-pressed': String(marcados.has(k)), onclick: () => {
       if (marcados.has(k)) marcados.delete(k); else { marcados.add(k); if (k === 'tudo_bem') [...marcados].forEach((x) => x !== 'tudo_bem' && marcados.delete(x)); else marcados.delete('tudo_bem'); }
-      chips.querySelectorAll('.chip-sel').forEach((el) => { const on = marcados.has(el.dataset.k); el.classList.toggle('sel', on); el.setAttribute('aria-pressed', String(on)); });
+      chips.querySelectorAll('.chip-sel').forEach((el) => { const on = marcados.has(el.dataset.k); el.classList.toggle('on', on); el.setAttribute('aria-pressed', String(on)); });
     } }, l); b.dataset.k = k; return b; }));
     const imp = h('select', null, h('option', { value: '' }, '—'), Object.entries(CICLO_IMPACTO).map(([k, l]) => h('option', { value: k }, l))); imp.value = r?.impacto || '';
     const obs = h('textarea', { rows: 2, placeholder: 'Algo mais? Ex.: cólica só no 1º dia; tontura no longão de sábado.' }); obs.value = r?.obs || '';
