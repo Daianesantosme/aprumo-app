@@ -3762,10 +3762,16 @@ async function profAtleta(id, aba) {
   if (aba === 'perfil') return adminDiagnostico(a, corpo);
   if (aba === 'documentos') return secaoDocumentos(a, corpo, { podeEnviar: true, admin: false });
   if (aba === 'checkins') return secaoCheckins(a, corpo, false);
-  const [bs, pe] = await Promise.all([
+  const [bs, pe, paAt] = await Promise.all([
     q(sb.from('briefings').select('*').eq('atleta_id', a.id).in('area', minhasAreas())),
     q(sb.from('perfil_equipe').select('*').eq('atleta_id', a.id).maybeSingle()),
+    q(sb.from('perfil_atleta').select('*').eq('atleta_id', a.id).maybeSingle()),
   ]);
+  // o perfil de personalidade que o atleta lê ("Seu perfil"), aberto também para a equipe, logo abaixo da ficha técnica
+  const perfilDoAtleta = perfilTemTexto(paAt) && h('details', { class: 'guia', style: 'margin-top:12px' },
+    h('summary', null, 'Perfil de personalidade do atleta'),
+    h('p', { class: 'mudo', style: 'font-size:13px' }, 'O mesmo texto que o atleta lê em "Seu perfil". Use para conversar na mesma língua.'),
+    h('div', { class: 'texto-leitura' }, PERFIL_SECOES.filter(([k]) => (paAt[k] || '').trim()).map(([k, t]) => h('div', { style: 'margin-bottom:14px' }, h('div', { class: 'brief-rot' }, t), mdLeve(paAt[k])))));
   const fichaPdf = await cartaoPdf(a, 'ficha_tecnica', 'A leitura completa da atleta para a equipe, em PDF.');
   const provasF = await q(sb.from('provas').select('nome,data,prioridade,funcao,distancia_km').eq('atleta_id', a.id).gte('data', hoje()).order('data'));
   const alvo = provasF.find((p) => funcaoDe(p) === 'alvo'), prox = provasF[0];
@@ -3800,7 +3806,9 @@ async function profAtleta(id, aba) {
       pe.por_fase && h('div', { class: 'por-fase', style: 'margin-top:12px' }, h('div', { class: 'brief-rot' }, 'Por fase da temporada'), mdLeve(pe.por_fase)),
       pe.pontos_atencao && h('div', { class: 'alerta-box pre', style: 'margin-top:12px' }, h('strong', null, 'Pontos de atenção\n'), pe.pontos_atencao),
       (pe.contexto || pe.proximos_passos || (pe.perfil_comportamental && (pe.como_funciona || pe.como_trabalhar || pe.como_lidar))) && h('details', { class: 'guia', style: 'margin-top:12px' }, h('summary', null, 'Leitura completa'),
-        h('div', { class: 'texto-leitura' }, info('Contexto e histórico', pe.contexto), (pe.como_funciona || pe.como_trabalhar || pe.como_lidar) && info('Perfil comportamental', pe.perfil_comportamental), info('Próximos passos', pe.proximos_passos)))),
+        h('div', { class: 'texto-leitura' }, info('Contexto e histórico', pe.contexto), (pe.como_funciona || pe.como_trabalhar || pe.como_lidar) && info('Perfil comportamental', pe.perfil_comportamental), info('Próximos passos', pe.proximos_passos))),
+      perfilDoAtleta),
+    !pe && perfilDoAtleta && h('div', { class: 'card' }, h('h2', null, 'Como este atleta funciona'), perfilDoAtleta),
     resumoMarcas(a.marcas, undefined, a.marcas_cadastro),
     h('div', { class: 'card' }, h('h3', null, 'Atleta'),
       h('div', { class: 'ficha-curta' }, info('Modalidade', MODALIDADES[a.modalidade]), info('Categoria CBAT', textoCategoria(a)), info('Tempo de corrida', tempoCorrida(a.inicio_corrida)), info('Plano', PLANOS[a.plano])),

@@ -7,6 +7,11 @@ alter table public.perfil_atleta add column if not exists como_treina_melhor tex
 alter table public.perfil_atleta add column if not exists voce_na_prova text;
 alter table public.perfil_atleta add column if not exists voce_temporada text;
 
+-- A equipe vinculada também lê o perfil do atleta (o mesmo texto que ele lê, sem Eneagrama), pedido da Daiane em 08/12/2026.
+-- Escrita continua com a admin e o profissional de Identificação de perfil.
+drop policy if exists pa2_sel on public.perfil_atleta;
+create policy pa2_sel on public.perfil_atleta for select using (eh_admin() or meu_atleta() = atleta_id or vinculado(atleta_id) or vinculado_perfil(atleta_id));
+
 -- 3) Leitura por fase da temporada, para a equipe (o atleta não lê perfil_equipe).
 alter table public.perfil_equipe add column if not exists por_fase text;
 

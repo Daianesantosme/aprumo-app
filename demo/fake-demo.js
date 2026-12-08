@@ -197,7 +197,7 @@ function visivel(tabela, r) {
     return true;
   }
   if (p.papel === 'profissional') {
-    if (['diagnosticos', 'convites', 'parceiros_atleta', 'atualizacoes_parceiro', 'atleta_produtos', 'questionario_respostas', 'perfil_atleta', 'avisos'].includes(tabela)) return false;
+    if (['diagnosticos', 'convites', 'parceiros_atleta', 'atualizacoes_parceiro', 'atleta_produtos', 'questionario_respostas', 'avisos'].includes(tabela)) return false;
     if (tabela === 'eventos') return r.condutor_id === p.id;
     if (tabela === 'inscricoes') return DB.eventos.some((e) => e.id === r.evento_id && e.condutor_id === p.id);
     if (tabela === 'perfis') return r.id === p.id;
