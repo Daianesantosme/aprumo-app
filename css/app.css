@@ -2124,3 +2124,4 @@ main#app:has(> div > .vazio-tela):not(:has(> div > .vazio-tela ~ :not(:empty), >
 .editar-dia .presc-linha { flex-wrap: wrap; }
 .editar-dia .presc-linha [data-k="como_fazer"], .editar-dia .presc-linha [data-k="adaptacao"] { flex: 1 1 40% !important; }
 .forca-tit { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--terra, #7A3326); margin-top: 10px; padding-top: 8px; border-top: 1px dashed #E4DED6; }
+.matriz-periodo input { width: 110px; }

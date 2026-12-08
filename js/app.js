@@ -2656,28 +2656,30 @@ function cartaoCompletude(a, c) {
       h('a', { class: 'acao', href: `#/a/${a.id}/${destino[g]}` }, 'Preencher'))));
 }
 
-// ── Matriz da temporada (item 4): só admin, 8 fases fixas (F1–F8)
+// ── Matriz da temporada: só admin. Uma linha por fase da metodologia (Daiane, 08/12/2026), com o período de cada uma
+// e como o atleta se comporta nela: risco, como aparece e conduta.
+const FASES_TEMPORADA = ['Base', 'Construção', 'Específico', 'Polimento', 'Prova', 'Transição'];
 async function cartaoMatriz(a, d) {
   const atual = Array.isArray(d?.matriz_temporada) ? d.matriz_temporada : [];
-  const linhas = Array.from({ length: 8 }, (_, i) => {
-    const fase = `F${i + 1}`;
+  const linhas = FASES_TEMPORADA.map((fase) => {
     const v = atual.find((x) => x.fase === fase) || {};
-    const ta = (k, ph) => { const el = h('textarea', { rows: 2, placeholder: ph, 'data-k': k }); el.value = v[k] || ''; return el; };
-    return { fase, risco: ta('risco', 'Ex.: acelerar no início'), como: ta('como_aparece', 'Ex.: sai no ritmo dos outros no km 1'), conduta: ta('conduta', 'Ex.: relógio travado no Z2 até o km 5') };
+    const ta = (k, ph) => { const el = h('textarea', { rows: 2, placeholder: ph }); el.value = v[k] || ''; return el; };
+    const periodo = h('input', { placeholder: 'Ex.: dez–jan', value: v.periodo || '' });
+    return { fase, periodo, risco: ta('risco', 'Ex.: volume antes da hora'), como: ta('como_aparece', 'Ex.: longão maior que o combinado em semana boa'), conduta: ta('conduta', 'Ex.: teto de km por semana; conferir o realizado toda segunda') };
   });
   const bt = h('button', { type: 'button', onclick: async () => {
     bt.disabled = true;
     try {
-      const matriz = linhas.map((l) => ({ fase: l.fase, risco: l.risco.value.trim(), como_aparece: l.como.value.trim(), conduta: l.conduta.value.trim() })).filter((x) => x.risco || x.como_aparece || x.conduta);
+      const matriz = linhas.map((l) => ({ fase: l.fase, periodo: l.periodo.value.trim(), risco: l.risco.value.trim(), como_aparece: l.como.value.trim(), conduta: l.conduta.value.trim() })).filter((x) => x.periodo || x.risco || x.como_aparece || x.conduta);
       await q(sb.from('diagnosticos').upsert({ atleta_id: a.id, matriz_temporada: matriz }, { onConflict: 'atleta_id' }));
       toast('Matriz salva.');
     } finally { bt.disabled = false; }
   } }, 'Salvar matriz');
   return h('div', { class: 'card' }, h('h2', null, 'Matriz da temporada'),
-    h('p', { class: 'mudo' }, 'Só você vê. Para cada fase: o risco, como ele aparece no dia a dia e a conduta combinada. Linha vazia não é salva.'),
+    h('p', { class: 'mudo' }, 'Só você vê. Como o atleta se comporta em cada fase: o período no planejamento dele, o risco, como aparece no dia a dia e a conduta combinada. Fase que não se aplica fica em branco.'),
     h('div', { class: 'rolar' }, h('table', { class: 'tabela matriz' },
-      h('thead', null, h('tr', null, ['Fase', 'Risco', 'Como aparece', 'Conduta'].map((t) => h('th', null, t)))),
-      h('tbody', null, linhas.map((l) => h('tr', null, h('td', null, h('strong', null, l.fase)), h('td', null, l.risco), h('td', null, l.como), h('td', null, l.conduta)))))),
+      h('thead', null, h('tr', null, ['Fase', 'Período', 'Risco', 'Como aparece', 'Conduta'].map((t) => h('th', null, t)))),
+      h('tbody', null, linhas.map((l) => h('tr', null, h('td', null, h('strong', null, l.fase)), h('td', { class: 'matriz-periodo' }, l.periodo), h('td', null, l.risco), h('td', null, l.como), h('td', null, l.conduta)))))),
     h('div', { class: 'acoes' }, bt));
 }
 
