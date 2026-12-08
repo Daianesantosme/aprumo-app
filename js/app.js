@@ -6952,7 +6952,7 @@ async function atletaSeuPerfil(a, corpo) {
   if (!secoes.length) return poe(limpa(corpo), h('div', { class: 'card' }, vazio('A Daiane ainda está escrevendo o seu manual. Ele aparece aqui depois da entrevista.')));
   const vai = (id) => (ev) => { ev.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   poe(limpa(corpo), h('article', { class: 'seu-perfil' },
-    h('p', { class: 'mudo sp-intro' }, 'A leitura que a Daiane fez de você a partir da entrevista. Leia com calma, na ordem. Ela serve para você e a equipe trabalharem a seu favor.'),
+    h('p', { class: 'mudo sp-intro' }, 'Como você funciona como atleta, a partir da sua entrevista com a Daiane: o que te move, onde você trava e como render melhor. Leia com calma, na ordem, e volte aqui quando precisar de direção.'),
     h('nav', { class: 'sp-indice', 'aria-label': 'Índice do seu manual' }, h('div', { class: 'brief-rot' }, 'Neste manual'),
       h('ol', null, secoes.map((x) => h('li', null, h('a', { href: '#' + x.id, onclick: vai(x.id) }, x.t))))),
     secoes.map((x) => h('section', { class: 'sp-secao', id: x.id }, h('h2', null, x.t), x.corpo)),
