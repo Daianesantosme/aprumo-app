@@ -6605,8 +6605,10 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
       const cxDia = podeLancar ? h('div', { class: 'editar-dia-box' }) : null;
       const linhaDia = h('div', { class: 'item rel-item sessao' },
         h('span', { class: 'data' }, h('b', null, String(dt.getDate()).padStart(2, '0')), DIAS[(dt.getDay() + 6) % 7].toLowerCase()),
-        h('div', { class: 'item-txt' }, h('strong', null, TIPOS_TREINO[x.tipo] || x.tipo || 'Treino'),
+        // corrida + força no mesmo dia: o título junta os dois e a força vem num bloco próprio, depois da corrida
+        h('div', { class: 'item-txt' }, h('strong', null, (TIPOS_TREINO[x.tipo] || x.tipo || 'Treino') + (x.tipo && x.tipo !== 'forca' && (x.exercicios || []).some((e) => e.nome) ? ' + Força' : '')),
           blocoTreino(x),
+          x.tipo !== 'descanso' && (x.exercicios || []).some((e) => e.nome) && x.tipo !== 'forca' && h('div', { class: 'forca-tit' }, 'Força'),
           x.tipo !== 'descanso' && listaExerciciosDia(x.exercicios),
           x.tipo !== 'descanso' && botoesExecucao(x.descricao),
           podeLancar && h('button', { type: 'button', class: 'link-bt', style: 'margin-top:6px', onclick: () => editarDia(a, x, cxDia, recarregar) }, 'Editar dia'),
