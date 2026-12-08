@@ -902,7 +902,7 @@ function navDe(p) {
     if (!a || !a.consentimento_lgpd_em || ['pre_cadastro', 'em_analise'].includes(a.status)) return [];
     const l = [['eu/inicio', 'Início', 'home'], ['eu/evolucao', 'Minha evolução', 'trend'], ['eu/treino', 'Meu treino', 'activity', 'Treino'], ['eu/plano', 'Planejamento', 'target'],
       ['eu/provas', 'Provas', 'flag'], ['eu/calendario', 'Calendário', 'calendar'], ['eu/checkin', 'Check-in', 'check'], ['eu/alimentacao', 'Alimentação', 'talher'], ['eu/exercicios', 'Exercícios', 'halter'], ['eu/coletivos', 'Coletivos', 'users'],
-      ['eu/avaliacao', 'Avaliação física', 'clipboard'], ['eu/documentos', 'Relatórios e documentos', 'file', 'Documentos'], ['eu/seuperfil', 'Seu perfil', 'file'], ['eu/perfil', 'Meu perfil', 'user']];
+      ['eu/avaliacao', 'Avaliação física', 'clipboard'], ['eu/documentos', 'Relatórios e documentos', 'file', 'Documentos'], ['eu/seuperfil', 'Seu manual', 'file'], ['eu/perfil', 'Meu perfil', 'user']];
     if (innerWidth < 900) { const ordem = ['eu/inicio', 'eu/treino', 'eu/checkin', 'eu/provas']; l.sort((x, y) => (ordem.indexOf(x[0]) + 1 || 99) - (ordem.indexOf(y[0]) + 1 || 99)); }
     return l;
   }
@@ -1305,7 +1305,7 @@ async function adminPainel() {
   const resumoFalta = (c) => {
     const g = {}; for (const x of c.faltam) g[x.grupo] = (g[x.grupo] || 0) + 1;
     const partes = [];
-    if (g['Seu perfil (atleta)']) partes.push(`${g['Seu perfil (atleta)']} seç${g['Seu perfil (atleta)'] === 1 ? 'ão' : 'ões'} do perfil abaixo de 700`);
+    if (g['Seu manual (atleta)']) partes.push(`${g['Seu manual (atleta)']} seç${g['Seu manual (atleta)'] === 1 ? 'ão' : 'ões'} do manual abaixo de 700`);
     if (c.semEstagio) partes.push('estágio a confirmar');
     if (g.Provas) partes.push(`${g.Provas} prova${g.Provas === 1 ? '' : 's'} sem estratégia`);
     if (g.Direcionamento) partes.push(`direcionamento faltando: ${c.faltam.filter((x) => x.grupo === 'Direcionamento').map((x) => x.rot.toLowerCase()).join(', ')}`);
@@ -1315,7 +1315,7 @@ async function adminPainel() {
     return partes.length ? partes.join(' · ').replace(/^./, (x) => x.toUpperCase()) : 'Completo';
   };
   const blocoCompl = linhasCompl.length ? h('section', { class: 'bloco completude-painel', style: 'margin-top:28px' },
-    h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Preenchimento dos atletas'), dica('Como é calculado', 'Itens no mínimo do Manual de Preenchimento: as 12 seções de "Seu perfil" com 700 caracteres ou mais e as perguntas; o perfil para a equipe (estágio "A confirmar" conta como aberto); estratégia de cada prova futura; direcionamento de cada área contratada.')),
+    h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Preenchimento dos atletas'), dica('Como é calculado', 'Itens no mínimo do Manual de Preenchimento: as 12 seções de "Seu manual" com 700 caracteres ou mais e as perguntas; o perfil para a equipe (estágio "A confirmar" conta como aberto); estratégia de cada prova futura; direcionamento de cada área contratada.')),
     h('div', { class: 'lista' }, linhasCompl.map(({ a, c }) => h('a', { class: 'item compl-item', href: `#/a/${a.id}/visao` },
       h('div', { class: 'item-txt' }, h('strong', null, a.nome), h('div', { class: 'mudo', style: 'font-size:13px' }, resumoFalta(c))),
       h('span', { class: 'compl-num' }, barraPct(c.pct), h('strong', { style: `color:${corPct(c.pct)}` }, `${c.pct}%`)))))) : null;
@@ -2608,12 +2608,12 @@ function calculaCompletude({ pa, pe, provas = [], briefings = [], areas = [] }) 
   const itens = [];
   for (const [k, rot] of PERFIL_SECOES) {
     const n = (pa?.[k] || '').trim().length;
-    itens.push({ grupo: 'Seu perfil (atleta)', rot, ok: n >= PERFIL_MIN, det: !n ? 'vazio' : n < PERFIL_MIN ? `${n} de ${PERFIL_MIN} caracteres` : '' });
+    itens.push({ grupo: 'Seu manual (atleta)', rot, ok: n >= PERFIL_MIN, det: !n ? 'vazio' : n < PERFIL_MIN ? `${n} de ${PERFIL_MIN} caracteres` : '' });
   }
   const terc = pe?.perfil_terceira || {};
   const faltaTerc = PERFIL_SECOES.filter(([k]) => (pa?.[k] || '').trim() && !(terc[k] || '').trim()).length;
-  itens.push({ grupo: 'Perfil para a equipe', rot: 'Seu perfil em terceira pessoa', ok: perfilTemTexto(pa) && !faltaTerc, det: faltaTerc ? `${faltaTerc} seç${faltaTerc === 1 ? 'ão' : 'ões'} sem versão da equipe` : 'vazio' });
-  itens.push({ grupo: 'Seu perfil (atleta)', rot: 'Perguntas de antes e depois', ok: !!(pa?.perguntas_pre && pa?.perguntas_pos), det: pa?.perguntas_pre || pa?.perguntas_pos ? 'falta antes ou depois' : 'vazio' });
+  itens.push({ grupo: 'Perfil para a equipe', rot: 'Seu manual em terceira pessoa', ok: perfilTemTexto(pa) && !faltaTerc, det: faltaTerc ? `${faltaTerc} seç${faltaTerc === 1 ? 'ão' : 'ões'} sem versão da equipe` : 'vazio' });
+  itens.push({ grupo: 'Seu manual (atleta)', rot: 'Perguntas de antes e depois', ok: !!(pa?.perguntas_pre && pa?.perguntas_pos), det: pa?.perguntas_pre || pa?.perguntas_pos ? 'falta antes ou depois' : 'vazio' });
   for (const [k, rot] of PE_COMPLETUDE) {
     const v = (pe?.[k] || '').trim();
     const aberto = k === 'estagio_consciencia' ? estagioAConfirmar(v) : k === 'padrao_adesao' ? (!v || v === 'a_confirmar') : !v;
@@ -2658,7 +2658,7 @@ function cartaoCompletude(a, c) {
   if (!c) return null;
   const grupos = {};
   for (const x of c.faltam) (grupos[x.grupo] ||= []).push(x);
-  const destino = { 'Seu perfil (atleta)': 'perfil', 'Perfil para a equipe': 'briefings', Provas: 'provas', Direcionamento: 'briefings' };
+  const destino = { 'Seu manual (atleta)': 'perfil', 'Perfil para a equipe': 'briefings', Provas: 'provas', Direcionamento: 'briefings' };
   return h('section', { class: 'bloco completude nao-imprime' },
     h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Preenchimento'), h('strong', { style: `color:${corPct(c.pct)}` }, `${c.pct}%`)),
     barraPct(c.pct),
@@ -2710,7 +2710,7 @@ async function adminDiagnostico(a, corpo) {
     // item 1B: o estágio de consciência não é obrigatório, mas a falta dele aparece antes de publicar
     const pe = await q(sb.from('perfil_equipe').select('estagio_consciencia').eq('atleta_id', a.id).maybeSingle());
     if (estagioAConfirmar(pe?.estagio_consciencia) && !(await confirma(`Defina o estágio de consciência de ${primeiroNome(a.nome)} em Direcionamento da equipe ("Quanto ele já percebe os próprios padrões"). Dá para publicar agora e definir depois.`, { titulo: 'Estágio de consciência em aberto', ok: 'Publicar assim', cancelar: 'Voltar' }))) return;
-    await q(sb.from('perfil_atleta').upsert({ atleta_id: a.id, ...v }, { onConflict: 'atleta_id' })); toast('Seu perfil publicado para o atleta.');
+    await q(sb.from('perfil_atleta').upsert({ atleta_id: a.id, ...v }, { onConflict: 'atleta_id' })); toast('Seu manual publicado para o atleta.');
   }, 'Publicar para o atleta');
   PERFIL_SECOES.forEach(([k]) => contadorTexto(fPerfil.elements[k]));
   // versão em terceira pessoa para a equipe: mesmas seções, "ela/ele" no lugar de "você"
@@ -2721,10 +2721,10 @@ async function adminDiagnostico(a, corpo) {
     const mapa = Object.fromEntries(Object.entries(v).filter(([, x]) => x));
     await q(sb.from('perfil_equipe').upsert({ atleta_id: a.id, perfil_terceira: mapa }, { onConflict: 'atleta_id' })); toast('Versão da equipe salva.');
   }, 'Salvar versão da equipe');
-  const paraEquipe = h('div', { class: 'card' }, h('h2', null, 'Seu perfil · versão para a equipe'),
+  const paraEquipe = h('div', { class: 'card' }, h('h2', null, 'Seu manual · versão para a equipe'),
     h('p', { class: 'mudo' }, `O mesmo conteúdo, em terceira pessoa ("${a.sexo === 'F' ? 'ela' : 'ele'}"), para os profissionais vinculados. Aparece na Visão geral deles, abaixo da ficha técnica. O atleta não vê esta versão.`), fTerc);
-  const paraAtleta = h('div', { class: 'card' }, h('h2', null, 'Seu perfil (o atleta lê no app)'),
-    h('p', { class: 'mudo' }, 'Aparece na tela "Seu perfil" do atleta, em texto corrido, nesta ordem. Aceita **negrito** e listas com "-". Mínimo de 700 caracteres por seção. Só descrição do comportamento: sem tipo, número ou termos do Eneagrama. As perguntas também aparecem em Provas.'),
+  const paraAtleta = h('div', { class: 'card' }, h('h2', null, 'Seu manual (o atleta lê no app)'),
+    h('p', { class: 'mudo' }, 'Aparece na tela "Seu manual" do atleta, em texto corrido, nesta ordem. Aceita **negrito** e listas com "-". Mínimo de 700 caracteres por seção. Só descrição do comportamento: sem tipo, número ou termos do Eneagrama. As perguntas também aparecem em Provas.'),
     fPerfil);
   const slotDiag = await slotPdf(a, 'diagnostico');
   const cardQ = await cartaoQuestionarios(a, (inv, riso) => {
@@ -3806,8 +3806,8 @@ async function profAtleta(id, aba) {
   // o perfil de personalidade do atleta, na versão em terceira pessoa escrita para a equipe, logo abaixo da ficha técnica
   const terc = pe?.perfil_terceira || {};
   const perfilDoAtleta = PERFIL_SECOES.some(([k]) => (terc[k] || '').trim()) && h('details', { class: 'guia', style: 'margin-top:12px' },
-    h('summary', null, a.sexo === 'F' ? 'Perfil de personalidade da atleta' : 'Perfil de personalidade do atleta'),
-    h('p', { class: 'mudo', style: 'font-size:13px' }, `A mesma leitura que ${a.sexo === 'F' ? 'a atleta' : 'o atleta'} tem em "Seu perfil", escrita para a equipe. Use para conversar na mesma língua.`),
+    h('summary', null, a.sexo === 'F' ? 'Manual da atleta' : 'Manual do atleta'),
+    h('p', { class: 'mudo', style: 'font-size:13px' }, `A mesma leitura que ${a.sexo === 'F' ? 'a atleta' : 'o atleta'} tem em "Seu manual", escrita para a equipe. Use para conversar na mesma língua.`),
     h('div', { class: 'texto-leitura' }, PERFIL_SECOES.filter(([k]) => (terc[k] || '').trim()).map(([k]) => h('div', { style: 'margin-bottom:14px' }, h('div', { class: 'brief-rot' }, secoesTerceira(a.sexo)[k]), mdLeve(terc[k])))));
   const fichaPdf = await cartaoPdf(a, 'ficha_tecnica', 'A leitura completa da atleta para a equipe, em PDF.');
   const provasF = await q(sb.from('provas').select('nome,data,prioridade,funcao,distancia_km').eq('atleta_id', a.id).gte('data', hoje()).order('data'));
@@ -3886,7 +3886,7 @@ async function rotasAtleta() {
   const atual = aba || 'inicio';
   if (atual === 'calendario') return adminCalendario();
   const corpo = h('div');
-  const TITULOS = { inicio: `Olá, ${primeiroNome(a.nome)}`, evolucao: 'Minha evolução', perfil: 'Meu perfil', seuperfil: 'Seu perfil', treino: 'Meu treino', relogio: 'Conectar relógio', plano: 'Meu planejamento', provas: 'Minhas provas', checkin: 'Check-in da semana', coletivos: 'Treinos coletivos', avaliacao: 'Avaliação física', prescricoes: 'Alimentação e exercícios', alimentacao: 'Alimentação', exercicios: 'Exercícios', relatorios: 'Relatórios e documentos', documentos: 'Relatórios e documentos' };
+  const TITULOS = { inicio: `Olá, ${primeiroNome(a.nome)}`, evolucao: 'Minha evolução', perfil: 'Meu perfil', seuperfil: 'Seu manual', treino: 'Meu treino', relogio: 'Conectar relógio', plano: 'Meu planejamento', provas: 'Minhas provas', checkin: 'Check-in da semana', coletivos: 'Treinos coletivos', avaliacao: 'Avaliação física', prescricoes: 'Alimentação e exercícios', alimentacao: 'Alimentação', exercicios: 'Exercícios', relatorios: 'Relatórios e documentos', documentos: 'Relatórios e documentos' };
   const eyebrow = h('div', { class: 'mudo eyebrow' }, atual === 'inicio' ? dataLonga() : atual === 'evolucao' ? 'Últimas 12 semanas' : '');
   const acao = h('div', { class: 'linha cabeca-acoes' });
   S.cabAtleta = { eyebrow, acao };
@@ -6949,14 +6949,14 @@ async function atletaSeuPerfil(a, corpo) {
     marcos.length > 0 && h('div', { class: 'linha-tempo' }, marcos.map((m) => h('div', { class: 'lt-item' },
       h('div', { class: 'lt-quando' }, m.quando || (m.tipo === 'fase' ? 'Fase' : '')),
       h('div', null, h('strong', null, m.titulo), m.descricao && h('div', { class: 'pre mudo', style: 'margin-top:2px' }, m.descricao)))))) });
-  if (!secoes.length) return poe(limpa(corpo), h('div', { class: 'card' }, vazio('A Daiane ainda está escrevendo o seu perfil. Ele aparece aqui depois da entrevista.')));
+  if (!secoes.length) return poe(limpa(corpo), h('div', { class: 'card' }, vazio('A Daiane ainda está escrevendo o seu manual. Ele aparece aqui depois da entrevista.')));
   const vai = (id) => (ev) => { ev.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   poe(limpa(corpo), h('article', { class: 'seu-perfil' },
     h('p', { class: 'mudo sp-intro' }, 'A leitura que a Daiane fez de você a partir da entrevista. Leia com calma, na ordem. Ela serve para você e a equipe trabalharem a seu favor.'),
-    h('nav', { class: 'sp-indice', 'aria-label': 'Índice do seu perfil' }, h('div', { class: 'brief-rot' }, 'Neste perfil'),
+    h('nav', { class: 'sp-indice', 'aria-label': 'Índice do seu manual' }, h('div', { class: 'brief-rot' }, 'Neste manual'),
       h('ol', null, secoes.map((x) => h('li', null, h('a', { href: '#' + x.id, onclick: vai(x.id) }, x.t))))),
     secoes.map((x) => h('section', { class: 'sp-secao', id: x.id }, h('h2', null, x.t), x.corpo)),
-    h('p', { class: 'mudo sp-fim' }, 'Algo aqui não parece com você? Fale com a Daiane: o perfil é revisto ao longo da temporada.')));
+    h('p', { class: 'mudo sp-fim' }, 'Algo aqui não parece com você? Fale com a Daiane: o manual é revisto ao longo da temporada.')));
 }
 
 async function atletaMeuPerfil(a, corpo) {
@@ -7010,10 +7010,10 @@ async function atletaMeuPerfil(a, corpo) {
   anexaSeletorProvas(fp);
   const pa = await q(sb.from('perfil_atleta').select('*').eq('atleta_id', a.id).maybeSingle());
   // A Ficha rápida virou a tela "Seu perfil" (spec 08/12/2026): aqui fica só o atalho.
-  const ficha = h('div', { class: 'card' }, h('h2', null, 'Seu perfil'),
+  const ficha = h('div', { class: 'card' }, h('h2', null, 'Seu manual'),
     perfilTemTexto(pa)
-      ? [h('p', { class: 'mudo' }, 'A leitura que a Daiane escreveu sobre você: o que te move, onde você se sabota, como você treina e corre melhor.'), h('a', { class: 'botao', href: '#/eu/seuperfil' }, 'Ler meu perfil completo')]
-      : h('p', { class: 'mudo' }, 'A Daiane ainda está escrevendo o seu perfil. Ele aparece aqui depois da entrevista.'));
+      ? [h('p', { class: 'mudo' }, 'A leitura que a Daiane escreveu sobre você: o que te move, onde você se sabota, como você treina e corre melhor.'), h('a', { class: 'botao', href: '#/eu/seuperfil' }, 'Ler meu manual')]
+      : h('p', { class: 'mudo' }, 'A Daiane ainda está escrevendo o seu manual. Ele aparece aqui depois da entrevista.'));
   poe(limpa(corpo), h('div', { class: 'card' }, blocoFoto()), ficha, h('div', { class: 'card' }, h('h2', null, 'Meu perfil'),
     h('p', { class: 'mudo' }, 'Mudou alguma coisa? É só editar: cada alteração é salva sozinha e a Daiane é avisada. Plano e serviços são ajustados com ela.'), estado, fp));
 }
