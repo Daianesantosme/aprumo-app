@@ -1190,6 +1190,58 @@ function loginSenha() {
   f.elements.email.setAttribute('autocomplete', 'email'); f.elements.senha.setAttribute('autocomplete', 'current-password');
 }
 
+// ── Notificações no celular (054, Daiane 08/12/2026) ─────────────────────────────────────────
+// Cada pessoa ativa no próprio aparelho. No iPhone só funciona com o app instalado na tela inicial.
+const b64ParaBytes = (b) => { const p = '='.repeat((4 - (b.length % 4)) % 4); const raw = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(raw, (c) => c.charCodeAt(0)); };
+const pushSuportado = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const ehIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+const instaladoNaTela = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+async function inscricaoAtual() { if (!pushSuportado()) return null; const reg = await navigator.serviceWorker.ready; return reg.pushManager.getSubscription(); }
+async function ativarPush() {
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') { toast('As notificações foram bloqueadas neste aparelho. Libere nas configurações do navegador.', true); return false; }
+  const { data, error } = await sb.functions.invoke('push', { body: { acao: 'chave' } });
+  if (error || !data?.chave) { toast('Não consegui ligar as notificações agora. Tente de novo em instantes.', true); return false; }
+  const reg = await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ParaBytes(data.chave) });
+  const j = sub.toJSON();
+  await sb.from('push_inscricoes').delete().eq('endpoint', j.endpoint);
+  const { error: e2 } = await sb.from('push_inscricoes').insert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, aparelho: navigator.userAgent.slice(0, 160) });
+  if (e2) { toast(traduzErro(e2.message), true); return false; }
+  sb.functions.invoke('push', { body: { acao: 'teste' } });
+  toast('Notificações ligadas neste aparelho.');
+  return true;
+}
+async function desativarPush() {
+  const sub = await inscricaoAtual();
+  if (sub) { await sb.from('push_inscricoes').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe(); }
+  toast('Notificações desligadas neste aparelho.');
+}
+// cartão de ativação; compacto = convite curto no Início/Painel (some quando já está ligado ou quando a pessoa dispensa)
+function blocoNotificacoes(compacto = false) {
+  const caixa = h('div', { class: compacto ? 'card notif-convite' : 'card' });
+  const texto = S.perfil?.papel === 'atleta'
+    ? 'Receba no celular quando a equipe atualizar o seu treino, o seu manual, o planejamento ou um documento.'
+    : 'Receba no celular as ocorrências e o que atletas e equipe registram no app.';
+  const desenha = async () => {
+    if (!pushSuportado()) {
+      if (compacto) return caixa.remove();
+      return poe(limpa(caixa), h('h2', null, 'Notificações no celular'),
+        h('p', { class: 'mudo' }, ehIOS() && !instaladoNaTela() ? 'No iPhone, as notificações só funcionam com o app instalado: no Safari, toque em Compartilhar → Adicionar à Tela de Início, e abra a Aprumo pelo ícone.' : 'Este navegador não recebe notificações.'));
+    }
+    const sub = await inscricaoAtual();
+    if (compacto && (sub || Notification.permission === 'denied' || localStorage.getItem('aprumo_notif_dispensa'))) return caixa.remove();
+    const bt = h('button', { type: 'button', class: sub ? 'sec' : '', onclick: async () => { bt.disabled = true; try { if (sub) await desativarPush(); else await ativarPush(); } finally { desenha(); } } },
+      sub ? 'Desligar neste aparelho' : 'Ativar notificações');
+    poe(limpa(caixa), h('h2', null, compacto ? 'Avisos no celular' : 'Notificações no celular'),
+      h('p', { class: 'mudo' }, sub ? 'Ligadas neste aparelho.' : Notification.permission === 'denied' ? 'Bloqueadas neste aparelho. Para ligar, libere as notificações da Aprumo nas configurações do navegador.' : texto),
+      Notification.permission !== 'denied' && h('div', { class: 'acoes' }, bt,
+        compacto && h('button', { type: 'button', class: 'leve', onclick: () => { try { localStorage.setItem('aprumo_notif_dispensa', '1'); } catch {} caixa.remove(); } }, 'Agora não')));
+  };
+  desenha();
+  return caixa;
+}
+
 // ---- Minha conta (todos os perfis): criar ou trocar a senha
 function telaConta() {
   const email = S.session.user.email;
@@ -1226,7 +1278,7 @@ function telaConta() {
     blocoFoto(),
     h('p', null, 'E-mail de acesso: ', h('strong', null, email)),
     h('p', { class: 'mudo' }, temSenha ? 'Você já tem senha. Pode trocar abaixo.' : 'Hoje você entra com o código enviado por e-mail. Se preferir, crie uma senha: o código continua funcionando.'),
-    estado, f));
+    estado, f), h('div', { style: 'max-width:520px;margin:1rem auto' }, blocoNotificacoes()));
   f.querySelectorAll('input[type=password]').forEach((i) => i.setAttribute('autocomplete', 'new-password'));
 }
 
@@ -1331,6 +1383,7 @@ async function adminPainel() {
     h('div', { class: 'cabeca' },
       h('div', null, h('div', { class: 'mudo eyebrow' }, dataLonga()), h('h1', null, `${saudacao()}, ${(S.perfil?.nome || '').split(' ')[0]}`)),
       h('a', { class: 'botao criar', href: '#/atletas/convidar', 'aria-label': 'Convidar atleta' }, icone('plus', 16), h('span', { class: 'rot' }, 'Convidar atleta'))),
+    blocoNotificacoes(true),
     h('div', { class: 'tiles' }, tile('Atletas ativos', ativos.length), tile('Relatórios para ler', naoLidos.length), tile('Dor 5 ou mais', dorAlta, true), tile('Recados de parceiro', parceiros.length)),
     h('p', { class: 'nota' }, 'Dor: check-ins dos últimos 14 dias.'),
     h('div', { class: 'colunas' },
@@ -4011,6 +4064,7 @@ async function atletaInicio(a, corpo) {
   const equipe = [...lista.map((m) => [AREAS[m.area] || m.area, [m.nome, m.organizacao].filter(Boolean).join(' · ')]), ...(externo && !lista.some((m) => m.area === 'treino') ? [['Treino', [a.treinador_nome, a.treinador_assessoria].filter(Boolean).join(' · ')]] : [])];
   poe(limpa(corpo),
     blocoAvisar,
+    blocoNotificacoes(true),
     h('div', { class: 'tiles tiles-inicio' },
       alvo ? tile(`Prova-alvo · ${alvo.nome}`, String(diasAlvo), 'dias', logoProva(alvo.nome, 52)) : tile('Prova-alvo', '—', null),
       tile('Treinos da semana', String(feitas), `/${previstas.length}`),
