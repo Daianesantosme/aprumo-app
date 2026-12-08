@@ -1508,7 +1508,7 @@ async function adminVisao(a, corpo) {
   const [chks, rels, sess, provas, rot] = await Promise.all([
     q(sb.from('checkins').select('*').eq('atleta_id', a.id).order('data', { ascending: false }).limit(2)),
     q(sb.from('relatorios').select('id,area,resumo,alertas,autor_nome,data_atendimento,criado_em').eq('atleta_id', a.id).order('data_atendimento', { ascending: false }).order('criado_em', { ascending: false })),
-    q(sb.from('sessoes_treino').select('data,feito,tipo').eq('atleta_id', a.id).gte('data', ini).lte('data', fim)),
+    q(sb.from('sessoes_treino').select('data,feito,tipo,adaptado,adaptacao_ok,adaptacao_tipo').eq('atleta_id', a.id).gte('data', ini).lte('data', fim)),
     q(sb.from('provas').select('*').eq('atleta_id', a.id).gte('data', hoje()).order('data').limit(3)),
     roteiroAtleta(a),
   ]);
@@ -1528,9 +1528,9 @@ async function adminVisao(a, corpo) {
       h('span', { class: 'data' }, h('b', null, d), m),
       h('div', { class: 'item-txt' }, h('div', { class: 'rel-tit' }, h('i', { class: 'ponto', style: `background:${COR_AREA[r.area] || 'var(--cinza)'}` }), h('strong', null, AREAS[r.area] || r.area), h('span', { class: 'mudo' }, r.autor_nome || ''), r.alertas && h('span', { class: 'chip alerta' }, 'alerta')),
         h('div', { class: 'rel-txt' }, (r.resumo || '').length > 180 ? r.resumo.slice(0, 178) + '…' : r.resumo || ''))); })) : vazio('Nenhum relatório ainda.', { icone: 'file', titulo: 'Sem relatórios' }));
-  const previstas = sess.filter((x) => x.tipo !== 'descanso'); const feitas = previstas.filter((x) => x.feito === true).length;
+  const previstas = sess.filter((x) => x.tipo !== 'descanso'); const feitas = previstas.filter(contaComoFeito).length;
   const semana = h('section', { class: 'bloco' }, h('h2', null, 'Semana de treino'),
-    previstas.length ? [h('span', { class: 'seg largo' }, previstas.map((x) => h('i', { class: x.feito === true ? 'on' : '' }))), h('div', { class: 'mudo', style: 'font-size:13px;margin-top:12px' }, `${feitas} de ${previstas.length} treinos feitos`)]
+    previstas.length ? [h('span', { class: 'seg largo' }, previstas.map((x) => h('i', { class: contaComoFeito(x) ? 'on' : '' }))), h('div', { class: 'mudo', style: 'font-size:13px;margin-top:12px' }, `${feitas} de ${previstas.length} treinos feitos`)]
       : h('div', { class: 'mudo', style: 'font-size:13px' }, 'Nenhum treino lançado nesta semana.'));
   const provasB = h('section', { class: 'bloco' }, h('h2', null, 'Próximas provas'),
     provas.length ? h('div', { class: 'lista-provas' }, provas.map((p) => { const f = funcaoDe(p); return h('a', { class: 'prova-mini', href: `#/a/${a.id}/provas` }, logoProva(p.nome, 48),
@@ -2210,7 +2210,7 @@ async function secaoEvolucao(a, corpo, quem, metrica) {
   const N = 12, semanas = semanasRecentes(N), desde = semanas[0];
   const [chks, sess, provas] = await Promise.all([
     q(sb.from('checkins').select('data,sono,energia,motivacao,dor').eq('atleta_id', a.id).gte('data', desde)),
-    q(sb.from('sessoes_treino').select('data,feito,tipo').eq('atleta_id', a.id).gte('data', desde).lte('data', hoje())).then((l) => l.filter((r) => r.tipo !== 'descanso' && (r.data < hoje() || r.feito != null))),
+    q(sb.from('sessoes_treino').select('data,feito,tipo,adaptado,adaptacao_ok,adaptacao_tipo').eq('atleta_id', a.id).gte('data', desde).lte('data', hoje())).then((l) => l.filter((r) => r.tipo !== 'descanso' && (r.data < hoje() || r.feito != null))),
     q(sb.from('provas').select('nome,data,prioridade,funcao,resultado,distancia_km,altimetria_m').eq('atleta_id', a.id)),
   ]);
   const forca = ver && !ver.metricas.includes('dor') ? null : await blocoForca(a);
@@ -2219,8 +2219,8 @@ async function secaoEvolucao(a, corpo, quem, metrica) {
   const media = (arr, k) => { const v = arr.map((r) => r[k]).filter((n) => n != null); return v.length ? Math.round((v.reduce((x, y) => x + y, 0) / v.length) * 10) / 10 : null; };
   const cs = porSemana(chks), ss = porSemana(sess);
   const dorMax = cs.map((w) => (w.some((r) => r.dor != null) ? Math.max(...w.map((r) => r.dor ?? 0)) : null));
-  const feitos = ss.map((w) => w.filter((r) => r.feito === true).length), previstos = ss.map((w) => w.length);
-  const ult4 = ss.slice(-4).flat(); const ader4 = ult4.length ? Math.round((ult4.filter((r) => r.feito === true).length / ult4.length) * 100) : null;
+  const feitos = ss.map((w) => w.filter(contaComoFeito).length), previstos = ss.map((w) => w.filter((r) => !adaptacaoAAvaliar(r)).length);
+  const ult4 = ss.slice(-4).flat(); const ader4 = pctFeitos(ult4);
   const bem = cs.map((w) => { const v = w.flatMap((r) => [r.sono, r.energia, r.motivacao]).filter((n) => n != null); return v.length ? Math.round((v.reduce((x, y) => x + y, 0) / v.length) * 10) / 10 : null; });
   const bemMedio = (() => { const v = bem.filter((x) => x != null); return v.length ? Math.round((v.reduce((x, y) => x + y, 0) / v.length) * 10) / 10 : null; })();
   const d14 = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
@@ -2286,23 +2286,29 @@ function miniLinha(vals, cor = '#1F8250', min = 1, max = 4) {
   const ult = [...pts].reverse().find(Boolean); if (ult) g.append(svgEl('circle', { cx: ult[0], cy: ult[1], r: 3, fill: cor }));
   return g;
 }
+// Treino adaptado só conta como feito depois que a equipe diz que a adaptação faz sentido (053, Daiane 08/12/2026).
+// Enquanto está "a avaliar", fica fora da conta (nem feito, nem não feito).
+const contaComoFeito = (x) => x.feito === true && (!x.adaptado || x.adaptacao_ok === true);
+const adaptacaoAAvaliar = (x) => x.feito === true && !!x.adaptado && x.adaptacao_ok == null;
+const pctFeitos = (lista) => { const l = lista.filter((x) => !adaptacaoAAvaliar(x)); return l.length ? Math.round((l.filter(contaComoFeito).length / l.length) * 100) : null; };
 async function dadosEvolucao(ativos) {
   if (!ativos.length) return [];
   const ids = ativos.map((a) => a.id), semanas = semanasRecentes(8), desde = semanas[0], d30 = new Date(Date.now() - 30 * 864e5).toISOString();
-  const [chks, sess, provas, rels, recs, ocorrs] = await Promise.all([
+  const [chks, sess, provas, rels, recs, ocorrs, pads] = await Promise.all([
     q(sb.from('checkins').select('atleta_id,data,sono,energia,motivacao,dor').in('atleta_id', ids).gte('data', desde)),
-    q(sb.from('sessoes_treino').select('atleta_id,data,feito').in('atleta_id', ids).gte('data', desde).lte('data', hoje())),
+    q(sb.from('sessoes_treino').select('atleta_id,data,tipo,feito,adaptado,adaptacao_ok,adaptacao_tipo').in('atleta_id', ids).gte('data', desde).lte('data', hoje())),
     q(sb.from('provas').select('atleta_id,nome,data,prioridade,funcao').in('atleta_id', ids).gte('data', hoje())),
     q(sb.from('relatorios').select('atleta_id,area,alertas,criado_em').in('atleta_id', ids).gte('criado_em', d30)),
     q(sb.from('checkins').select('atleta_id,data').in('atleta_id', ids).order('data', { ascending: false }).limit(500)),
     q(sb.from('ocorrencias').select('atleta_id,tipo,gravidade').in('atleta_id', ids).is('resolvido_em', null)),
+    q(sb.from('perfil_equipe').select('atleta_id,padrao_adesao').in('atleta_id', ids)),
   ]);
   return ativos.map((a) => {
-    const c = chks.filter((r) => r.atleta_id === a.id), ss = sess.filter((r) => r.atleta_id === a.id && (r.data < hoje() || r.feito != null));
+    const c = chks.filter((r) => r.atleta_id === a.id), ss = sess.filter((r) => r.atleta_id === a.id && r.tipo !== 'descanso' && (r.data < hoje() || r.feito != null));
     const bem = semanas.map((w) => { const v = c.filter((r) => segunda(r.data) === w).flatMap((r) => [r.sono, r.energia, r.motivacao]).filter((n) => n != null); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; });
     const d14 = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10), d28 = new Date(Date.now() - 28 * 864e5).toISOString().slice(0, 10);
     const dorMax = Math.max(-1, ...c.filter((r) => r.data >= d14 && r.dor != null).map((r) => r.dor));
-    const s28 = ss.filter((r) => r.data >= d28), ader = s28.length ? Math.round((s28.filter((r) => r.feito === true).length / s28.length) * 100) : null;
+    const s28 = ss.filter((r) => r.data >= d28), ader = pctFeitos(s28);
     const ultimo = recs.find((r) => r.atleta_id === a.id)?.data, diasSem = ultimo ? Math.round((new Date(hoje() + 'T12:00:00') - new Date(ultimo + 'T12:00:00')) / 864e5) : null;
     const prox = provas.filter((p) => p.atleta_id === a.id).sort((x, y) => (x.data < y.data ? -1 : 1))[0];
     const r30 = rels.filter((r) => r.atleta_id === a.id), alertas = r30.filter((r) => r.alertas).length;
@@ -2313,6 +2319,15 @@ async function dadosEvolucao(ativos) {
     if (diasSem == null) sinais.push(['alerta', 'nunca fez check-in']); else if (diasSem >= 8) sinais.push(['alerta', `sem check-in há ${diasSem} dias`]);
     if (dorMax >= 5) sinais.push(['critico', `dor ${dorMax} (14 dias)`]);
     if (ader != null && ader < 60) sinais.push(['alerta', `treinos feitos ${ader}%`]);
+    // padrão de adesão (Daiane, 08/12/2026): baixa adesão avisa com 2 treinos não feitos em 7 dias; fazer mais que o previsto sempre avisa
+    const padrao = pads.find((x) => x.atleta_id === a.id)?.padrao_adesao;
+    const d7 = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+    const naoFeitos7 = ss.filter((r) => r.data >= d7 && (r.feito === false || r.adaptacao_ok === false || (r.feito == null && r.data < hoje()))).length;
+    if (padrao === 'baixa_adesao' && naoFeitos7 >= 2) sinais.push(['critico', `baixa adesão: ${naoFeitos7} treinos não feitos em 7 dias`]);
+    const mais14 = ss.filter((r) => r.data >= d14 && r.adaptado && r.adaptacao_tipo === 'mais').length;
+    if (mais14) sinais.push([padrao === 'faz_mais' ? 'critico' : 'alerta', `fez mais que o previsto em ${mais14} treino${mais14 > 1 ? 's' : ''} (14 dias)`]);
+    const avaliar = ss.filter(adaptacaoAAvaliar).length;
+    if (avaliar) sinais.push(['alerta', `${avaliar} adaptaç${avaliar > 1 ? 'ões' : 'ão'} para avaliar`]);
     if (caindo) sinais.push(['alerta', 'motivação caindo']);
     if (alertas) sinais.push(['critico', `${alertas} relatório${alertas > 1 ? 's' : ''} com alerta`]);
     if (prox && funcaoDe(prox) === 'alvo' && Math.round((new Date(prox.data + 'T12:00:00') - new Date(hoje() + 'T12:00:00')) / 864e5) <= 21) sinais.push(['info', 'prova-alvo em até 3 semanas']);
@@ -3456,7 +3471,7 @@ async function profInicio() {
 // Planejamento completo e Evolução ficam só com a Daiane.
 const TODAS_ABAS_PROF = [['visao', 'Visão geral'], ['evolucao', 'Evolução'], ['fisio_aval', 'Avaliação fisioterapêutica'], ['recuperacao', 'Recuperação'], ['plano', 'Planejamento'], ['perfil', 'Perfil (Eneagrama)'], ['briefings', 'Direcionamento da equipe'], ['laudos', 'Laudos e análise'], ['mural', 'Mural da equipe'], ['historia', 'História no esporte'], ['treino', 'Planilha de treino'], ['provas', 'Provas'], ['avaliacao', 'Avaliação física'], ['alimentacao', 'Alimentação'], ['exercicios', 'Exercícios'], ['documentos', 'Documentos'], ['checkins', 'Check-ins'], ['relatorios', 'Relatórios']];
 const ABAS_POR_AREA = {
-  sono: ['visao', 'evolucao', 'laudos', 'mural', 'historia', 'relatorios', 'provas', 'checkins'],
+  sono: ['visao', 'evolucao', 'laudos', 'avaliacao', 'mural', 'historia', 'relatorios', 'provas', 'checkins'],
   fisio: ['visao', 'evolucao', 'fisio_aval', 'recuperacao', 'avaliacao', 'mural', 'historia', 'relatorios', 'provas', 'exercicios', 'documentos', 'checkins'],
   recuperacao: ['visao', 'evolucao', 'recuperacao', 'fisio_aval', 'mural', 'relatorios', 'provas', 'checkins'],
   nutri: ['visao', 'evolucao', 'mural', 'historia', 'relatorios', 'provas', 'avaliacao', 'alimentacao', 'documentos', 'checkins'],
@@ -3980,7 +3995,7 @@ async function atletaInicio(a, corpo) {
     caixaOcorr);
   const alvo = provas.find((p2) => funcaoDe(p2) === 'alvo');
   const diasAlvo = alvo ? Math.round((new Date(alvo.data + 'T12:00:00') - new Date(hoje() + 'T12:00:00')) / 864e5) : null;
-  const previstas = sess.filter((x) => x.tipo !== 'descanso'); const feitas = previstas.filter((x) => x.feito === true).length;
+  const previstas = sess.filter((x) => x.tipo !== 'descanso'); const feitas = previstas.filter(contaComoFeito).length;
   const tile = (rot, n, suf, extra) => h('div', { class: 'tile' + (extra ? ' tile-logo' : '') }, h('div', null, h('div', { class: 'tile-rot' }, rot), h('div', { class: 'tile-num' }, n, suf && h('span', { class: 'suf' }, suf))), extra);
   const fazer = [
     avisoCiclo,
@@ -4661,7 +4676,7 @@ async function adminCalendario(mes, filtroAtleta = '', diaSel, dir) {
     atl ? q(sb.from('inscricoes').select('evento_id,status').eq('atleta_id', atl.id)) : [],
   ]);
   let sess = [];
-  { let qs = sb.from('sessoes_treino').select('id,atleta_id,data,tipo,descricao,volume,intensidade,feito,atletas(nome)');
+  { let qs = sb.from('sessoes_treino').select('id,atleta_id,data,tipo,descricao,volume,intensidade,feito,adaptado,adaptacao_ok,atletas(nome)');
     qs = atl ? qs.eq('atleta_id', atl.id).gte('data', ini < hoje() ? ini : hoje()) : qs.gte('data', ini).lte('data', ultDom);
     const { data } = await qs; sess = (data || []).filter((x) => x.tipo !== 'descanso'); }
   // para levar para a agenda (atleta): tudo dali para a frente
@@ -6576,7 +6591,7 @@ function editarDia(a, x, caixa, aoSalvar) {
 function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) {
   const card = h('div', { class: 'semana' });
   const previstas = sessoes.filter((x) => x.tipo !== 'descanso');
-  const feitas = previstas.filter((x) => x.feito === true).length;
+  const feitas = previstas.filter(contaComoFeito).length;
   const ver = () => poe(limpa(card),
     h('div', { class: 'linha entre bloco-tit', style: 'align-items:flex-start' },
       h('div', null, h('h2', { style: 'margin:0' }, `Semana de ${fmtSemana(sem.inicio)}`),
@@ -6589,7 +6604,7 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
     sessoes.length ? h('div', { class: 'lista' }, sessoes.map((x) => {
       const dt = new Date(x.data + 'T12:00:00');
       // Três desfechos (pedido da Daiane, 06/12/2026): feito, adaptado (o que fez e por quê) e não feito (justificativa).
-      const status = x.feito === true && x.adaptado ? ['var(--dourado)', 'Adaptado'] : x.feito === true ? ['var(--verde)', 'Feito'] : x.feito === false ? ['var(--cinza)', 'Não feito'] : ['#E4DED6', 'Não marcado'];
+      const status = x.feito === true && x.adaptado ? (x.adaptacao_ok === true ? ['var(--verde)', 'Adaptado · conta como feito'] : x.adaptacao_ok === false ? ['var(--cinza)', 'Adaptado · não conta'] : ['var(--dourado)', 'Adaptado · a avaliar']) : x.feito === true ? ['var(--verde)', 'Feito'] : x.feito === false ? ['var(--cinza)', 'Não feito'] : ['#E4DED6', 'Não marcado'];
       let direita;
       if (ehDono) {
         const feito = h('input', { type: 'checkbox', checked: x.feito === true && !x.adaptado, 'aria-label': `Marcar ${TIPOS_TREINO[x.tipo] || 'treino'} como feito` });
@@ -6608,23 +6623,28 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
           const ehAd = modo === 'adaptado';
           const ta = h('textarea', { rows: 2, placeholder: ehAd ? 'O que você fez no lugar e por quê? Ex.: troquei o intervalado por 40 min leves, acordei com a panturrilha travada.' : 'Por que não fez? Ex.: dor no joelho, trabalho até tarde, chuva forte.' });
           if ((ehAd && x.adaptado) || (!ehAd && x.feito === false)) ta.value = x.comentario_atleta || '';
+          // adaptado: fez mais, menos ou diferente do previsto (fazer mais avisa a equipe)
+          let tipoAd = x.adaptado ? x.adaptacao_tipo : null;
+          const chipsAd = ehAd && h('div', { class: 'linha chips-ad', style: 'gap:6px;flex-wrap:wrap' }, [['mais', 'Fiz mais'], ['menos', 'Fiz menos'], ['diferente', 'Fiz diferente']].map(([v, l]) => {
+            const b = h('button', { type: 'button', class: 'chip-sel' + (tipoAd === v ? ' on' : ''), onclick: () => { tipoAd = v; chipsAd.querySelectorAll('button').forEach((y) => y.classList.toggle('on', y === b)); } }, l); return b; }));
           const ok = h('button', { type: 'button', class: 'mini', onclick: async () => {
+            if (ehAd && !tipoAd) return toast('Diga se fez mais, menos ou diferente do previsto.', true);
             if (!ta.value.trim()) return toast(ehAd ? 'Conte o que você fez e por quê.' : 'Conte por que não fez.', true);
-            await grava(ehAd ? { feito: true, adaptado: true, comentario_atleta: ta.value.trim() } : { feito: false, adaptado: false, comentario_atleta: ta.value.trim() }, ehAd ? 'Registrado como adaptado.' : 'Registrado como não feito.');
+            await grava(ehAd ? { feito: true, adaptado: true, adaptacao_tipo: tipoAd, comentario_atleta: ta.value.trim(), adaptacao_ok: null } : { feito: false, adaptado: false, adaptacao_tipo: null, comentario_atleta: ta.value.trim() }, ehAd ? 'Registrado como adaptado. A equipe avalia.' : 'Registrado como não feito.');
             feito.checked = false; comentBox.hidden = true; novoDeslize(); desenhaOutro();
           } }, 'Salvar');
-          poe(limpa(outro), h('div', { class: 'sessao-outro-form' }, h('label', { class: 'mudo', style: 'font-size:13px' }, ehAd ? 'Adaptei o treino' : 'Não fiz o treino'), ta,
+          poe(limpa(outro), h('div', { class: 'sessao-outro-form' }, h('label', { class: 'mudo', style: 'font-size:13px' }, ehAd ? 'Adaptei o treino' : 'Não fiz o treino'), chipsAd, ta,
             h('div', { class: 'linha', style: 'gap:8px' }, ok, h('button', { type: 'button', class: 'leve mini', onclick: desenhaOutro }, 'Cancelar'))));
           ta.focus();
         };
         const desenhaOutro = () => {
           const marcado = x.feito === false || (x.feito === true && x.adaptado);
           poe(limpa(outro),
-            marcado && h('div', { class: 'sessao-justif' }, h('strong', null, x.adaptado ? 'Adaptado: ' : 'Não feito: '), x.comentario_atleta || ''),
+            marcado && h('div', { class: 'sessao-justif' }, h('strong', null, x.adaptado ? `Adaptado${x.adaptacao_ok === true ? ' · conta como feito' : x.adaptacao_ok === false ? ' · a equipe não contou como feito' : ' · a equipe vai avaliar'}: ` : 'Não feito: '), x.comentario_atleta || ''),
             h('div', { class: 'linha sessao-alt', style: 'gap:12px' },
               h('button', { type: 'button', class: 'link-bt', onclick: () => abre('adaptado') }, x.adaptado ? 'Editar adaptação' : 'Adaptei'),
               h('button', { type: 'button', class: 'link-bt', onclick: () => abre('nao') }, x.feito === false ? 'Editar justificativa' : 'Não fiz'),
-              marcado && h('button', { type: 'button', class: 'link-bt mudo', onclick: async () => { await grava({ feito: null, adaptado: false, comentario_atleta: null }, 'Marcação desfeita.'); desenhaOutro(); } }, 'Desfazer')));
+              marcado && h('button', { type: 'button', class: 'link-bt mudo', onclick: async () => { await grava({ feito: null, adaptado: false, adaptacao_tipo: null, comentario_atleta: null }, 'Marcação desfeita.'); desenhaOutro(); } }, 'Desfazer')));
         };
         // o deslize não acompanha mudança feita por código: quando vira adaptado ou não feito, refaz o controle
         const slotDeslize = h('div');
@@ -6642,7 +6662,12 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
           x.tipo !== 'descanso' && listaExerciciosDia(x.exercicios),
           x.tipo !== 'descanso' && botoesExecucao(x.descricao),
           podeLancar && h('button', { type: 'button', class: 'link-bt', style: 'margin-top:6px', onclick: () => editarDia(a, x, cxDia, recarregar) }, 'Editar dia'),
-          !ehDono && x.comentario_atleta && h('div', { style: 'font-size:14px;margin-top:6px' }, x.adaptado ? h('strong', null, 'O que fez: ') : x.feito === false ? h('strong', null, 'Justificativa: ') : null, x.adaptado || x.feito === false ? x.comentario_atleta : `"${x.comentario_atleta}"`),
+          !ehDono && x.comentario_atleta && h('div', { style: 'font-size:14px;margin-top:6px' }, x.adaptado ? h('strong', null, `${{ mais: 'Fez mais', menos: 'Fez menos', diferente: 'Fez diferente' }[x.adaptacao_tipo] || 'O que fez'}: `) : x.feito === false ? h('strong', null, 'Justificativa: ') : null, x.adaptado || x.feito === false ? x.comentario_atleta : `"${x.comentario_atleta}"`),
+          // a equipe avalia a adaptação: faz sentido → conta como feito; não faz → não conta
+          !ehDono && podeLancar && x.feito === true && x.adaptado && h('div', { class: 'linha avalia-ad', style: 'gap:12px;margin-top:6px;font-size:13px' },
+            h('span', { class: 'mudo' }, 'A adaptação faz sentido?'),
+            h('button', { type: 'button', class: 'link-bt' + (x.adaptacao_ok === true ? ' on' : ''), onclick: async () => { await q(sb.from('sessoes_treino').update({ adaptacao_ok: true }).eq('id', x.id)); toast('Conta como feito.'); recarregar(); } }, x.adaptacao_ok === true ? '✓ Sim, conta como feito' : 'Sim, conta como feito'),
+            h('button', { type: 'button', class: 'link-bt' + (x.adaptacao_ok === false ? ' on' : ''), onclick: async () => { await q(sb.from('sessoes_treino').update({ adaptacao_ok: false }).eq('id', x.id)); toast('Não conta como feito.'); recarregar(); } }, x.adaptacao_ok === false ? '✓ Não, não conta' : 'Não, não conta')),
           intervalsOAuth() && a.intervals_conectado_em && h('div', { class: 'atv-slot', 'data-data': x.data })),
         direita);
       return cxDia ? h('div', { class: 'sessao-wrap' }, linhaDia, cxDia) : linhaDia;
