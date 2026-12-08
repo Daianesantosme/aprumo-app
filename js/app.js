@@ -2484,6 +2484,8 @@ async function adminBriefings(a, corpo) {
       { k: 'como_lidar', label: 'Resumo · Como lidar quando aperta', tipo: 'textarea', linhas: 2, ph: 'Ex.: Sob pressão tende a esconder dor e acelerar. Pergunte de forma objetiva (0 a 10) e traga para o plano.' },
       { k: 'foco_predominante', label: 'O que move este atleta', ph: 'Ex.: provar para si mesmo que dá conta do longo' },
       { k: 'estagio_consciencia', label: 'Quanto ele já percebe os próprios padrões', ph: 'Ex.: percebe depois que acontece · A confirmar', ajuda: 'Não é obrigatório. Vazio ou "A confirmar" aparece como pendência no preenchimento.' },
+      { k: 'padrao_adesao', label: 'Padrão de adesão ao plano', tipo: 'select', opcoes: Object.entries(PADROES_ADESAO).map(([v, [l]]) => [v, l]), ajuda: 'Cumpre e adapta · Quer fazer mais · Baixa adesão. Aparece em destaque para a equipe.' },
+      { k: 'padrao_adesao_obs', label: 'Como isso aparece neste atleta e o que a equipe faz', tipo: 'textarea', linhas: 3, ph: 'Ex.: Em semana boa, acrescenta km no longão sem avisar. Confira o volume real no relógio toda segunda e diga o porquê do limite.' },
       { k: 'pacote_recomendado', label: 'Pacote recomendado' },
       { k: 'contexto', label: 'Contexto e histórico', tipo: 'textarea', linhas: 6 },
       { k: 'perfil_comportamental', label: 'Perfil comportamental', tipo: 'textarea', linhas: 8 },
@@ -2568,7 +2570,14 @@ function contadorTexto(campo, min = PERFIL_MIN) {
 }
 
 // ── Completude por atleta (item 9) e documento oculto (item 10)
-const PE_COMPLETUDE = [['como_funciona', 'Resumo · como funciona'], ['como_trabalhar', 'Resumo · como trabalhar com ele'], ['como_lidar', 'Resumo · quando aperta'],
+// Padrão de adesão ao plano (Daiane, 08/12/2026): como o atleta se comporta com a planilha e o que a equipe faz com isso
+const PADROES_ADESAO = {
+  cumpre_adapta: ['Cumpre e adapta', 'Faz todos os treinos, adapta quando precisa e avisa a equipe. Atenção ao excesso: cumprir mesmo doente ou com dor.'],
+  faz_mais: ['Quer fazer mais', 'Quando se sente bem, passa do prescrito e se cuida menos. A equipe precisa ficar em cima: volume, ritmo e descanso.'],
+  baixa_adesao: ['Baixa adesão', 'Falha treinos e some sem avisar. A equipe precisa puxar o contato e simplificar o plano.'],
+  a_confirmar: ['A confirmar', 'Ainda sem leitura suficiente.'],
+};
+const PE_COMPLETUDE = [['padrao_adesao', 'Padrão de adesão ao plano'], ['como_funciona', 'Resumo · como funciona'], ['como_trabalhar', 'Resumo · como trabalhar com ele'], ['como_lidar', 'Resumo · quando aperta'],
   ['foco_predominante', 'O que move este atleta'], ['estagio_consciencia', 'Quanto ele já percebe os próprios padrões'], ['por_fase', 'Por fase da temporada'],
   ['contexto', 'Contexto e histórico'], ['perfil_comportamental', 'Perfil comportamental'], ['pontos_atencao', 'Pontos de atenção']];
 const estagioAConfirmar = (v) => !String(v || '').trim() || /a\s*confirmar/i.test(String(v));
@@ -2582,8 +2591,8 @@ function calculaCompletude({ pa, pe, provas = [], briefings = [], areas = [] }) 
   itens.push({ grupo: 'Seu perfil (atleta)', rot: 'Perguntas de antes e depois', ok: !!(pa?.perguntas_pre && pa?.perguntas_pos), det: pa?.perguntas_pre || pa?.perguntas_pos ? 'falta antes ou depois' : 'vazio' });
   for (const [k, rot] of PE_COMPLETUDE) {
     const v = (pe?.[k] || '').trim();
-    const ok = k === 'estagio_consciencia' ? !estagioAConfirmar(v) : !!v;
-    itens.push({ grupo: 'Perfil para a equipe', rot, ok, det: k === 'estagio_consciencia' && v ? 'A confirmar' : 'vazio' });
+    const aberto = k === 'estagio_consciencia' ? estagioAConfirmar(v) : k === 'padrao_adesao' ? (!v || v === 'a_confirmar') : !v;
+    itens.push({ grupo: 'Perfil para a equipe', rot, ok: !aberto, det: v && aberto ? 'A confirmar' : 'vazio' });
   }
   for (const p of provas) itens.push({ grupo: 'Provas', rot: `Estratégia · ${p.nome}`, ok: !!(p.estrategia || '').trim(), det: 'sem estratégia' });
   for (const ar of areas) {
@@ -3782,6 +3791,9 @@ async function profAtleta(id, aba) {
         : vazio('A Daiane ainda não publicou o direcionamento para a sua área.')),
     pe && h('div', { class: 'card' }, h('h2', null, 'Como este atleta funciona'),
       h('div', { class: 'linha', style: 'margin-bottom:.6rem' }, pe.foco_predominante && h('span', { class: 'chip' }, 'O que move: ' + pe.foco_predominante), pe.estagio_consciencia && h('span', { class: 'chip' }, 'Quanto percebe os próprios padrões: ' + pe.estagio_consciencia)),
+      pe.padrao_adesao && PADROES_ADESAO[pe.padrao_adesao] && h('div', { class: 'adesao adesao-' + pe.padrao_adesao },
+        h('div', { class: 'brief-rot' }, 'Com o plano de treino'), h('strong', null, PADROES_ADESAO[pe.padrao_adesao][0]),
+        h('div', { style: 'margin-top:4px' }, pe.padrao_adesao_obs || PADROES_ADESAO[pe.padrao_adesao][1])),
       (pe.como_funciona || pe.como_trabalhar || pe.como_lidar)
         ? h('div', { class: 'brief-grade tres' }, [['como_funciona', 'Como funciona'], ['como_trabalhar', 'Como trabalhar com ele'], ['como_lidar', 'Como lidar quando aperta']].filter(([k]) => pe[k]).map(([k, rot]) => h('div', { class: 'brief-item' + (k === 'como_lidar' ? ' brief-avisar' : '') }, h('div', { class: 'brief-rot' }, rot), h('div', { class: 'pre' }, pe[k]))))
         : (pe.perfil_comportamental && h('div', { class: 'pre texto-leitura' }, pe.perfil_comportamental)),
@@ -6289,6 +6301,7 @@ async function secaoTreino(a, corpo, idx, focoId) {
   const lancar = podeLancar && h('button', { class: 'criar mini-criar', onclick: () => { caixa.style.display = 'block'; formSemana(a, caixa, null, [], (salvo) => secaoTreino(a, corpo, undefined, salvo?.id)); } }, icone('plus', 16), h('span', { class: 'rot' }, 'Lançar semana'));
   if (!podeLancar && ehDono) poe(corpo, h('p', { class: 'mudo' }, a.treino_origem ? 'A sua planilha é prescrita pelo seu treinador. Marque o que fez e comente: a equipe acompanha por aqui.'
     : 'A forma como o seu treino entra aqui ainda está sendo definida com a Daiane.'));
+  if (semanas.length) poe(corpo, legendaPlanilha());
   if (!semanas.length) return poe(corpo, h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Planilha de treino'), lancar), caixa, vazio('Nenhuma semana de treino lançada ainda.', { icone: 'activity', titulo: 'Sem treinos lançados' }));
   // semana mostrada: a da data de hoje ou a mais recente que já começou
   if (focoId) idx = semanas.findIndex((x) => x.id === focoId);
@@ -6335,14 +6348,14 @@ const EXERCICIOS = [
   { nome: 'Leg press', yt: 'nY8UsiAqwds', canal: 'Leandro Twin', termos: ['leg press', 'legpress', 'leg 45'] },
   { nome: 'Cadeira extensora', yt: 'el3oHblB5DM', canal: 'Leandro Twin', termos: ['cadeira extensora', 'extensora'] },
   { nome: 'Mesa flexora', yt: '2-ULaRrQa7c', canal: 'Leandro Twin', termos: ['mesa flexora', 'cadeira flexora', 'flexora'] },
-  // sem vídeo ainda (spec 08/12/2026): entram só com o nome; quem prescreve escreve a frase de execução em "Como fazer"
-  { nome: 'Descida lenta do degrau', yt: null, termos: ['descida lenta do degrau', 'step down', 'step-down'] },
-  { nome: 'Anti-rotação com elástico', yt: null, termos: ['anti rotacao com elastico', 'anti rotacao', 'pallof'] },
-  { nome: 'Pegar toalha com os dedos', yt: null, termos: ['pegar toalha com os dedos', 'toalha com os dedos'] },
-  { nome: 'Elevação de arco', yt: null, termos: ['elevacao de arco', 'short foot'] },
-  { nome: 'Tibial na parede', yt: null, termos: ['tibial na parede'] },
-  { nome: 'Sóleo sentado', yt: null, termos: ['soleo sentado', 'panturrilha sentado'] },
-  { nome: 'Salto no lugar', yt: null, termos: ['salto no lugar', 'pogo', 'saltitos'] },
+  // sem vídeo ainda (spec 08/12/2026): entram com o nome e a frase de execução; o atleta pode buscar o vídeo pelo nome
+  { nome: 'Descida lenta do degrau', yt: null, como: 'Em pé num degrau, desça o outro pé devagar (3 s) até o calcanhar encostar no chão e suba. Joelho alinhado com o pé.', termos: ['descida lenta do degrau', 'step down', 'step-down'] },
+  { nome: 'Anti-rotação com elástico', yt: null, como: 'Elástico preso ao lado, na altura do peito. Segure com as duas mãos, estique os braços à frente sem deixar o tronco girar e volte devagar.', termos: ['anti rotacao com elastico', 'anti rotacao', 'pallof'] },
+  { nome: 'Pegar toalha com os dedos', yt: null, como: 'Sentado, toalha no chão. Puxe a toalha para perto só com os dedos do pé, sem tirar o calcanhar do chão.', termos: ['pegar toalha com os dedos', 'toalha com os dedos'] },
+  { nome: 'Elevação de arco', yt: null, como: 'Pé apoiado no chão. Encurte o pé puxando a base do dedão em direção ao calcanhar, sem dobrar os dedos. Segure 5 s.', termos: ['elevacao de arco', 'short foot'] },
+  { nome: 'Tibial na parede', yt: null, como: 'Costas na parede, pés um passo à frente. Levante a ponta dos pés o máximo que der e desça devagar, calcanhar sempre no chão.', termos: ['tibial na parede'] },
+  { nome: 'Sóleo sentado', yt: null, como: 'Sentado, joelhos dobrados em 90°, com peso sobre os joelhos. Suba os calcanhares o máximo que der e desça devagar.', termos: ['soleo sentado', 'panturrilha sentado'] },
+  { nome: 'Salto no lugar', yt: null, como: 'Saltos curtos e rápidos no lugar, na ponta dos pés, joelhos quase retos. Pouco tempo no chão e aterrissagem silenciosa.', termos: ['salto no lugar', 'pogo', 'saltitos'] },
 ];
 const semAcento = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 // exercícios citados no texto, na ordem em que aparecem; cada trecho do texto vale para um só exercício
@@ -6429,121 +6442,98 @@ function listaExerciciosDia(lista) {
       h('div', { class: 'linha', style: 'gap:8px' },
         bib ? h('button', { type: 'button', class: 'exec-bt', onclick: () => verExecucao(bib), title: 'Ver a execução' }, icone('play', 10), e.nome)
           : yt ? h('button', { type: 'button', class: 'exec-bt', onclick: () => verExecucao({ nome: e.nome, yt }), title: 'Ver a execução' }, icone('play', 10), e.nome)
-          : e.video && seguroHttps(e.video) ? h('a', { class: 'exec-bt', href: seguroHttps(e.video), target: '_blank', rel: 'noopener' }, icone('play', 10), e.nome) : h('strong', { style: 'font-size:13px' }, e.nome),
-        h('span', { class: 'mudo', style: 'font-size:13px' }, [dose, e.carga].filter(Boolean).join(' · '))),
-      (e.como_fazer || e.obs) && h('div', { class: 'ex-como' }, e.como_fazer || e.obs),
+          : e.video && seguroHttps(e.video) ? h('a', { class: 'exec-bt', href: seguroHttps(e.video), target: '_blank', rel: 'noopener' }, icone('play', 10), e.nome) : h('strong', { style: 'font-size:14px' }, e.nome),
+        h('span', { class: 'mudo', style: 'font-size:13px' }, [dose, e.carga].filter(Boolean).join(' · ')),
+        !bib && !yt && !(e.video && seguroHttps(e.video)) && h('a', { class: 'link-bt', style: 'font-size:13px', href: `https://www.youtube.com/results?search_query=${encodeURIComponent(e.nome + ' exercício como fazer')}`, target: '_blank', rel: 'noopener' }, 'Buscar vídeo')),
+      (e.como_fazer || e.obs || EXERCICIOS.find((b) => b.nome === e.nome)?.como) && h('div', { class: 'ex-como' }, h('strong', null, 'Como fazer: '), e.como_fazer || e.obs || EXERCICIOS.find((b) => b.nome === e.nome).como),
       e.adaptacao && h('div', { class: 'ex-como' }, h('strong', null, 'Adaptação: '), e.adaptacao));
   }));
 }
 
-// ── Treino estruturado (052, spec 08/12/2026, item 6) ──────────────────────────────────────────
-// Ordem no app: título → condição (⚠) → Para que serve → Aqueça · Faça · Volte → Se o dia estiver ruim → Depois → Exercícios.
-// O plano B não vai para o relógio nem para a agenda. Semanas antigas continuam com o texto livre (descricao).
-const CAMPOS_TREINO = [['titulo_curto', 'Título curto'], ['condicao', 'Condição'], ['para_que_serve', 'Para que serve'], ['aqueca', 'Aqueça'], ['faca', 'Faça'],
-  ['volte', 'Volte'], ['plano_b', 'Se o dia estiver ruim'], ['depois', 'Depois'], ['mudou', 'Mudou']];
-const FRASE_ZONA = { 1: 'trote solto', 2: 'dá para conversar', 3: 'frases curtas', 4: 'poucas palavras', 5: 'não dá para falar' };
-const temEstrutura = (x) => CAMPOS_TREINO.some(([k]) => (x?.[k] || '').trim());
-const estruturaDe = (x) => Object.fromEntries(CAMPOS_TREINO.map(([k]) => [k, x?.[k] ?? null]));
-// avisos do editor: não bloqueiam, só mostram (plano B, frase fixa da zona, texto longo)
-function avisosTreino(v, tipo, exercicios = []) {
+// ── Treino no padrão de planilha de corrida (revisto pela Daiane em 08/12/2026) ───────────────
+// Cada dia: Tipo · Treino (uma linha, como toda assessoria escreve) · Volume · Ritmo/zona · Observação (opcional).
+// As zonas e os termos ficam explicados uma vez, em "Como ler a sua planilha". A força vem mais explicada:
+// nome, séries, repetições, carga, como fazer e adaptação; sem vídeo, um link para buscar o exercício.
+// Termos que o atleta não entende: o editor avisa (não bloqueia).
+const JARGAO_TREINO = [[/\bstrides?\b/i, 'strides → "acelerações de 20 s"'], [/\brpe\b|\bpse\b/i, 'RPE/PSE → a zona (Z1 a Z5)'], [/km[\s-]?esfor[cç]o/i, 'km-esforço → não aparece para o atleta'],
+  [/\bstep[\s-]?down\b/i, 'step-down → "descida lenta do degrau"'], [/\bdrills?\b/i, 'drills → "educativos de corrida"'], [/\bexc[eê]ntrico\b/i, 'excêntrico → diga como fazer ("desça em 3 s")'],
+  [/\blimiar\b/i, 'limiar → "ritmo forte constante (Z4)"'], [/\bvo2/i, 'VO2 → a zona (Z5)']];
+const LEGENDA_ZONAS = [['Z1', 'Trote solto, bem leve'], ['Z2', 'Leve: dá para conversar'], ['Z3', 'Moderado: frases curtas'], ['Z4', 'Forte: poucas palavras'], ['Z5', 'Muito forte: não dá para falar']];
+function avisosTreino(v, exercicios = []) {
   const av = [];
-  if (tipo !== 'descanso' && (temEstrutura(v) || v.descricao) && !(v.plano_b || '').trim()) av.push('Sem plano B: escreva o que fazer se o dia estiver ruim.');
-  for (const [k, rot] of [...CAMPOS_TREINO, ['descricao', 'Texto livre'], ['intensidade', 'Intensidade']]) {
-    const t = (v[k] || '').trim(); if (!t) continue;
-    if (t.length > 400) av.push(`"${rot}" tem ${t.length} caracteres. Passou de 400: corte para caber na tela do celular.`);
-    if (k === 'titulo_curto' || k === 'mudou') continue;   // título tem 30 caracteres: a frase da zona vai no Faça
-    const zonas = [...new Set([...t.matchAll(/\bZ\s?([1-5])\b/gi)].map((m) => m[1]))];
-    for (const z of zonas) if (!semAcento(t).includes(semAcento(FRASE_ZONA[z]))) av.push(`"${rot}" cita Z${z} sem a frase fixa: escreva "Z${z} ${FRASE_ZONA[z]}".`);
+  const texto = [v.descricao, v.intensidade, v.observacao, ...exercicios.flatMap((e) => [e.como_fazer, e.adaptacao])].filter(Boolean).join('\n');
+  for (const [rx, troca] of JARGAO_TREINO) if (rx.test(texto)) av.push(`Termo técnico: ${troca}.`);
+  for (const e of exercicios) {
+    const bib = EXERCICIOS.find((b) => b.nome === e.nome);
+    if (!(bib?.yt) && !idYoutube(e.video) && !(e.como_fazer || '').trim() && !bib?.como) av.push(`"${e.nome}" está sem vídeo: escreva em "Como fazer" como executar.`);
   }
-  for (const e of exercicios) if (!EXERCICIOS.some((b) => b.nome === e.nome && b.yt) && !e.video && !(e.como_fazer || '').trim()) av.push(`"${e.nome}" está sem vídeo: escreva em "Como fazer" uma frase de execução.`);
   return av;
 }
 function blocoTreino(x) {
-  if (!temEstrutura(x)) {
-    const t = [x.descricao, x.volume, x.intensidade].filter(Boolean);
-    return t.length ? h('div', { class: 'mudo pre', style: 'font-size:13px;margin-top:2px' }, t.join(' · ')) : null;
-  }
-  const passo = (rot, txt) => txt && h('div', { class: 'treino-passo' }, h('span', { class: 'treino-rot' }, rot), h('span', { class: 'pre' }, txt));
-  return h('div', { class: 'treino-estr' },
-    [x.volume, x.intensidade].filter(Boolean).length > 0 && h('div', { class: 'mudo', style: 'font-size:13px' }, [x.volume, x.intensidade].filter(Boolean).join(' · ')),
-    x.condicao && h('div', { class: 'treino-cond', role: 'note' }, h('span', { 'aria-hidden': 'true' }, '⚠ '), x.condicao),
-    passo('Para que serve', x.para_que_serve),
-    (x.aqueca || x.faca || x.volte) && h('div', { class: 'treino-passos' }, passo('Aqueça', x.aqueca), passo('Faça', x.faca), passo('Volte', x.volte)),
-    x.plano_b && h('div', { class: 'treino-planob' }, h('strong', null, 'Se o dia estiver ruim: '), h('span', { class: 'pre' }, x.plano_b)),
-    passo('Depois', x.depois),
-    x.mudou && h('div', { class: 'treino-mudou' }, h('strong', null, 'Mudou: '), x.mudou),
-    !x.faca && x.descricao && h('div', { class: 'mudo pre', style: 'font-size:13px' }, x.descricao));
+  const meta = [x.volume, x.intensidade].filter(Boolean).join(' · ');
+  return [x.descricao && h('div', { class: 'treino-linha pre' }, x.descricao),
+    meta && h('div', { class: 'mudo', style: 'font-size:13px;margin-top:2px' }, meta),
+    x.observacao && h('div', { class: 'treino-obs' }, h('strong', null, 'Obs.: '), x.observacao)];
+}
+// "Como ler a sua planilha": zonas e o que cada parte quer dizer, uma vez só
+function legendaPlanilha() {
+  return h('details', { class: 'guia legenda-planilha' }, h('summary', null, 'Como ler a sua planilha'),
+    h('div', { class: 'leg-zonas' }, LEGENDA_ZONAS.map(([z, t]) => h('div', null, h('strong', null, z), ' ', t))),
+    h('ul', { class: 'falta-lista' },
+      h('li', null, h('strong', null, 'Aquecimento e desaquecimento: '), 'corrida em Z1, antes e depois da parte principal.'),
+      h('li', null, h('strong', null, '6 × 1 km com 2 min de trote: '), 'repita 6 vezes 1 km no ritmo pedido, trotando 2 min entre eles.'),
+      h('li', null, h('strong', null, "15' = 15 minutos · 30\" = 30 segundos. "), 'O ritmo vem em min/km (5:30 = 5 min 30 s por km).'),
+      h('li', null, h('strong', null, 'Força: '), 'toque no ▶ para ver o vídeo. Sem vídeo, leia "como fazer" ou toque em "Buscar vídeo".')));
 }
 
 function editarDia(a, x, caixa, aoSalvar) {
   const tipo = h('select', null, h('option', { value: '' }, '—'), opcoes(TIPOS_TREINO).map(([v, l]) => h('option', { value: v }, l))); tipo.value = x.tipo || '';
-  const vol = h('input', { value: x.volume || '', placeholder: 'Ex.: 10 km ou 45 min' }), int = h('input', { value: x.intensidade || '', placeholder: 'Ex.: Z2 dá para conversar' });
-  const ta = (k, ph, rows = 2) => { const el = h('textarea', { rows, placeholder: ph, 'data-c': k }); el.value = x[k] || ''; return el; };
-  const titulo = h('input', { value: x.titulo_curto || '', maxlength: 30, placeholder: 'Ex.: 6×1 km no Z4', 'data-c': 'titulo_curto' });
-  const c = {
-    titulo_curto: titulo,
-    condicao: ta('condicao', 'Ex.: só se a dor estiver no máximo 2 (de 0 a 10)', 1),
-    para_que_serve: ta('para_que_serve', 'Ex.: acostumar as pernas a correr forte cansadas'),
-    aqueca: ta('aqueca', 'Ex.: 15 min Z1 trote solto + 4 acelerações de 20 s'),
-    faca: ta('faca', 'Ex.: 6×1 km Z4 poucas palavras, 2 min de trote entre eles', 3),
-    volte: ta('volte', 'Ex.: 10 min Z1 trote solto'),
-    plano_b: ta('plano_b', 'Ex.: 40 min Z2 dá para conversar, sem tiros'),
-    depois: ta('depois', 'Ex.: alongue panturrilha e coma em até 1 h'),
-    mudou: h('input', { value: x.mudou || '', placeholder: 'Ex.: tiros de 1 km viraram 800 m por causa da prova de domingo', 'data-c': 'mudou' }),
-  };
-  const desc = h('textarea', { rows: 2, placeholder: 'Texto livre das semanas antigas' }); desc.value = x.descricao || '';
+  const desc = h('textarea', { rows: 2, placeholder: "Ex.: 15' leve + 6 × 1 km com 2' de trote + 10' leve" }); desc.value = x.descricao || '';
+  const vol = h('input', { value: x.volume || '', placeholder: 'Ex.: 10 km ou 45 min' }), int = h('input', { value: x.intensidade || '', placeholder: 'Ex.: Z4 · 4:50/km' });
+  const obs = h('input', { value: x.observacao || '', placeholder: 'Opcional. Ex.: se a dor passar de 2, troque por 40 min leves' });
   const box = h('div', { class: 'presc-linhas' });
   const addEx = (v = {}) => {
     v = { ...v, como_fazer: v.como_fazer ?? v.obs ?? '' };
-    const campos = [['series', 'Séries', 1, 'number'], ['reps', 'Reps ou tempo', 1], ['carga', 'Carga', 1], ['como_fazer', 'Como fazer (frase de execução)', 3], ['adaptacao', 'Adaptação (opcional: o que muda e por quê)', 3]];
+    const campos = [['series', 'Séries', 1, 'number'], ['reps', 'Reps ou tempo', 1], ['carga', 'Carga', 1], ['como_fazer', 'Como fazer', 3], ['adaptacao', 'Adaptação (opcional)', 3]];
     const row = h('div', { class: 'presc-linha' }, campoExercicio('nome', 'Exercício', 3, v),
       ...campos.map(([k, ph, larg, t]) => { const el = h('input', { placeholder: ph, 'data-k': k, type: t || 'text', style: `flex:${larg}` }); el.value = v[k] ?? ''; return el; }),
-      (() => { const el = h('input', { placeholder: 'Link do vídeo (opcional)', 'data-k': 'video', type: 'url', style: 'flex:2' }); el.value = v.video ?? ''; el.hidden = !!EXERCICIOS.find((e) => e.nome === v.nome) || !v.nome; return el; })(),
+      (() => { const el = h('input', { placeholder: 'Link do vídeo (opcional)', 'data-k': 'video', type: 'url', style: 'flex:2' }); el.value = v.video ?? ''; el.hidden = !v.nome; return el; })(),
       h('button', { type: 'button', class: 'icone-bt perigo-ic', 'aria-label': 'Tirar exercício', onclick: () => { row.remove(); mostraAvisos(); } }, icone('x', 16)));
     box.append(row);
-    row.querySelector('select.ex-sel')?.dispatchEvent(new Event('change'));
+    const sel = row.querySelector('select.ex-sel');
+    // exercício da biblioteca sem vídeo: já vem com a frase de execução, que pode ser editada
+    sel?.addEventListener('change', () => { const b = EXERCICIOS.find((e) => e.nome === sel.value); const como = row.querySelector('[data-k="como_fazer"]'); if (b?.como && como && !como.value.trim()) como.value = b.como; });
+    sel?.dispatchEvent(new Event('change'));
   };
   (x.exercicios?.length ? x.exercicios : []).forEach(addEx);
   const ler = () => [...box.querySelectorAll('.presc-linha')].map((r) => Object.fromEntries([...r.querySelectorAll('[data-k]')].map((el) => [el.dataset.k, el.type === 'number' ? (el.value ? Number(el.value) : null) : el.value.trim()]))).filter((e) => e.nome);
-  const valores = () => ({ ...Object.fromEntries(Object.entries(c).map(([k, el]) => [k, el.value.trim() || null])), descricao: desc.value.trim() || null });
-  const valoresAviso = () => ({ ...valores(), intensidade: int.value.trim() || null });
+  const valores = () => ({ descricao: desc.value.trim() || null, volume: vol.value.trim() || null, intensidade: int.value.trim() || null, observacao: obs.value.trim() || null });
   const caixaAvisos = h('div', { class: 'avisos-treino', 'aria-live': 'polite' });
   const mostraAvisos = () => {
-    const av = avisosTreino(valoresAviso(), tipo.value, ler());
-    poe(limpa(caixaAvisos), av.length ? h('div', { class: 'alerta-box', style: 'font-size:13px' }, h('strong', null, 'Antes de salvar'), h('ul', { class: 'falta-lista' }, av.map((t) => h('li', null, t)))) : null);
+    const av = avisosTreino(valores(), ler());
+    poe(limpa(caixaAvisos), av.length ? h('div', { class: 'alerta-box', style: 'font-size:13px' }, h('strong', null, 'O atleta pode não entender'), h('ul', { class: 'falta-lista' }, av.map((t) => h('li', null, t)))) : null);
     return av;
   };
-  const contaTit = h('span', { class: 'mudo', style: 'font-size:12px' });
-  const atualizaTit = () => { contaTit.textContent = `${titulo.value.length}/30`; };
-  titulo.addEventListener('input', atualizaTit); atualizaTit();
   const bt = h('button', { type: 'button', onclick: async () => {
     bt.disabled = true;
     try {
-      const exs = ler().map((e) => { const bib = EXERCICIOS.find((b) => b.nome === e.nome && b.yt); const { obs, ...resto } = e; return bib ? { ...resto, video: '' } : resto; });
+      const exs = ler().map((e) => { const bib = EXERCICIOS.find((b) => b.nome === e.nome && b.yt); const { obs: _o, ...resto } = e; return bib ? { ...resto, video: '' } : resto; });
       if (exs.some((e) => e.video && !seguroHttps(e.video))) return toast('O link do vídeo precisa começar com https://', true);
       const v = valores();
       const av = mostraAvisos();
-      if (av.length && !(await confirma(`${av.length === 1 ? 'Há 1 ponto' : `Há ${av.length} pontos`} do padrão de treino em aberto (veja a lista no editor).`, { titulo: 'Salvar mesmo assim?', ok: 'Salvar assim', cancelar: 'Voltar e ajustar' }))) return;
-      if (!(await liberaTextoAtleta(...Object.values(v), ...exs.flatMap((e) => [e.como_fazer, e.adaptacao])))) return;
-      await q(sb.from('sessoes_treino').update({ tipo: tipo.value || null, volume: vol.value.trim() || null, intensidade: int.value.trim() || null, exercicios: exs, ...v }).eq('id', x.id));
+      if (av.length && !(await confirma('Há termos que o atleta pode não entender (veja a lista no editor).', { titulo: 'Salvar mesmo assim?', ok: 'Salvar assim', cancelar: 'Voltar e ajustar' }))) return;
+      if (!(await liberaTextoAtleta(v.descricao, v.observacao, ...exs.flatMap((e) => [e.como_fazer, e.adaptacao])))) return;
+      await q(sb.from('sessoes_treino').update({ tipo: tipo.value || null, exercicios: exs, ...v }).eq('id', x.id));
       toast('Dia salvo.'); aoSalvar();
     } finally { bt.disabled = false; }
   } }, 'Salvar o dia');
   const dt = new Date(x.data + 'T12:00:00');
-  const campo = (rot, el, extra) => h('label', { class: 'campo-treino' }, h('span', { class: 'linha entre' }, rot, extra || null), el);
   const form = h('div', { class: 'card novo-rel editar-dia' },
     h('h2', null, `Editar ${DIAS[(dt.getDay() + 6) % 7].toLowerCase()}, ${fmtCurta(x.data)}`),
-    h('div', { class: 'grade' }, h('label', null, 'Tipo', tipo), h('label', null, 'Volume', vol), h('label', null, 'Intensidade', int)),
-    campo('Título curto (até 30)', titulo, contaTit),
-    campo('Condição (aparece em destaque com ⚠)', c.condicao),
-    campo('Para que serve', c.para_que_serve),
-    h('div', { class: 'grade tres-col' }, campo('Aqueça', c.aqueca), campo('Faça', c.faca), campo('Volte', c.volte)),
-    campo('Se o dia estiver ruim (plano B: fica no app, não vai para o relógio)', c.plano_b),
-    campo('Depois', c.depois),
-    campo('Mudou (quando houver ajuste)', c.mudou),
-    h('p', { class: 'ajuda' }, 'Zona sempre com a frase fixa: Z1 trote solto · Z2 dá para conversar · Z3 frases curtas · Z4 poucas palavras · Z5 não dá para falar. Até 400 caracteres por campo.'),
-    h('details', { class: 'guia', open: !!x.descricao && !x.faca }, h('summary', null, 'Texto livre (semanas antigas)'), desc),
-    h('h4', null, 'Exercícios'), h('p', { class: 'mudo', style: 'font-size:13px' }, 'Escolha na lista: com vídeo, o ▶ aparece para o atleta. Não está na lista? "Outro": escreva o nome e uma frase de execução em "Como fazer"; o link é opcional.'),
+    h('div', { class: 'grade' }, h('label', null, 'Tipo', tipo), h('label', null, 'Volume', vol), h('label', null, 'Ritmo ou zona', int)),
+    h('label', { style: 'display:block;margin-top:10px' }, 'Treino', desc),
+    h('label', { style: 'display:block;margin-top:10px' }, 'Observação', obs),
+    h('h4', null, 'Exercícios de força'), h('p', { class: 'mudo', style: 'font-size:13px' }, 'Escolha na lista: com vídeo, o ▶ aparece para o atleta; sem vídeo, a frase de execução já vem pronta e ele pode buscar o vídeo pelo nome. Não está na lista? "Outro": nome e como fazer.'),
     box, h('button', { type: 'button', class: 'leve mini', onclick: () => addEx() }, '+ exercício'),
     caixaAvisos,
     h('div', { class: 'acoes' }, bt, h('button', { type: 'button', class: 'leve', onclick: () => limpa(caixa) }, 'Cancelar')));
@@ -6615,11 +6605,10 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
       const cxDia = podeLancar ? h('div', { class: 'editar-dia-box' }) : null;
       const linhaDia = h('div', { class: 'item rel-item sessao' },
         h('span', { class: 'data' }, h('b', null, String(dt.getDate()).padStart(2, '0')), DIAS[(dt.getDay() + 6) % 7].toLowerCase()),
-        h('div', { class: 'item-txt' }, h('strong', null, x.titulo_curto || TIPOS_TREINO[x.tipo] || x.tipo || 'Treino'),
-          x.titulo_curto && x.tipo && h('span', { class: 'mudo', style: 'font-size:12px;margin-left:6px' }, TIPOS_TREINO[x.tipo] || x.tipo),
+        h('div', { class: 'item-txt' }, h('strong', null, TIPOS_TREINO[x.tipo] || x.tipo || 'Treino'),
           blocoTreino(x),
           x.tipo !== 'descanso' && listaExerciciosDia(x.exercicios),
-          x.tipo !== 'descanso' && botoesExecucao([x.descricao, x.aqueca, x.faca, x.volte].filter(Boolean).join('\n')),
+          x.tipo !== 'descanso' && botoesExecucao(x.descricao),
           podeLancar && h('button', { type: 'button', class: 'link-bt', style: 'margin-top:6px', onclick: () => editarDia(a, x, cxDia, recarregar) }, 'Editar dia'),
           !ehDono && x.comentario_atleta && h('div', { style: 'font-size:14px;margin-top:6px' }, x.adaptado ? h('strong', null, 'O que fez: ') : x.feito === false ? h('strong', null, 'Justificativa: ') : null, x.adaptado || x.feito === false ? x.comentario_atleta : `"${x.comentario_atleta}"`),
           intervalsOAuth() && a.intervals_conectado_em && h('div', { class: 'atv-slot', 'data-data': x.data })),
@@ -6641,7 +6630,7 @@ function formSemana(a, onde, sem, sessoes, aoSalvar) {
   const linhas = DIAS.map((d, i) => {
     const ex = sessoes.find((x) => x.data === somaDias(sem?.inicio || inicio.value, i));
     const tipo = h('select', null, h('option', { value: '' }, '—'), opcoes(TIPOS_TREINO).map(([v, l]) => h('option', { value: v }, l))); tipo.value = ex?.tipo || '';
-    return { d, i, tipo, desc: h('textarea', { rows: 2, value: ex?.descricao || '', placeholder: 'Ex.: 15 min aquecimento + 6×1 km forte / 2 min trote' }), vol: h('input', { value: ex?.volume || '', placeholder: '10 km / 60 min' }), int: h('input', { value: ex?.intensidade || '', placeholder: 'Z2, ritmo 5:00…' }) };
+    return { d, i, tipo, desc: h('textarea', { rows: 2, value: ex?.descricao || '', placeholder: "Ex.: 15' leve + 6 × 1 km com 2' de trote + 10' leve" }), vol: h('input', { value: ex?.volume || '', placeholder: '10 km / 60 min' }), int: h('input', { value: ex?.intensidade || '', placeholder: 'Z2, ritmo 5:00…' }), obs: h('input', { value: ex?.observacao || '', placeholder: 'Opcional' }) };
   });
   const bt = h('button', { type: 'submit' }, 'Salvar semana');
   // copia a semana lançada antes desta: tipo, treino, volume e intensidade de cada dia, observações e quem prescreveu
@@ -6657,7 +6646,7 @@ function formSemana(a, onde, sem, sessoes, aoSalvar) {
         const x = ss.find((y) => y.data === somaDias(ant.inicio, l.i));
         l.tipo.value = x?.tipo || ''; l.tipo.dispatchEvent(new Event('change'));
         l.desc.value = x?.descricao || ''; l.vol.value = x?.volume || ''; l.int.value = x?.intensidade || '';
-        l.estr = x ? estruturaDe(x) : null; l.exercicios = x?.exercicios || [];
+        l.obs.value = x?.observacao || ''; l.exercicios = x?.exercicios || [];
       }
       if (ant.observacoes && !obs.value.trim()) obs.value = ant.observacoes;
       if (ant.prescrito_por && !prescritoPor.value.trim()) prescritoPor.value = ant.prescrito_por;
@@ -6674,8 +6663,8 @@ function formSemana(a, onde, sem, sessoes, aoSalvar) {
       h('div', { class: 'cheio' }, h('label', null, 'Link (opcional)'), link),
       h('div', { class: 'cheio' }, h('label', null, 'Observações'), obs)),
     h('div', { class: 'rolar', style: 'margin-top:1rem' }, h('table', { class: 'tabela' },
-      h('thead', null, h('tr', null, ['Dia', 'Tipo', 'Treino', 'Volume', 'Intensidade'].map((t) => h('th', null, t)))),
-      h('tbody', null, linhas.map((l) => h('tr', null, h('td', null, h('strong', null, l.d)), h('td', null, l.tipo), h('td', { style: 'min-width:240px' }, l.desc), h('td', null, l.vol), h('td', null, l.int)))))),
+      h('thead', null, h('tr', null, ['Dia', 'Tipo', 'Treino', 'Volume', 'Ritmo ou zona', 'Observação'].map((t) => h('th', null, t)))),
+      h('tbody', null, linhas.map((l) => h('tr', null, h('td', null, h('strong', null, l.d)), h('td', null, l.tipo), h('td', { style: 'min-width:240px' }, l.desc), h('td', null, l.vol), h('td', null, l.int), h('td', null, l.obs)))))),
     h('p', { class: 'ajuda', style: 'margin-top:8px' }, `Escreva o nome do exercício (ex.: agachamento búlgaro, stiff unilateral, prancha lateral) e o atleta vê o vídeo de execução ao lado. Com vídeo: ${EXERCICIOS.filter((x) => x.yt).map((x) => x.nome.toLowerCase()).join(', ')}.`),
     h('div', { class: 'acoes' }, bt, h('button', { type: 'button', class: 'leve', onclick: aoSalvar }, 'Cancelar'),
       sem && h('button', { type: 'button', class: 'perigo', onclick: async () => { if (!await confirma('Apagar esta semana?')) return; await q(sb.from('semanas_treino').delete().eq('id', sem.id)); aoSalvar(); } }, 'Apagar semana')));
@@ -6684,7 +6673,7 @@ function formSemana(a, onde, sem, sessoes, aoSalvar) {
     try {
       const ini = segundaDe(inicio.value);
       if (link.value && !seguroHttps(link.value)) return toast('O link precisa começar com https://', true);
-      if (!(await liberaTextoAtleta(obs.value, ...linhas.map((l) => l.desc.value)))) return;
+      if (!(await liberaTextoAtleta(obs.value, ...linhas.flatMap((l) => [l.desc.value, l.obs.value])))) return;
       let caminho = sem?.caminho || null;
       if (arquivo.files[0]) { const c = await enviarArquivo(`${a.id}/treino`, arquivo.files[0]); if (!c) return; caminho = c; }
       const dados = { atleta_id: a.id, inicio: ini, observacoes: obs.value.trim() || null, link: link.value.trim() || null, caminho,
@@ -6695,7 +6684,7 @@ function formSemana(a, onde, sem, sessoes, aoSalvar) {
         const data = somaDias(ini, l.i); const antes = sessoes.find((x) => x.data === data);   // preserva o que o atleta já marcou
         return { semana_id: salvo.id, atleta_id: a.id, data, tipo: l.tipo.value || null, descricao: l.desc.value.trim() || null, volume: l.vol.value.trim() || null, intensidade: l.int.value.trim() || null,
           feito: antes?.feito ?? null, adaptado: antes?.adaptado ?? false, comentario_atleta: antes?.comentario_atleta ?? null, exercicios: antes?.exercicios || l.exercicios || [],
-          ...estruturaDe(antes || l.estr) };   // treino estruturado (052) continua; vem da semana copiada quando é semana nova
+          observacao: l.obs.value.trim() || null };
       });
       if (novas.length) await q(sb.from('sessoes_treino').insert(novas));
       toast('Semana salva.'); aoSalvar(salvo);

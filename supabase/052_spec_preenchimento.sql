@@ -13,18 +13,13 @@ alter table public.perfil_equipe add column if not exists por_fase text;
 -- 4) Matriz da temporada: lista de {fase, risco, como_aparece, conduta}. Só admin (diagnosticos já é só admin).
 alter table public.diagnosticos add column if not exists matriz_temporada jsonb not null default '[]'::jsonb;
 
--- 6) Treino estruturado. plano_b fica no app: não vai para o relógio nem para a agenda.
-alter table public.sessoes_treino add column if not exists titulo_curto text;
-alter table public.sessoes_treino add column if not exists condicao text;
-alter table public.sessoes_treino add column if not exists para_que_serve text;
-alter table public.sessoes_treino add column if not exists aqueca text;
-alter table public.sessoes_treino add column if not exists faca text;
-alter table public.sessoes_treino add column if not exists volte text;
-alter table public.sessoes_treino add column if not exists plano_b text;
-alter table public.sessoes_treino add column if not exists depois text;
-alter table public.sessoes_treino add column if not exists mudou text;
-alter table public.sessoes_treino drop constraint if exists sessoes_treino_titulo_curto_len;
-alter table public.sessoes_treino add constraint sessoes_treino_titulo_curto_len check (titulo_curto is null or char_length(titulo_curto) <= 30);
+-- 6) Treino no padrão de planilha de corrida (revisto pela Daiane em 08/12/2026): Tipo · Treino · Volume · Ritmo, mais uma
+-- observação do dia (opcional). A observação fica no app; não vai para o relógio nem para a agenda.
+alter table public.sessoes_treino add column if not exists observacao text;
+
+-- Padrão de adesão ao plano (pedido da Daiane, 08/12/2026), para a equipe: cumpre e adapta, quer fazer mais ou baixa adesão.
+alter table public.perfil_equipe add column if not exists padrao_adesao text check (padrao_adesao is null or padrao_adesao in ('cumpre_adapta','faz_mais','baixa_adesao','a_confirmar'));
+alter table public.perfil_equipe add column if not exists padrao_adesao_obs text;
 
 -- 5) História visível para o próprio atleta, sem o "por que importa" (importancia) e sem as anotações da equipe
 -- (impacto, peso emocional, áreas). As tabelas continuam fechadas para o atleta; ele lê por esta função.

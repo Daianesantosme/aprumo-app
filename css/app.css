@@ -2110,17 +2110,16 @@ main#app:has(> div > .vazio-tela):not(:has(> div > .vazio-tela ~ :not(:empty), >
 .falta-lista li { margin: 2px 0; }
 .por-fase { background: #F7F3EE; border-radius: 12px; padding: 12px 16px; font-size: 14px; }
 .tabela.matriz textarea { min-width: 180px; font-size: 13px; }
-.treino-estr { display: grid; gap: 6px; margin-top: 6px; font-size: 14px; }
-.treino-cond { background: #FBF1DC; border-left: 3px solid var(--dourado, #C08A12); border-radius: 6px; padding: 6px 10px; font-weight: 600; }
-.treino-passos { display: grid; gap: 4px; }
-.treino-passo { display: grid; grid-template-columns: 112px 1fr; gap: 8px; }
-.treino-rot { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--terra, #7A3326); padding-top: 2px; }
-.treino-planob { background: #EEF5F0; border-left: 3px solid var(--verde, #2C7351); border-radius: 6px; padding: 6px 10px; }
-.treino-mudou { font-size: 13px; color: var(--terra, #7A3326); }
 .ex-dia-item { display: block; }
 .ex-como { font-size: 13px; color: #5A524B; margin: 2px 0 6px 2px; }
-.campo-treino { display: block; margin-top: 10px; }
-.campo-treino textarea, .campo-treino input { width: 100%; }
-.grade.tres-col { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 .avisos-treino { margin-top: 12px; }
-@media (max-width: 600px) { .treino-passo { grid-template-columns: 1fr; gap: 0; } .compl-num { min-width: 0; } .compl-num .barra-pct { width: 60px; } }
+@media (max-width: 600px) { .compl-num { min-width: 0; } .compl-num .barra-pct { width: 60px; } }
+.treino-linha { font-size: 14px; margin-top: 2px; }
+.treino-obs { font-size: 13px; color: #5A524B; margin-top: 4px; }
+.legenda-planilha { margin: 0 0 16px; }
+.leg-zonas { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 16px; font-size: 14px; margin: 10px 0 6px; }
+.adesao { border-radius: 12px; padding: 12px 16px; margin-bottom: 12px; font-size: 14px; background: #F7F3EE; border-left: 4px solid var(--verde, #2C7351); }
+.adesao-faz_mais, .adesao-baixa_adesao { border-left-color: var(--alerta, #A81218); background: #FBEDEC; }
+.adesao-a_confirmar { border-left-color: #B9AFA4; }
+.editar-dia .presc-linha { flex-wrap: wrap; }
+.editar-dia .presc-linha [data-k="como_fazer"], .editar-dia .presc-linha [data-k="adaptacao"] { flex: 1 1 40% !important; }
