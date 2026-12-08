@@ -108,3 +108,7 @@ begin
     end if;
   end loop;
 end $$;
+
+-- A função push usa a chave de serviço; neste projeto as tabelas novas não dão esses direitos a ela por padrão.
+grant select, insert, update, delete on public.push_config, public.push_inscricoes to service_role;
+grant select on public.avisos to service_role;
