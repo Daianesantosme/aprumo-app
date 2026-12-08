@@ -902,7 +902,7 @@ function navDe(p) {
     if (!a || !a.consentimento_lgpd_em || ['pre_cadastro', 'em_analise'].includes(a.status)) return [];
     const l = [['eu/inicio', 'Início', 'home'], ['eu/evolucao', 'Minha evolução', 'trend'], ['eu/treino', 'Meu treino', 'activity', 'Treino'], ['eu/plano', 'Planejamento', 'target'],
       ['eu/provas', 'Provas', 'flag'], ['eu/calendario', 'Calendário', 'calendar'], ['eu/checkin', 'Check-in', 'check'], ['eu/alimentacao', 'Alimentação', 'talher'], ['eu/exercicios', 'Exercícios', 'halter'], ['eu/coletivos', 'Coletivos', 'users'],
-      ['eu/avaliacao', 'Avaliação física', 'clipboard'], ['eu/documentos', 'Relatórios e documentos', 'file', 'Documentos'], ['eu/perfil', 'Meu perfil', 'user']];
+      ['eu/avaliacao', 'Avaliação física', 'clipboard'], ['eu/documentos', 'Relatórios e documentos', 'file', 'Documentos'], ['eu/seuperfil', 'Seu perfil', 'file'], ['eu/perfil', 'Meu perfil', 'user']];
     if (innerWidth < 900) { const ordem = ['eu/inicio', 'eu/treino', 'eu/checkin', 'eu/provas']; l.sort((x, y) => (ordem.indexOf(x[0]) + 1 || 99) - (ordem.indexOf(y[0]) + 1 || 99)); }
     return l;
   }
@@ -1280,6 +1280,7 @@ async function adminPainel() {
   const qFeitos = (id) => qResp.filter((r) => r.atleta_id === id && r.concluido_em).length;
   const atualizados = await q(sb.from('atletas').select('id,nome,perfil_atualizado_em').gte('perfil_atualizado_em', new Date(Date.now() - 7 * 864e5).toISOString()).order('perfil_atualizado_em', { ascending: false }));
   const sinais = (await dadosEvolucao(ativos)).filter((x) => x.sinais.some((s2) => s2[0] !== 'info'));
+  const compl = await dadosCompletude(ativos.map((x) => x.id));
   const dorAlta = checkins.filter((c) => (c.dor ?? 0) >= 5).length;
   const link = (href, txt) => h('a', { href, class: 'acao' }, txt);
 
@@ -1296,7 +1297,28 @@ async function adminPainel() {
         acao: h('button', { type: 'button', class: 'leve mini', onclick: () => { det.hidden = !det.hidden; } }, 'Ler') }), det);
     }),
     ...atualizados.map((a) => itemLista({ nome: a.nome, sub: `Atualizou o perfil · ${fmtDataHora(a.perfil_atualizado_em)}`, acao: link(`#/a/${a.id}/ficha`, 'Ver ficha') })),
+    // item 10: Diagnóstico ou Relatório de personalidade escondido do atleta
+    ...ativos.flatMap((a) => (compl.get(a.id)?.docsOcultos || []).map((d) => itemLista({ nome: a.nome, alerta: true, sub: `"${d.titulo}" está oculto para o atleta`, acao: link(`#/a/${a.id}/documentos`, 'Revisar') }))),
   ];
+  // item 9: preenchimento por atleta, do menos para o mais completo
+  const linhasCompl = ativos.map((a) => ({ a, c: compl.get(a.id) })).filter((x) => x.c).sort((x, y) => x.c.pct - y.c.pct || x.a.nome.localeCompare(y.a.nome));
+  const resumoFalta = (c) => {
+    const g = {}; for (const x of c.faltam) g[x.grupo] = (g[x.grupo] || 0) + 1;
+    const partes = [];
+    if (g['Seu perfil (atleta)']) partes.push(`${g['Seu perfil (atleta)']} seç${g['Seu perfil (atleta)'] === 1 ? 'ão' : 'ões'} do perfil abaixo de 700`);
+    if (c.semEstagio) partes.push('estágio a confirmar');
+    if (g.Provas) partes.push(`${g.Provas} prova${g.Provas === 1 ? '' : 's'} sem estratégia`);
+    if (g.Direcionamento) partes.push(`direcionamento faltando: ${c.faltam.filter((x) => x.grupo === 'Direcionamento').map((x) => x.rot.toLowerCase()).join(', ')}`);
+    const peOutros = c.faltam.filter((x) => x.grupo === 'Perfil para a equipe' && !/percebe/.test(x.rot)).length;
+    if (peOutros) partes.push(`${peOutros} campo${peOutros === 1 ? '' : 's'} do perfil para a equipe`);
+    if (c.docsOcultos.length) partes.push('documento oculto');
+    return partes.length ? partes.join(' · ').replace(/^./, (x) => x.toUpperCase()) : 'Completo';
+  };
+  const blocoCompl = linhasCompl.length ? h('section', { class: 'bloco completude-painel', style: 'margin-top:28px' },
+    h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Preenchimento dos atletas'), dica('Como é calculado', 'Itens no mínimo do Manual de Preenchimento: as 12 seções de "Seu perfil" com 700 caracteres ou mais e as perguntas; o perfil para a equipe (estágio "A confirmar" conta como aberto); estratégia de cada prova futura; direcionamento de cada área contratada.')),
+    h('div', { class: 'lista' }, linhasCompl.map(({ a, c }) => h('a', { class: 'item compl-item', href: `#/a/${a.id}/visao` },
+      h('div', { class: 'item-txt' }, h('strong', null, a.nome), h('div', { class: 'mudo', style: 'font-size:13px' }, resumoFalta(c))),
+      h('span', { class: 'compl-num' }, barraPct(c.pct), h('strong', { style: `color:${corPct(c.pct)}` }, `${c.pct}%`)))))) : null;
 
   // Próximos: coletivos e provas na mesma linha do tempo
   const proximos = [
@@ -1316,7 +1338,8 @@ async function adminPainel() {
       h('aside', null, h('div', { class: 'linha entre', style: 'margin-bottom:16px' }, h('h2', { style: 'margin:0' }, 'Próximos'), link('#/calendario', 'Calendário')),
         proximos.length ? h('div', { class: 'lista' }, proximos.map((x) => { const [d, m] = diaMes(x.data); return h('a', { class: 'item prox', href: x.href },
           h('span', { class: 'data' }, h('b', null, d), m), h('div', { class: 'item-txt' }, h('strong', null, x.titulo), h('div', { class: 'mudo' }, x.sub)), x.logo && logoProva(x.titulo, 40)); }))
-          : vazio('Nada marcado.'))));
+          : vazio('Nada marcado.'))),
+    blocoCompl);
   contaNumeros();
 }
 
@@ -1489,6 +1512,7 @@ async function adminVisao(a, corpo) {
     q(sb.from('provas').select('*').eq('atleta_id', a.id).gte('data', hoje()).order('data').limit(3)),
     roteiroAtleta(a),
   ]);
+  const compl = (await dadosCompletude([a.id])).get(a.id);
   const [c, ant] = chks;
   const linhaCi = (rot, v, max, escura) => h('div', { class: 'ci-linha' }, h('span', null, rot), barraSeg(v, max, escura), h('span', { class: 'ci-val' }, h('b', null, v ?? '—'), `/${max}`));
   const checkin = h('section', { class: 'bloco' },
@@ -1512,7 +1536,7 @@ async function adminVisao(a, corpo) {
     provas.length ? h('div', { class: 'lista-provas' }, provas.map((p) => { const f = funcaoDe(p); return h('a', { class: 'prova-mini', href: `#/a/${a.id}/provas` }, logoProva(p.nome, 48),
       h('div', null, h('strong', null, p.nome), h('div', { class: f === 'alvo' ? 'alvo' : 'mudo' }, `${fmtCurta(p.data)}${f ? ' · ' + FUNCOES[f].toLowerCase() : ''}`))); })) : h('div', { class: 'mudo', style: 'font-size:13px' }, 'Nenhuma prova marcada.'));
   const ocorrCard = cartaoOcorrencias(a, await ocorrenciasAbertas(a.id), { podeResolver: true, aoMudar: () => adminVisao(a, corpo) });
-  poe(limpa(corpo), ocorrCard, h('div', { class: 'colunas visao' }, h('div', { class: 'col-principal' }, checkin, relat), h('aside', null, semana, provasB, rot)));
+  poe(limpa(corpo), ocorrCard, h('div', { class: 'colunas visao' }, h('div', { class: 'col-principal' }, checkin, relat), h('aside', null, semana, provasB, rot, cartaoCompletude(a, compl))));
 }
 const fmtCurta = (d) => { const [dd, m] = diaMes(d); return `${Number(dd)} ${m}`; };
 
@@ -2458,12 +2482,13 @@ async function adminBriefings(a, corpo) {
       { k: 'como_funciona', label: 'Resumo · Como este atleta funciona', tipo: 'textarea', linhas: 2, ph: 'Ex.: Decide rápido e pelo impulso. Rende mais com estrutura combinada antes; mudança de última hora vira ansiedade.', ajuda: 'Abre a Visão geral de todos os profissionais. Duas ou três frases.' },
       { k: 'como_trabalhar', label: 'Resumo · Como trabalhar com ele', tipo: 'textarea', linhas: 2, ph: 'Ex.: Explique o porquê de cada ajuste e combine o plano com antecedência. Feedback direto, sem rodeio.' },
       { k: 'como_lidar', label: 'Resumo · Como lidar quando aperta', tipo: 'textarea', linhas: 2, ph: 'Ex.: Sob pressão tende a esconder dor e acelerar. Pergunte de forma objetiva (0 a 10) e traga para o plano.' },
-      { k: 'foco_predominante', label: 'Foco predominante' },
-      { k: 'estagio_consciencia', label: 'Estágio de consciência dos padrões' },
+      { k: 'foco_predominante', label: 'O que move este atleta', ph: 'Ex.: provar para si mesmo que dá conta do longo' },
+      { k: 'estagio_consciencia', label: 'Quanto ele já percebe os próprios padrões', ph: 'Ex.: percebe depois que acontece · A confirmar', ajuda: 'Não é obrigatório. Vazio ou "A confirmar" aparece como pendência no preenchimento.' },
       { k: 'pacote_recomendado', label: 'Pacote recomendado' },
       { k: 'contexto', label: 'Contexto e histórico', tipo: 'textarea', linhas: 6 },
       { k: 'perfil_comportamental', label: 'Perfil comportamental', tipo: 'textarea', linhas: 8 },
       { k: 'pontos_atencao', label: 'Pontos de atenção para o acompanhamento', tipo: 'textarea', linhas: 5 },
+      { k: 'por_fase', label: 'Por fase da temporada', tipo: 'textarea', linhas: 6, ph: 'Ex.: Base (dez–jan): tende a querer volume antes da hora. Específico (fev): …', ajuda: 'Aparece para a equipe logo abaixo dos três resumos. O atleta não vê.' },
       { k: 'proximos_passos', label: 'Próximos passos no acompanhamento', tipo: 'textarea', linhas: 4 },
       { k: 'instrucao_circulos', label: 'Instrução para os Círculos de Performance', tipo: 'textarea', linhas: 3, ajuda: 'Quem conduz o coletivo vê isto ao lado do nome do atleta na lista de inscritos.' },
     ], pe || {}, async (v) => {
@@ -2488,23 +2513,173 @@ async function adminBriefings(a, corpo) {
   }
 }
 
+// ── Manual de Preenchimento (052, spec da Daiane em 08/12/2026) ─────────────────────────────────
+// "Seu perfil" do atleta: 13 seções em texto corrido, nesta ordem. As colunas antigas do perfil_atleta continuam;
+// mudam só os rótulos. Sem números e sem Eneagrama.
+const PERFIL_SECOES = [
+  ['quem_voce_e', 'Quem você é'],
+  ['motivacao', 'O que te move'],
+  ['recurso', 'Sua maior força'],
+  ['forcas_esporte', 'Suas forças no esporte'],
+  ['pontos_cegos', 'Onde você se sabota'],
+  ['tendencia_pressao', 'Quando aperta'],
+  ['reacao_sobrecarga', 'No limite'],
+  ['padrao_atencao', 'Onde sua atenção escapa'],
+  ['como_treina_melhor', 'Como você treina melhor'],
+  ['voce_na_prova', 'Você na prova'],
+  ['voce_temporada', 'Você e a temporada'],
+  ['sinal_abertura', 'Como você melhora como atleta'],
+];
+const PERFIL_MIN = 700;
+const perfilTemTexto = (pa) => !!pa && (PERFIL_SECOES.some(([k]) => (pa[k] || '').trim()) || !!(pa.perguntas_pre || pa.perguntas_pos));
+
+// markdown simples e seguro (sem innerHTML): **negrito**, listas com "-", "•" ou "1." e parágrafos
+function mdLeve(texto) {
+  const inline = (t) => t.split(/(\*\*[^*\n]+\*\*)/g).map((p) => (/^\*\*[^*\n]+\*\*$/.test(p) ? h('strong', null, p.slice(2, -2)) : p));
+  const ehItem = (l) => /^\s*([-•*]|\d+[.)])\s+/.test(l);
+  const out = []; let par = [], lista = null;
+  const fechaPar = () => { if (par.length) out.push(h('p', null, par.flatMap((l, i) => (i ? [h('br'), ...inline(l)] : inline(l))))); par = []; };
+  const fechaLista = () => { if (lista) out.push(h(lista.num ? 'ol' : 'ul', { class: 'md-lista' }, lista.itens.map((l) => h('li', null, inline(l))))); lista = null; };
+  for (const bruta of String(texto || '').replace(/\r/g, '').split('\n')) {
+    const l = bruta.trim();
+    if (!l) { fechaPar(); fechaLista(); continue; }
+    if (ehItem(l)) {
+      fechaPar();
+      const num = /^\d/.test(l);
+      if (!lista || lista.num !== num) { fechaLista(); lista = { num, itens: [] }; }
+      lista.itens.push(l.replace(/^([-•*]|\d+[.)])\s+/, ''));
+    } else { fechaLista(); par.push(l); }
+  }
+  fechaPar(); fechaLista();
+  return h('div', { class: 'md' }, out);
+}
+
+// contador de caracteres embaixo de um campo de texto; alerta abaixo do mínimo
+function contadorTexto(campo, min = PERFIL_MIN) {
+  if (!campo) return;
+  const el = h('div', { class: 'contador' });
+  const atualiza = () => {
+    const n = campo.value.trim().length;
+    el.textContent = !n ? `Vazio · mínimo de ${min} caracteres` : n < min ? `${n} caracteres · faltam ${min - n} para o mínimo de ${min}` : `${n} caracteres`;
+    el.classList.toggle('abaixo', n < min);
+  };
+  campo.addEventListener('input', atualiza); atualiza();
+  campo.closest('.cheio')?.append(el);
+}
+
+// ── Completude por atleta (item 9) e documento oculto (item 10)
+const PE_COMPLETUDE = [['como_funciona', 'Resumo · como funciona'], ['como_trabalhar', 'Resumo · como trabalhar com ele'], ['como_lidar', 'Resumo · quando aperta'],
+  ['foco_predominante', 'O que move este atleta'], ['estagio_consciencia', 'Quanto ele já percebe os próprios padrões'], ['por_fase', 'Por fase da temporada'],
+  ['contexto', 'Contexto e histórico'], ['perfil_comportamental', 'Perfil comportamental'], ['pontos_atencao', 'Pontos de atenção']];
+const estagioAConfirmar = (v) => !String(v || '').trim() || /a\s*confirmar/i.test(String(v));
+const docOcultoPerfil = (d) => d.visivel_atleta === false && (d.tipo === 'diagnostico' || /personalidade/i.test(d.titulo || ''));
+function calculaCompletude({ pa, pe, provas = [], briefings = [], areas = [] }) {
+  const itens = [];
+  for (const [k, rot] of PERFIL_SECOES) {
+    const n = (pa?.[k] || '').trim().length;
+    itens.push({ grupo: 'Seu perfil (atleta)', rot, ok: n >= PERFIL_MIN, det: !n ? 'vazio' : n < PERFIL_MIN ? `${n} de ${PERFIL_MIN} caracteres` : '' });
+  }
+  itens.push({ grupo: 'Seu perfil (atleta)', rot: 'Perguntas de antes e depois', ok: !!(pa?.perguntas_pre && pa?.perguntas_pos), det: pa?.perguntas_pre || pa?.perguntas_pos ? 'falta antes ou depois' : 'vazio' });
+  for (const [k, rot] of PE_COMPLETUDE) {
+    const v = (pe?.[k] || '').trim();
+    const ok = k === 'estagio_consciencia' ? !estagioAConfirmar(v) : !!v;
+    itens.push({ grupo: 'Perfil para a equipe', rot, ok, det: k === 'estagio_consciencia' && v ? 'A confirmar' : 'vazio' });
+  }
+  for (const p of provas) itens.push({ grupo: 'Provas', rot: `Estratégia · ${p.nome}`, ok: !!(p.estrategia || '').trim(), det: 'sem estratégia' });
+  for (const ar of areas) {
+    const b = briefings.find((x) => x.area === ar);
+    itens.push({ grupo: 'Direcionamento', rot: AREAS[ar] || ar, ok: !!(b && ((b.campos && Object.keys(b.campos).length) || (b.conteudo || '').trim())), det: 'faltando' });
+  }
+  const feitos = itens.filter((x) => x.ok).length;
+  return { pct: itens.length ? Math.round((100 * feitos) / itens.length) : 0, total: itens.length, feitos, faltam: itens.filter((x) => !x.ok) };
+}
+// carrega tudo de uma vez para vários atletas (painel) ou um só (Visão geral)
+async function dadosCompletude(ids) {
+  if (!ids.length) return new Map();
+  const [pas, pes, provas, briefs, docs, dirs] = await Promise.all([
+    q(sb.from('perfil_atleta').select('*').in('atleta_id', ids)),
+    q(sb.from('perfil_equipe').select('*').in('atleta_id', ids)),
+    q(sb.from('provas').select('id,atleta_id,nome,data,estrategia').in('atleta_id', ids).gte('data', hoje())),
+    q(sb.from('briefings').select('atleta_id,area,campos,conteudo').in('atleta_id', ids)),
+    q(sb.from('documentos').select('id,atleta_id,tipo,titulo,visivel_atleta').in('atleta_id', ids).eq('visivel_atleta', false)),
+    Promise.all(ids.map((id) => sb.rpc('direitos', { p_atleta: id }).then(({ data }) => data || []))),
+  ]);
+  const m = new Map();
+  ids.forEach((id, i) => {
+    const dir = dirs[i];
+    const areas = [...AREAS_EQUIPE, 'mentoria'].filter((x) => dir.includes(x));
+    const pe = pes.find((x) => x.atleta_id === id);
+    m.set(id, {
+      ...calculaCompletude({ pa: pas.find((x) => x.atleta_id === id), pe, provas: provas.filter((x) => x.atleta_id === id), briefings: briefs.filter((x) => x.atleta_id === id), areas }),
+      semEstagio: estagioAConfirmar(pe?.estagio_consciencia),
+      docsOcultos: docs.filter((d) => d.atleta_id === id && docOcultoPerfil(d)),
+    });
+  });
+  return m;
+}
+const corPct = (p) => (p >= 85 ? 'var(--verde)' : p >= 50 ? 'var(--dourado)' : 'var(--alerta)');
+function barraPct(p) { return h('span', { class: 'barra-pct', title: `${p}% preenchido` }, h('i', { style: `width:${p}%;background:${corPct(p)}` })); }
+// cartão da Visão geral (admin): % e o que falta, por grupo
+function cartaoCompletude(a, c) {
+  if (!c) return null;
+  const grupos = {};
+  for (const x of c.faltam) (grupos[x.grupo] ||= []).push(x);
+  const destino = { 'Seu perfil (atleta)': 'perfil', 'Perfil para a equipe': 'briefings', Provas: 'provas', Direcionamento: 'briefings' };
+  return h('section', { class: 'bloco completude nao-imprime' },
+    h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Preenchimento'), h('strong', { style: `color:${corPct(c.pct)}` }, `${c.pct}%`)),
+    barraPct(c.pct),
+    h('div', { class: 'mudo', style: 'font-size:13px;margin-top:8px' }, `${c.feitos} de ${c.total} itens no mínimo do Manual de Preenchimento.`),
+    c.docsOcultos.map((d) => h('div', { class: 'alerta-box', style: 'margin-top:10px;font-size:13px' }, h('strong', null, 'Documento oculto: '), `"${d.titulo}" está escondido do atleta. `, h('a', { href: `#/a/${a.id}/documentos` }, 'Revisar'))),
+    c.semEstagio && h('div', { class: 'alerta-box', style: 'margin-top:10px;font-size:13px' }, `Defina o estágio de consciência de ${primeiroNome(a.nome)}. `, h('a', { href: `#/a/${a.id}/briefings` }, 'Abrir')),
+    Object.entries(grupos).map(([g, lista]) => h('details', { class: 'guia', style: 'margin-top:10px' },
+      h('summary', null, `${g} · ${lista.length} abaixo do mínimo`),
+      h('ul', { class: 'falta-lista' }, lista.map((x) => h('li', null, x.rot, x.det && h('span', { class: 'mudo' }, ` · ${x.det}`)))),
+      h('a', { class: 'acao', href: `#/a/${a.id}/${destino[g]}` }, 'Preencher'))));
+}
+
+// ── Matriz da temporada (item 4): só admin, 8 fases fixas (F1–F8)
+async function cartaoMatriz(a, d) {
+  const atual = Array.isArray(d?.matriz_temporada) ? d.matriz_temporada : [];
+  const linhas = Array.from({ length: 8 }, (_, i) => {
+    const fase = `F${i + 1}`;
+    const v = atual.find((x) => x.fase === fase) || {};
+    const ta = (k, ph) => { const el = h('textarea', { rows: 2, placeholder: ph, 'data-k': k }); el.value = v[k] || ''; return el; };
+    return { fase, risco: ta('risco', 'Ex.: acelerar no início'), como: ta('como_aparece', 'Ex.: sai no ritmo dos outros no km 1'), conduta: ta('conduta', 'Ex.: relógio travado no Z2 até o km 5') };
+  });
+  const bt = h('button', { type: 'button', onclick: async () => {
+    bt.disabled = true;
+    try {
+      const matriz = linhas.map((l) => ({ fase: l.fase, risco: l.risco.value.trim(), como_aparece: l.como.value.trim(), conduta: l.conduta.value.trim() })).filter((x) => x.risco || x.como_aparece || x.conduta);
+      await q(sb.from('diagnosticos').upsert({ atleta_id: a.id, matriz_temporada: matriz }, { onConflict: 'atleta_id' }));
+      toast('Matriz salva.');
+    } finally { bt.disabled = false; }
+  } }, 'Salvar matriz');
+  return h('div', { class: 'card' }, h('h2', null, 'Matriz da temporada'),
+    h('p', { class: 'mudo' }, 'Só você vê. Para cada fase: o risco, como ele aparece no dia a dia e a conduta combinada. Linha vazia não é salva.'),
+    h('div', { class: 'rolar' }, h('table', { class: 'tabela matriz' },
+      h('thead', null, h('tr', null, ['Fase', 'Risco', 'Como aparece', 'Conduta'].map((t) => h('th', null, t)))),
+      h('tbody', null, linhas.map((l) => h('tr', null, h('td', null, h('strong', null, l.fase)), h('td', null, l.risco), h('td', null, l.como), h('td', null, l.conduta)))))),
+    h('div', { class: 'acoes' }, bt));
+}
+
 async function adminDiagnostico(a, corpo) {
   const [d, pa] = await Promise.all([q(sb.from('diagnosticos').select('*').eq('atleta_id', a.id).maybeSingle()), q(sb.from('perfil_atleta').select('*').eq('atleta_id', a.id).maybeSingle())]);
-  const paraAtleta = h('div', { class: 'card' }, h('h2', null, 'Para o atleta (aparece no app dele)'),
-    h('p', { class: 'mudo' }, 'A Ficha rápida aparece em Meu perfil; as perguntas aparecem em Provas. Só descrição do comportamento, nunca o tipo.'),
-    formulario([
-      { k: 'motivacao', label: 'Motivação central', tipo: 'textarea', linhas: 2 },
-      { k: 'tendencia_pressao', label: 'Tendência automática sob pressão', tipo: 'textarea', linhas: 2 },
-      { k: 'recurso', label: 'Recurso mais elevado', tipo: 'textarea', linhas: 2 },
-      { k: 'padrao_atencao', label: 'Padrão de atenção', tipo: 'textarea', linhas: 2 },
-      { k: 'reacao_sobrecarga', label: 'Como tende a reagir sob sobrecarga', tipo: 'textarea', linhas: 2 },
-      { k: 'sinal_abertura', label: 'Sinal de que está se abrindo', tipo: 'textarea', linhas: 2 },
-      { k: 'perguntas_pre', label: 'Perguntas de autorreflexão antes da prova (uma por linha)', tipo: 'textarea', linhas: 4 },
-      { k: 'perguntas_pos', label: 'Perguntas de autorreflexão depois da prova (uma por linha)', tipo: 'textarea', linhas: 4 },
-    ], pa || {}, async (v) => {
-      if (!(await liberaTextoAtleta(...Object.values(v).filter((x) => typeof x === 'string')))) return;
-      await q(sb.from('perfil_atleta').upsert({ atleta_id: a.id, ...v }, { onConflict: 'atleta_id' })); toast('Parte do atleta salva.');
-    }, 'Salvar parte do atleta'));
+  // "Seu perfil" (item 1): 13 seções na ordem em que o atleta lê; contador com alerta abaixo de 700 caracteres
+  const fPerfil = formulario([
+    ...PERFIL_SECOES.map(([k, label]) => ({ k, label, tipo: 'textarea', linhas: 6 })),
+    { k: 'perguntas_pre', label: 'Perguntas de antes e depois · antes da prova (uma por linha)', tipo: 'textarea', linhas: 4 },
+    { k: 'perguntas_pos', label: 'Perguntas de antes e depois · depois da prova (uma por linha)', tipo: 'textarea', linhas: 4 },
+  ], pa || {}, async (v) => {
+    if (!(await liberaTextoAtleta(...Object.values(v).filter((x) => typeof x === 'string')))) return;
+    // item 1B: o estágio de consciência não é obrigatório, mas a falta dele aparece antes de publicar
+    const pe = await q(sb.from('perfil_equipe').select('estagio_consciencia').eq('atleta_id', a.id).maybeSingle());
+    if (estagioAConfirmar(pe?.estagio_consciencia) && !(await confirma(`Defina o estágio de consciência de ${primeiroNome(a.nome)} em Direcionamento da equipe ("Quanto ele já percebe os próprios padrões"). Dá para publicar agora e definir depois.`, { titulo: 'Estágio de consciência em aberto', ok: 'Publicar assim', cancelar: 'Voltar' }))) return;
+    await q(sb.from('perfil_atleta').upsert({ atleta_id: a.id, ...v }, { onConflict: 'atleta_id' })); toast('Seu perfil publicado para o atleta.');
+  }, 'Publicar para o atleta');
+  PERFIL_SECOES.forEach(([k]) => contadorTexto(fPerfil.elements[k]));
+  const paraAtleta = h('div', { class: 'card' }, h('h2', null, 'Seu perfil (o atleta lê no app)'),
+    h('p', { class: 'mudo' }, 'Aparece na tela "Seu perfil" do atleta, em texto corrido, nesta ordem. Aceita **negrito** e listas com "-". Mínimo de 700 caracteres por seção. Só descrição do comportamento: sem tipo, número ou termos do Eneagrama. As perguntas também aparecem em Provas.'),
+    fPerfil);
   const slotDiag = await slotPdf(a, 'diagnostico');
   const cardQ = await cartaoQuestionarios(a, (inv, riso) => {
     const f = corpo.querySelector('form textarea[name=investigando]')?.form; if (!f) return;
@@ -2538,7 +2713,7 @@ async function adminDiagnostico(a, corpo) {
       await q(sb.from('diagnosticos').upsert({ atleta_id: a.id, ...v }, { onConflict: 'atleta_id' }));
       toast('Perfil salvo.');
     }, 'Salvar perfil')));
-  poe(corpo, slotDiag, paraAtleta);
+  poe(corpo, slotDiag, paraAtleta, await cartaoMatriz(a, d));
 }
 
 async function adminEquipe() {
@@ -2641,7 +2816,15 @@ async function adminEquipe() {
 // =====================================================================
 // ---- Eneagrama: o atleta nunca vê tipo, asa ou subtipo. Só a descrição comportamental.
 // Antes de salvar um texto que o atleta vai ler, procura menções técnicas e pede confirmação.
-const RX_ENEAGRAMA = /\beneagrama\b|\beneatipo|\btipo\s*[1-9]\b|\b[1-9]\s*w\s*[1-9]\b|\basa\s*[1-9]\b|\bsubtipo\b|\bsexual\s*[1-9]|\bsocial\s*[1-9]|\bconservação\s*[1-9]|\bautopreserva|\b(SX|SO|SP|AU)\s*[1-9]\b|\b[1-9]\s*(SX|SO|SP)\b|\bcontratipo/i;
+// Termos que entregam o Eneagrama (spec 08/12/2026, item 8). Os nomes comuns (leal, entusiasta, investigador, amor, valor)
+// só contam depois de "tipo" ou "perfil", para não travar texto comum; os outros nomes contam sozinhos.
+const RX_ENEAGRAMA = new RegExp([
+  String.raw`\beneagrama\b`, String.raw`\beneatipo`, String.raw`\btipos?\s*[1-9]\b`, String.raw`\b[1-9]\s*w\s*[1-9]\b`, String.raw`\basas?\b`, String.raw`\bsubtipo`,
+  String.raw`\bsexual\s*[1-9]`, String.raw`\bsocial\s*[1-9]`, String.raw`\bconserva[cç][aã]o\s*[1-9]`, String.raw`\bautopreserva`, String.raw`\b(SX|SO|SP|AU)\s*[1-9]\b`, String.raw`\b[1-9]\s*(SX|SO|SP)\b`,
+  String.raw`\bcontratipo`, String.raw`\bcentros?\s+(mental|emocional|instintivo|visceral|da\s+cabe[cç]a|do\s+cora[cç][aã]o)`, String.raw`\binstint`, String.raw`\bfixa[cç](ão|ao|ões|oes)\b`, String.raw`\bpaix(ão|ao|ões|oes)\b`,
+  String.raw`\b(perfeccionista|ajudante|realizador|individualista|desafiador|pacificador|experto)\b`,
+  String.raw`\b(tipo|perfil)\s+(leal|entusiasta|investigador|amor|valor|observador|questionador|lealista)\b`,
+].join('|'), 'i');
 async function liberaTexto(quem, ...textos) {
   const achado = textos.filter(Boolean).join('\n').match(RX_ENEAGRAMA);
   if (!achado) return true;
@@ -3598,10 +3781,11 @@ async function profAtleta(id, aba) {
           h('div', { class: 'mudo', style: 'font-size:.8rem;margin-top:.4rem' }, `Atualizado em ${fmtDataHora(b.atualizado_em)}`)))
         : vazio('A Daiane ainda não publicou o direcionamento para a sua área.')),
     pe && h('div', { class: 'card' }, h('h2', null, 'Como este atleta funciona'),
-      h('div', { class: 'linha', style: 'margin-bottom:.6rem' }, pe.foco_predominante && h('span', { class: 'chip' }, 'Foco: ' + pe.foco_predominante), pe.estagio_consciencia && h('span', { class: 'chip' }, 'Estágio: ' + pe.estagio_consciencia)),
+      h('div', { class: 'linha', style: 'margin-bottom:.6rem' }, pe.foco_predominante && h('span', { class: 'chip' }, 'O que move: ' + pe.foco_predominante), pe.estagio_consciencia && h('span', { class: 'chip' }, 'Quanto percebe os próprios padrões: ' + pe.estagio_consciencia)),
       (pe.como_funciona || pe.como_trabalhar || pe.como_lidar)
         ? h('div', { class: 'brief-grade tres' }, [['como_funciona', 'Como funciona'], ['como_trabalhar', 'Como trabalhar com ele'], ['como_lidar', 'Como lidar quando aperta']].filter(([k]) => pe[k]).map(([k, rot]) => h('div', { class: 'brief-item' + (k === 'como_lidar' ? ' brief-avisar' : '') }, h('div', { class: 'brief-rot' }, rot), h('div', { class: 'pre' }, pe[k]))))
         : (pe.perfil_comportamental && h('div', { class: 'pre texto-leitura' }, pe.perfil_comportamental)),
+      pe.por_fase && h('div', { class: 'por-fase', style: 'margin-top:12px' }, h('div', { class: 'brief-rot' }, 'Por fase da temporada'), mdLeve(pe.por_fase)),
       pe.pontos_atencao && h('div', { class: 'alerta-box pre', style: 'margin-top:12px' }, h('strong', null, 'Pontos de atenção\n'), pe.pontos_atencao),
       (pe.contexto || pe.proximos_passos || (pe.perfil_comportamental && (pe.como_funciona || pe.como_trabalhar || pe.como_lidar))) && h('details', { class: 'guia', style: 'margin-top:12px' }, h('summary', null, 'Leitura completa'),
         h('div', { class: 'texto-leitura' }, info('Contexto e histórico', pe.contexto), (pe.como_funciona || pe.como_trabalhar || pe.como_lidar) && info('Perfil comportamental', pe.perfil_comportamental), info('Próximos passos', pe.proximos_passos)))),
@@ -3645,7 +3829,7 @@ async function rotasAtleta() {
   const atual = aba || 'inicio';
   if (atual === 'calendario') return adminCalendario();
   const corpo = h('div');
-  const TITULOS = { inicio: `Olá, ${primeiroNome(a.nome)}`, evolucao: 'Minha evolução', perfil: 'Meu perfil', treino: 'Meu treino', relogio: 'Conectar relógio', plano: 'Meu planejamento', provas: 'Minhas provas', checkin: 'Check-in da semana', coletivos: 'Treinos coletivos', avaliacao: 'Avaliação física', prescricoes: 'Alimentação e exercícios', alimentacao: 'Alimentação', exercicios: 'Exercícios', relatorios: 'Relatórios e documentos', documentos: 'Relatórios e documentos' };
+  const TITULOS = { inicio: `Olá, ${primeiroNome(a.nome)}`, evolucao: 'Minha evolução', perfil: 'Meu perfil', seuperfil: 'Seu perfil', treino: 'Meu treino', relogio: 'Conectar relógio', plano: 'Meu planejamento', provas: 'Minhas provas', checkin: 'Check-in da semana', coletivos: 'Treinos coletivos', avaliacao: 'Avaliação física', prescricoes: 'Alimentação e exercícios', alimentacao: 'Alimentação', exercicios: 'Exercícios', relatorios: 'Relatórios e documentos', documentos: 'Relatórios e documentos' };
   const eyebrow = h('div', { class: 'mudo eyebrow' }, atual === 'inicio' ? dataLonga() : atual === 'evolucao' ? 'Últimas 12 semanas' : '');
   const acao = h('div', { class: 'linha cabeca-acoes' });
   S.cabAtleta = { eyebrow, acao };
@@ -3659,6 +3843,7 @@ async function rotasAtleta() {
   if (atual === 'treino') return secaoTreino(a, corpo);
   if (atual === 'relogio') return telaConectarRelogio(a, corpo);
   if (atual === 'perfil') return atletaMeuPerfil(a, corpo);
+  if (atual === 'seuperfil') return atletaSeuPerfil(a, corpo);
   if (atual === 'coletivos') return atletaColetivos(a, corpo);
   if (atual === 'plano') return secaoPlanos(a, corpo, false);
   if (atual === 'provas') return secaoProvas(a, corpo, false);
@@ -6150,13 +6335,21 @@ const EXERCICIOS = [
   { nome: 'Leg press', yt: 'nY8UsiAqwds', canal: 'Leandro Twin', termos: ['leg press', 'legpress', 'leg 45'] },
   { nome: 'Cadeira extensora', yt: 'el3oHblB5DM', canal: 'Leandro Twin', termos: ['cadeira extensora', 'extensora'] },
   { nome: 'Mesa flexora', yt: '2-ULaRrQa7c', canal: 'Leandro Twin', termos: ['mesa flexora', 'cadeira flexora', 'flexora'] },
+  // sem vídeo ainda (spec 08/12/2026): entram só com o nome; quem prescreve escreve a frase de execução em "Como fazer"
+  { nome: 'Descida lenta do degrau', yt: null, termos: ['descida lenta do degrau', 'step down', 'step-down'] },
+  { nome: 'Anti-rotação com elástico', yt: null, termos: ['anti rotacao com elastico', 'anti rotacao', 'pallof'] },
+  { nome: 'Pegar toalha com os dedos', yt: null, termos: ['pegar toalha com os dedos', 'toalha com os dedos'] },
+  { nome: 'Elevação de arco', yt: null, termos: ['elevacao de arco', 'short foot'] },
+  { nome: 'Tibial na parede', yt: null, termos: ['tibial na parede'] },
+  { nome: 'Sóleo sentado', yt: null, termos: ['soleo sentado', 'panturrilha sentado'] },
+  { nome: 'Salto no lugar', yt: null, termos: ['salto no lugar', 'pogo', 'saltitos'] },
 ];
 const semAcento = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 // exercícios citados no texto, na ordem em que aparecem; cada trecho do texto vale para um só exercício
 function exerciciosNoTexto(texto) {
   let t = ' ' + semAcento(texto).replace(/[^a-z0-9]+/g, ' ') + ' ';
   const achados = [];
-  for (const ex of EXERCICIOS) {
+  for (const ex of EXERCICIOS.filter((e) => e.yt)) {
     for (const termo of ex.termos) {
       const alvo = ' ' + termo + ' ';
       const i = t.indexOf(alvo);
@@ -6202,10 +6395,10 @@ function campoExercicio(k, ph, larg, v) {
     const video = sel.closest('.presc-linha')?.querySelector('[data-k="video"]');
     const outro = sel.value === '__outro';
     nome.hidden = !outro;
-    if (ex) { nome.value = ex.nome; if (video) video.value = urlYoutube(ex.yt); }
+    if (ex) { nome.value = ex.nome; if (video) video.value = ex.yt ? urlYoutube(ex.yt) : ''; }
     else if (!sel.value) { nome.value = ''; if (video && EXERCICIOS.some((x) => video.value === urlYoutube(x.yt))) video.value = ''; }
     else if (outro) { if (EXERCICIOS.some((x) => x.nome === nome.value)) nome.value = ''; if (video && EXERCICIOS.some((x) => video.value === urlYoutube(x.yt))) video.value = ''; nome.focus(); }
-    if (video) video.hidden = !outro;
+    if (video) video.hidden = !(outro || (ex && !ex.yt));
   });
   return h('div', { class: 'ex-campo', style: larg ? `flex:${larg}` : null }, sel, nome);
 }
@@ -6229,48 +6422,134 @@ function listaExerciciosDia(lista) {
   const ok = (lista || []).filter((e) => e.nome);
   if (!ok.length) return null;
   return h('div', { class: 'ex-dia' }, ok.map((e) => {
-    const bib = EXERCICIOS.find((x) => x.nome === e.nome);
+    const bib = EXERCICIOS.find((x) => x.nome === e.nome && x.yt);
+    const yt = idYoutube(e.video);
     const dose = [e.series && `${e.series}×`, e.reps].filter(Boolean).join('');
     return h('div', { class: 'ex-dia-item' },
-      bib ? h('button', { type: 'button', class: 'exec-bt', onclick: () => verExecucao(bib), title: 'Ver a execução' }, icone('play', 10), e.nome)
-        : e.video && seguroHttps(e.video) ? h('a', { class: 'exec-bt', href: seguroHttps(e.video), target: '_blank', rel: 'noopener' }, icone('play', 10), e.nome) : h('strong', { style: 'font-size:13px' }, e.nome),
-      h('span', { class: 'mudo', style: 'font-size:13px' }, [dose, e.carga, e.obs].filter(Boolean).join(' · ')));
+      h('div', { class: 'linha', style: 'gap:8px' },
+        bib ? h('button', { type: 'button', class: 'exec-bt', onclick: () => verExecucao(bib), title: 'Ver a execução' }, icone('play', 10), e.nome)
+          : yt ? h('button', { type: 'button', class: 'exec-bt', onclick: () => verExecucao({ nome: e.nome, yt }), title: 'Ver a execução' }, icone('play', 10), e.nome)
+          : e.video && seguroHttps(e.video) ? h('a', { class: 'exec-bt', href: seguroHttps(e.video), target: '_blank', rel: 'noopener' }, icone('play', 10), e.nome) : h('strong', { style: 'font-size:13px' }, e.nome),
+        h('span', { class: 'mudo', style: 'font-size:13px' }, [dose, e.carga].filter(Boolean).join(' · '))),
+      (e.como_fazer || e.obs) && h('div', { class: 'ex-como' }, e.como_fazer || e.obs),
+      e.adaptacao && h('div', { class: 'ex-como' }, h('strong', null, 'Adaptação: '), e.adaptacao));
   }));
+}
+
+// ── Treino estruturado (052, spec 08/12/2026, item 6) ──────────────────────────────────────────
+// Ordem no app: título → condição (⚠) → Para que serve → Aqueça · Faça · Volte → Se o dia estiver ruim → Depois → Exercícios.
+// O plano B não vai para o relógio nem para a agenda. Semanas antigas continuam com o texto livre (descricao).
+const CAMPOS_TREINO = [['titulo_curto', 'Título curto'], ['condicao', 'Condição'], ['para_que_serve', 'Para que serve'], ['aqueca', 'Aqueça'], ['faca', 'Faça'],
+  ['volte', 'Volte'], ['plano_b', 'Se o dia estiver ruim'], ['depois', 'Depois'], ['mudou', 'Mudou']];
+const FRASE_ZONA = { 1: 'trote solto', 2: 'dá para conversar', 3: 'frases curtas', 4: 'poucas palavras', 5: 'não dá para falar' };
+const temEstrutura = (x) => CAMPOS_TREINO.some(([k]) => (x?.[k] || '').trim());
+const estruturaDe = (x) => Object.fromEntries(CAMPOS_TREINO.map(([k]) => [k, x?.[k] ?? null]));
+// avisos do editor: não bloqueiam, só mostram (plano B, frase fixa da zona, texto longo)
+function avisosTreino(v, tipo, exercicios = []) {
+  const av = [];
+  if (tipo !== 'descanso' && (temEstrutura(v) || v.descricao) && !(v.plano_b || '').trim()) av.push('Sem plano B: escreva o que fazer se o dia estiver ruim.');
+  for (const [k, rot] of [...CAMPOS_TREINO, ['descricao', 'Texto livre'], ['intensidade', 'Intensidade']]) {
+    const t = (v[k] || '').trim(); if (!t) continue;
+    if (t.length > 400) av.push(`"${rot}" tem ${t.length} caracteres. Passou de 400: corte para caber na tela do celular.`);
+    if (k === 'titulo_curto' || k === 'mudou') continue;   // título tem 30 caracteres: a frase da zona vai no Faça
+    const zonas = [...new Set([...t.matchAll(/\bZ\s?([1-5])\b/gi)].map((m) => m[1]))];
+    for (const z of zonas) if (!semAcento(t).includes(semAcento(FRASE_ZONA[z]))) av.push(`"${rot}" cita Z${z} sem a frase fixa: escreva "Z${z} ${FRASE_ZONA[z]}".`);
+  }
+  for (const e of exercicios) if (!EXERCICIOS.some((b) => b.nome === e.nome && b.yt) && !e.video && !(e.como_fazer || '').trim()) av.push(`"${e.nome}" está sem vídeo: escreva em "Como fazer" uma frase de execução.`);
+  return av;
+}
+function blocoTreino(x) {
+  if (!temEstrutura(x)) {
+    const t = [x.descricao, x.volume, x.intensidade].filter(Boolean);
+    return t.length ? h('div', { class: 'mudo pre', style: 'font-size:13px;margin-top:2px' }, t.join(' · ')) : null;
+  }
+  const passo = (rot, txt) => txt && h('div', { class: 'treino-passo' }, h('span', { class: 'treino-rot' }, rot), h('span', { class: 'pre' }, txt));
+  return h('div', { class: 'treino-estr' },
+    [x.volume, x.intensidade].filter(Boolean).length > 0 && h('div', { class: 'mudo', style: 'font-size:13px' }, [x.volume, x.intensidade].filter(Boolean).join(' · ')),
+    x.condicao && h('div', { class: 'treino-cond', role: 'note' }, h('span', { 'aria-hidden': 'true' }, '⚠ '), x.condicao),
+    passo('Para que serve', x.para_que_serve),
+    (x.aqueca || x.faca || x.volte) && h('div', { class: 'treino-passos' }, passo('Aqueça', x.aqueca), passo('Faça', x.faca), passo('Volte', x.volte)),
+    x.plano_b && h('div', { class: 'treino-planob' }, h('strong', null, 'Se o dia estiver ruim: '), h('span', { class: 'pre' }, x.plano_b)),
+    passo('Depois', x.depois),
+    x.mudou && h('div', { class: 'treino-mudou' }, h('strong', null, 'Mudou: '), x.mudou),
+    !x.faca && x.descricao && h('div', { class: 'mudo pre', style: 'font-size:13px' }, x.descricao));
 }
 
 function editarDia(a, x, caixa, aoSalvar) {
   const tipo = h('select', null, h('option', { value: '' }, '—'), opcoes(TIPOS_TREINO).map(([v, l]) => h('option', { value: v }, l))); tipo.value = x.tipo || '';
-  const desc = h('textarea', { rows: 2, placeholder: 'Ex.: 15 min aquecimento + 6×1 km forte / 2 min trote' }); desc.value = x.descricao || '';
-  const vol = h('input', { value: x.volume || '', placeholder: 'Ex.: 10 km ou 45 min' }), int = h('input', { value: x.intensidade || '', placeholder: 'Ex.: Z2, ritmo 5:30' });
+  const vol = h('input', { value: x.volume || '', placeholder: 'Ex.: 10 km ou 45 min' }), int = h('input', { value: x.intensidade || '', placeholder: 'Ex.: Z2 dá para conversar' });
+  const ta = (k, ph, rows = 2) => { const el = h('textarea', { rows, placeholder: ph, 'data-c': k }); el.value = x[k] || ''; return el; };
+  const titulo = h('input', { value: x.titulo_curto || '', maxlength: 30, placeholder: 'Ex.: 6×1 km no Z4', 'data-c': 'titulo_curto' });
+  const c = {
+    titulo_curto: titulo,
+    condicao: ta('condicao', 'Ex.: só se a dor estiver no máximo 2 (de 0 a 10)', 1),
+    para_que_serve: ta('para_que_serve', 'Ex.: acostumar as pernas a correr forte cansadas'),
+    aqueca: ta('aqueca', 'Ex.: 15 min Z1 trote solto + 4 acelerações de 20 s'),
+    faca: ta('faca', 'Ex.: 6×1 km Z4 poucas palavras, 2 min de trote entre eles', 3),
+    volte: ta('volte', 'Ex.: 10 min Z1 trote solto'),
+    plano_b: ta('plano_b', 'Ex.: 40 min Z2 dá para conversar, sem tiros'),
+    depois: ta('depois', 'Ex.: alongue panturrilha e coma em até 1 h'),
+    mudou: h('input', { value: x.mudou || '', placeholder: 'Ex.: tiros de 1 km viraram 800 m por causa da prova de domingo', 'data-c': 'mudou' }),
+  };
+  const desc = h('textarea', { rows: 2, placeholder: 'Texto livre das semanas antigas' }); desc.value = x.descricao || '';
   const box = h('div', { class: 'presc-linhas' });
   const addEx = (v = {}) => {
-    const campos = [['series', 'Séries', 1, 'number'], ['reps', 'Reps ou tempo', 1], ['carga', 'Carga', 1], ['obs', 'Observação', 2]];
+    v = { ...v, como_fazer: v.como_fazer ?? v.obs ?? '' };
+    const campos = [['series', 'Séries', 1, 'number'], ['reps', 'Reps ou tempo', 1], ['carga', 'Carga', 1], ['como_fazer', 'Como fazer (frase de execução)', 3], ['adaptacao', 'Adaptação (opcional: o que muda e por quê)', 3]];
     const row = h('div', { class: 'presc-linha' }, campoExercicio('nome', 'Exercício', 3, v),
       ...campos.map(([k, ph, larg, t]) => { const el = h('input', { placeholder: ph, 'data-k': k, type: t || 'text', style: `flex:${larg}` }); el.value = v[k] ?? ''; return el; }),
-      (() => { const el = h('input', { placeholder: 'Link do vídeo', 'data-k': 'video', type: 'url', style: 'flex:2' }); el.value = v.video ?? ''; el.hidden = !!EXERCICIOS.find((e) => e.nome === v.nome) || !v.nome; return el; })(),
-      h('button', { type: 'button', class: 'icone-bt perigo-ic', 'aria-label': 'Tirar exercício', onclick: () => row.remove() }, icone('x', 16)));
+      (() => { const el = h('input', { placeholder: 'Link do vídeo (opcional)', 'data-k': 'video', type: 'url', style: 'flex:2' }); el.value = v.video ?? ''; el.hidden = !!EXERCICIOS.find((e) => e.nome === v.nome) || !v.nome; return el; })(),
+      h('button', { type: 'button', class: 'icone-bt perigo-ic', 'aria-label': 'Tirar exercício', onclick: () => { row.remove(); mostraAvisos(); } }, icone('x', 16)));
     box.append(row);
     row.querySelector('select.ex-sel')?.dispatchEvent(new Event('change'));
   };
   (x.exercicios?.length ? x.exercicios : []).forEach(addEx);
   const ler = () => [...box.querySelectorAll('.presc-linha')].map((r) => Object.fromEntries([...r.querySelectorAll('[data-k]')].map((el) => [el.dataset.k, el.type === 'number' ? (el.value ? Number(el.value) : null) : el.value.trim()]))).filter((e) => e.nome);
+  const valores = () => ({ ...Object.fromEntries(Object.entries(c).map(([k, el]) => [k, el.value.trim() || null])), descricao: desc.value.trim() || null });
+  const valoresAviso = () => ({ ...valores(), intensidade: int.value.trim() || null });
+  const caixaAvisos = h('div', { class: 'avisos-treino', 'aria-live': 'polite' });
+  const mostraAvisos = () => {
+    const av = avisosTreino(valoresAviso(), tipo.value, ler());
+    poe(limpa(caixaAvisos), av.length ? h('div', { class: 'alerta-box', style: 'font-size:13px' }, h('strong', null, 'Antes de salvar'), h('ul', { class: 'falta-lista' }, av.map((t) => h('li', null, t)))) : null);
+    return av;
+  };
+  const contaTit = h('span', { class: 'mudo', style: 'font-size:12px' });
+  const atualizaTit = () => { contaTit.textContent = `${titulo.value.length}/30`; };
+  titulo.addEventListener('input', atualizaTit); atualizaTit();
   const bt = h('button', { type: 'button', onclick: async () => {
     bt.disabled = true;
     try {
-      const exs = ler().map((e) => { const bib = EXERCICIOS.find((b) => b.nome === e.nome); return bib ? { ...e, video: '' } : e; });
+      const exs = ler().map((e) => { const bib = EXERCICIOS.find((b) => b.nome === e.nome && b.yt); const { obs, ...resto } = e; return bib ? { ...resto, video: '' } : resto; });
       if (exs.some((e) => e.video && !seguroHttps(e.video))) return toast('O link do vídeo precisa começar com https://', true);
-      await q(sb.from('sessoes_treino').update({ tipo: tipo.value || null, descricao: desc.value.trim() || null, volume: vol.value.trim() || null, intensidade: int.value.trim() || null, exercicios: exs }).eq('id', x.id));
+      const v = valores();
+      const av = mostraAvisos();
+      if (av.length && !(await confirma(`${av.length === 1 ? 'Há 1 ponto' : `Há ${av.length} pontos`} do padrão de treino em aberto (veja a lista no editor).`, { titulo: 'Salvar mesmo assim?', ok: 'Salvar assim', cancelar: 'Voltar e ajustar' }))) return;
+      if (!(await liberaTextoAtleta(...Object.values(v), ...exs.flatMap((e) => [e.como_fazer, e.adaptacao])))) return;
+      await q(sb.from('sessoes_treino').update({ tipo: tipo.value || null, volume: vol.value.trim() || null, intensidade: int.value.trim() || null, exercicios: exs, ...v }).eq('id', x.id));
       toast('Dia salvo.'); aoSalvar();
     } finally { bt.disabled = false; }
   } }, 'Salvar o dia');
   const dt = new Date(x.data + 'T12:00:00');
-  poe(limpa(caixa), h('div', { class: 'card novo-rel editar-dia' },
+  const campo = (rot, el, extra) => h('label', { class: 'campo-treino' }, h('span', { class: 'linha entre' }, rot, extra || null), el);
+  const form = h('div', { class: 'card novo-rel editar-dia' },
     h('h2', null, `Editar ${DIAS[(dt.getDay() + 6) % 7].toLowerCase()}, ${fmtCurta(x.data)}`),
     h('div', { class: 'grade' }, h('label', null, 'Tipo', tipo), h('label', null, 'Volume', vol), h('label', null, 'Intensidade', int)),
-    h('label', { style: 'display:block;margin-top:10px' }, 'Treino', desc),
-    h('h4', null, 'Exercícios'), h('p', { class: 'mudo', style: 'font-size:13px' }, 'Escolha na lista e o vídeo de execução vai junto. Não está na lista? Escolha "Outro" e escreva o nome e, se quiser, o link.'),
+    campo('Título curto (até 30)', titulo, contaTit),
+    campo('Condição (aparece em destaque com ⚠)', c.condicao),
+    campo('Para que serve', c.para_que_serve),
+    h('div', { class: 'grade tres-col' }, campo('Aqueça', c.aqueca), campo('Faça', c.faca), campo('Volte', c.volte)),
+    campo('Se o dia estiver ruim (plano B: fica no app, não vai para o relógio)', c.plano_b),
+    campo('Depois', c.depois),
+    campo('Mudou (quando houver ajuste)', c.mudou),
+    h('p', { class: 'ajuda' }, 'Zona sempre com a frase fixa: Z1 trote solto · Z2 dá para conversar · Z3 frases curtas · Z4 poucas palavras · Z5 não dá para falar. Até 400 caracteres por campo.'),
+    h('details', { class: 'guia', open: !!x.descricao && !x.faca }, h('summary', null, 'Texto livre (semanas antigas)'), desc),
+    h('h4', null, 'Exercícios'), h('p', { class: 'mudo', style: 'font-size:13px' }, 'Escolha na lista: com vídeo, o ▶ aparece para o atleta. Não está na lista? "Outro": escreva o nome e uma frase de execução em "Como fazer"; o link é opcional.'),
     box, h('button', { type: 'button', class: 'leve mini', onclick: () => addEx() }, '+ exercício'),
-    h('div', { class: 'acoes' }, bt, h('button', { type: 'button', class: 'leve', onclick: () => limpa(caixa) }, 'Cancelar'))));
+    caixaAvisos,
+    h('div', { class: 'acoes' }, bt, h('button', { type: 'button', class: 'leve', onclick: () => limpa(caixa) }, 'Cancelar')));
+  form.addEventListener('input', mostraAvisos); form.addEventListener('change', mostraAvisos);
+  poe(limpa(caixa), form);
+  mostraAvisos();
   caixa.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
 }
 
@@ -6336,10 +6615,11 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
       const cxDia = podeLancar ? h('div', { class: 'editar-dia-box' }) : null;
       const linhaDia = h('div', { class: 'item rel-item sessao' },
         h('span', { class: 'data' }, h('b', null, String(dt.getDate()).padStart(2, '0')), DIAS[(dt.getDay() + 6) % 7].toLowerCase()),
-        h('div', { class: 'item-txt' }, h('strong', null, TIPOS_TREINO[x.tipo] || x.tipo || 'Treino'),
-          [x.descricao, x.volume, x.intensidade].filter(Boolean).length > 0 && h('div', { class: 'mudo pre', style: 'font-size:13px;margin-top:2px' }, [x.descricao, x.volume, x.intensidade].filter(Boolean).join(' · ')),
+        h('div', { class: 'item-txt' }, h('strong', null, x.titulo_curto || TIPOS_TREINO[x.tipo] || x.tipo || 'Treino'),
+          x.titulo_curto && x.tipo && h('span', { class: 'mudo', style: 'font-size:12px;margin-left:6px' }, TIPOS_TREINO[x.tipo] || x.tipo),
+          blocoTreino(x),
           x.tipo !== 'descanso' && listaExerciciosDia(x.exercicios),
-          x.tipo !== 'descanso' && botoesExecucao(x.descricao),
+          x.tipo !== 'descanso' && botoesExecucao([x.descricao, x.aqueca, x.faca, x.volte].filter(Boolean).join('\n')),
           podeLancar && h('button', { type: 'button', class: 'link-bt', style: 'margin-top:6px', onclick: () => editarDia(a, x, cxDia, recarregar) }, 'Editar dia'),
           !ehDono && x.comentario_atleta && h('div', { style: 'font-size:14px;margin-top:6px' }, x.adaptado ? h('strong', null, 'O que fez: ') : x.feito === false ? h('strong', null, 'Justificativa: ') : null, x.adaptado || x.feito === false ? x.comentario_atleta : `"${x.comentario_atleta}"`),
           intervalsOAuth() && a.intervals_conectado_em && h('div', { class: 'atv-slot', 'data-data': x.data })),
@@ -6377,6 +6657,7 @@ function formSemana(a, onde, sem, sessoes, aoSalvar) {
         const x = ss.find((y) => y.data === somaDias(ant.inicio, l.i));
         l.tipo.value = x?.tipo || ''; l.tipo.dispatchEvent(new Event('change'));
         l.desc.value = x?.descricao || ''; l.vol.value = x?.volume || ''; l.int.value = x?.intensidade || '';
+        l.estr = x ? estruturaDe(x) : null; l.exercicios = x?.exercicios || [];
       }
       if (ant.observacoes && !obs.value.trim()) obs.value = ant.observacoes;
       if (ant.prescrito_por && !prescritoPor.value.trim()) prescritoPor.value = ant.prescrito_por;
@@ -6395,7 +6676,7 @@ function formSemana(a, onde, sem, sessoes, aoSalvar) {
     h('div', { class: 'rolar', style: 'margin-top:1rem' }, h('table', { class: 'tabela' },
       h('thead', null, h('tr', null, ['Dia', 'Tipo', 'Treino', 'Volume', 'Intensidade'].map((t) => h('th', null, t)))),
       h('tbody', null, linhas.map((l) => h('tr', null, h('td', null, h('strong', null, l.d)), h('td', null, l.tipo), h('td', { style: 'min-width:240px' }, l.desc), h('td', null, l.vol), h('td', null, l.int)))))),
-    h('p', { class: 'ajuda', style: 'margin-top:8px' }, `Escreva o nome do exercício (ex.: agachamento búlgaro, stiff unilateral, prancha lateral) e o atleta vê o vídeo de execução ao lado. Com vídeo: ${EXERCICIOS.map((x) => x.nome.toLowerCase()).join(', ')}.`),
+    h('p', { class: 'ajuda', style: 'margin-top:8px' }, `Escreva o nome do exercício (ex.: agachamento búlgaro, stiff unilateral, prancha lateral) e o atleta vê o vídeo de execução ao lado. Com vídeo: ${EXERCICIOS.filter((x) => x.yt).map((x) => x.nome.toLowerCase()).join(', ')}.`),
     h('div', { class: 'acoes' }, bt, h('button', { type: 'button', class: 'leve', onclick: aoSalvar }, 'Cancelar'),
       sem && h('button', { type: 'button', class: 'perigo', onclick: async () => { if (!await confirma('Apagar esta semana?')) return; await q(sb.from('semanas_treino').delete().eq('id', sem.id)); aoSalvar(); } }, 'Apagar semana')));
   f.addEventListener('submit', async (e) => {
@@ -6403,6 +6684,7 @@ function formSemana(a, onde, sem, sessoes, aoSalvar) {
     try {
       const ini = segundaDe(inicio.value);
       if (link.value && !seguroHttps(link.value)) return toast('O link precisa começar com https://', true);
+      if (!(await liberaTextoAtleta(obs.value, ...linhas.map((l) => l.desc.value)))) return;
       let caminho = sem?.caminho || null;
       if (arquivo.files[0]) { const c = await enviarArquivo(`${a.id}/treino`, arquivo.files[0]); if (!c) return; caminho = c; }
       const dados = { atleta_id: a.id, inicio: ini, observacoes: obs.value.trim() || null, link: link.value.trim() || null, caminho,
@@ -6412,7 +6694,8 @@ function formSemana(a, onde, sem, sessoes, aoSalvar) {
       const novas = linhas.filter((l) => l.tipo.value || l.desc.value.trim()).map((l) => {
         const data = somaDias(ini, l.i); const antes = sessoes.find((x) => x.data === data);   // preserva o que o atleta já marcou
         return { semana_id: salvo.id, atleta_id: a.id, data, tipo: l.tipo.value || null, descricao: l.desc.value.trim() || null, volume: l.vol.value.trim() || null, intensidade: l.int.value.trim() || null,
-          feito: antes?.feito ?? null, adaptado: antes?.adaptado ?? false, comentario_atleta: antes?.comentario_atleta ?? null, exercicios: antes?.exercicios || [] };
+          feito: antes?.feito ?? null, adaptado: antes?.adaptado ?? false, comentario_atleta: antes?.comentario_atleta ?? null, exercicios: antes?.exercicios || l.exercicios || [],
+          ...estruturaDe(antes || l.estr) };   // treino estruturado (052) continua; vem da semana copiada quando é semana nova
       });
       if (novas.length) await q(sb.from('sessoes_treino').insert(novas));
       toast('Semana salva.'); aoSalvar(salvo);
@@ -6602,6 +6885,34 @@ function cartaoMarcasAdmin(a) {
 }
 
 // ---- Atleta: editar o próprio perfil
+// ── "Seu perfil" do atleta (spec 08/12/2026, itens 1 e 5): leitura corrida, índice no topo, seções abertas em sequência.
+// Sem números e sem Eneagrama. No fim, a história no esporte (sem o "por que importa", que é só da equipe).
+async function atletaSeuPerfil(a, corpo) {
+  const [pa, hist] = await Promise.all([
+    q(sb.from('perfil_atleta').select('*').eq('atleta_id', a.id).maybeSingle()),
+    sb.rpc('minha_historia').then(({ data }) => data || null),
+  ]);
+  const secoes = PERFIL_SECOES.filter(([k]) => (pa?.[k] || '').trim()).map(([k, t]) => ({ id: 'sp-' + k, t, corpo: mdLeve(pa[k]) }));
+  const lista = (txt) => (txt || '').split('\n').map((l) => l.replace(/^\s*([-•*]|\d+[.)])\s*/, '').trim()).filter(Boolean);
+  if (pa?.perguntas_pre || pa?.perguntas_pos) secoes.push({ id: 'sp-perguntas', t: 'Perguntas de antes e depois', corpo: h('div', { class: 'md' },
+    lista(pa.perguntas_pre).length > 0 && [h('p', null, h('strong', null, 'Antes da prova')), h('ul', { class: 'md-lista' }, lista(pa.perguntas_pre).map((x) => h('li', null, x)))],
+    lista(pa.perguntas_pos).length > 0 && [h('p', null, h('strong', null, 'Depois da prova')), h('ul', { class: 'md-lista' }, lista(pa.perguntas_pos).map((x) => h('li', null, x)))]) });
+  const marcos = hist?.marcos || [];
+  if ((hist?.resumo || '').trim() || marcos.length) secoes.push({ id: 'sp-historia', t: 'Sua história no esporte', corpo: h('div', { class: 'md' },
+    (hist.resumo || '').trim() && mdLeve(hist.resumo),
+    marcos.length > 0 && h('div', { class: 'linha-tempo' }, marcos.map((m) => h('div', { class: 'lt-item' },
+      h('div', { class: 'lt-quando' }, m.quando || (m.tipo === 'fase' ? 'Fase' : '')),
+      h('div', null, h('strong', null, m.titulo), m.descricao && h('div', { class: 'pre mudo', style: 'margin-top:2px' }, m.descricao)))))) });
+  if (!secoes.length) return poe(limpa(corpo), h('div', { class: 'card' }, vazio('A Daiane ainda está escrevendo o seu perfil. Ele aparece aqui depois da entrevista.')));
+  const vai = (id) => (ev) => { ev.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  poe(limpa(corpo), h('article', { class: 'seu-perfil' },
+    h('p', { class: 'mudo sp-intro' }, 'A leitura que a Daiane fez de você a partir da entrevista. Leia com calma, na ordem. Ela serve para você e a equipe trabalharem a seu favor.'),
+    h('nav', { class: 'sp-indice', 'aria-label': 'Índice do seu perfil' }, h('div', { class: 'brief-rot' }, 'Neste perfil'),
+      h('ol', null, secoes.map((x) => h('li', null, h('a', { href: '#' + x.id, onclick: vai(x.id) }, x.t))))),
+    secoes.map((x) => h('section', { class: 'sp-secao', id: x.id }, h('h2', null, x.t), x.corpo)),
+    h('p', { class: 'mudo sp-fim' }, 'Algo aqui não parece com você? Fale com a Daiane: o perfil é revisto ao longo da temporada.')));
+}
+
 async function atletaMeuPerfil(a, corpo) {
   const campos = [
     { k: 'nome', label: 'Nome completo', req: true },
@@ -6652,9 +6963,11 @@ async function atletaMeuPerfil(a, corpo) {
   addEventListener('pagehide', () => { if (espera) salvaJa(); }, { once: true });
   anexaSeletorProvas(fp);
   const pa = await q(sb.from('perfil_atleta').select('*').eq('atleta_id', a.id).maybeSingle());
-  const itens = [['motivacao', 'Motivação central'], ['tendencia_pressao', 'Tendência automática sob pressão'], ['recurso', 'Recurso mais elevado'], ['padrao_atencao', 'Padrão de atenção'], ['reacao_sobrecarga', 'Como tende a reagir sob sobrecarga'], ['sinal_abertura', 'Sinal de que está se abrindo']].filter(([k]) => pa?.[k]);
-  const ficha = itens.length ? h('div', { class: 'card' }, h('h2', null, 'Ficha rápida do seu perfil'),
-    h('div', { class: 'ficha-rapida' }, itens.map(([k, l]) => h('div', null, h('div', { class: 'mudo', style: 'font-size:13px;font-weight:500;margin-bottom:4px' }, l), h('div', { class: 'pre' }, pa[k]))))) : null;
+  // A Ficha rápida virou a tela "Seu perfil" (spec 08/12/2026): aqui fica só o atalho.
+  const ficha = h('div', { class: 'card' }, h('h2', null, 'Seu perfil'),
+    perfilTemTexto(pa)
+      ? [h('p', { class: 'mudo' }, 'A leitura que a Daiane escreveu sobre você: o que te move, onde você se sabota, como você treina e corre melhor.'), h('a', { class: 'botao', href: '#/eu/seuperfil' }, 'Ler meu perfil completo')]
+      : h('p', { class: 'mudo' }, 'A Daiane ainda está escrevendo o seu perfil. Ele aparece aqui depois da entrevista.'));
   poe(limpa(corpo), h('div', { class: 'card' }, blocoFoto()), ficha, h('div', { class: 'card' }, h('h2', null, 'Meu perfil'),
     h('p', { class: 'mudo' }, 'Mudou alguma coisa? É só editar: cada alteração é salva sozinha e a Daiane é avisada. Plano e serviços são ajustados com ela.'), estado, fp));
 }

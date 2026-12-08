@@ -55,7 +55,7 @@ Deno.serve(async (req) => {
     admin.from('atletas').select('nome').eq('id', id).maybeSingle(),
     admin.from('provas').select('*').eq('atleta_id', id).gte('data', desde),
     admin.from('inscricoes').select('evento_id,status').eq('atleta_id', id),
-    admin.from('sessoes_treino').select('id,data,tipo,descricao,volume,intensidade').eq('atleta_id', id).gte('data', desde),
+    admin.from('sessoes_treino').select('id,data,tipo,descricao,volume,intensidade,titulo_curto,faca').eq('atleta_id', id).gte('data', desde),
   ]);
   const ids = (insc || []).filter((i: any) => i.status !== 'cancelado').map((i: any) => i.evento_id);
   const { data: eventos } = ids.length ? await admin.from('eventos').select('*').in('id', ids).gte('data', desde) : { data: [] };
@@ -65,7 +65,9 @@ Deno.serve(async (req) => {
       desc: [funcaoDe(p) && FUNCOES[funcaoDe(p)], km(p.distancia_km), p.altimetria_m && `${p.altimetria_m} m D+`].filter(Boolean).join(' · ') })),
     ...(eventos || []).map((e: any) => ({ uid: 'coletivo-' + e.id, data: e.data, hora: e.hora ? String(e.hora).slice(0, 5) : null, titulo: `Coletivo Aprumo: ${e.titulo}`, local: e.local, desc: [e.tema, kmAlt(e)].filter(Boolean).join(' · ') })),
     ...(sess || []).filter((x: any) => x.tipo !== 'descanso').map((x: any) => ({ uid: 'treino-' + x.id, data: x.data,
-      titulo: `Treino: ${(TIPOS[x.tipo] || x.tipo || 'treino').toLowerCase()}${x.volume ? ' ' + x.volume : ''}`, desc: [x.descricao, x.intensidade].filter(Boolean).join(' · ') })),
+            // treino estruturado (052): título curto e o "Faça"; o plano B fica só no app
+      titulo: x.titulo_curto ? `Treino: ${x.titulo_curto}` : `Treino: ${(TIPOS[x.tipo] || x.tipo || 'treino').toLowerCase()}${x.volume ? ' ' + x.volume : ''}`,
+      desc: (x.faca ? [x.faca, x.intensidade] : [x.descricao, x.intensidade]).filter(Boolean).join(' · ') })),
   ];
   const primeiro = String(atl?.nome || '').split(' ')[0];
   return new Response(ics(primeiro ? `Aprumo · ${primeiro}` : 'Aprumo', lista), {
