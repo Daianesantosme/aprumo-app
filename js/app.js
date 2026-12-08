@@ -2533,6 +2533,13 @@ const PERFIL_SECOES = [
   ['sinal_abertura', 'Como você melhora como atleta'],
 ];
 const PERFIL_MIN = 700;
+// os mesmos títulos em terceira pessoa, para a equipe (ela/ele pelo sexo do cadastro)
+function secoesTerceira(sexo) {
+  const f = sexo === 'F', ele = f ? 'ela' : 'ele', Ele = f ? 'Ela' : 'Ele', dele = f ? 'dela' : 'dele', o = f ? 'a' : 'o';
+  return { quem_voce_e: `Quem ${ele} é`, motivacao: `O que ${o} move`, recurso: `A maior força ${dele}`, forcas_esporte: `As forças ${dele} no esporte`,
+    pontos_cegos: `Onde ${ele} se sabota`, tendencia_pressao: 'Quando aperta', reacao_sobrecarga: 'No limite', padrao_atencao: `Onde a atenção ${dele} escapa`,
+    como_treina_melhor: `Como ${ele} treina melhor`, voce_na_prova: `${Ele} na prova`, voce_temporada: `${Ele} e a temporada`, sinal_abertura: `Como ${ele} melhora como atleta` };
+}
 const perfilTemTexto = (pa) => !!pa && (PERFIL_SECOES.some(([k]) => (pa[k] || '').trim()) || !!(pa.perguntas_pre || pa.perguntas_pos));
 
 // markdown simples e seguro (sem innerHTML): **negrito**, listas com "-", "•" ou "1." e parágrafos
@@ -3769,9 +3776,9 @@ async function profAtleta(id, aba) {
   ]);
   // o perfil de personalidade que o atleta lê ("Seu perfil"), aberto também para a equipe, logo abaixo da ficha técnica
   const perfilDoAtleta = perfilTemTexto(paAt) && h('details', { class: 'guia', style: 'margin-top:12px' },
-    h('summary', null, 'Perfil de personalidade do atleta'),
-    h('p', { class: 'mudo', style: 'font-size:13px' }, 'O mesmo texto que o atleta lê em "Seu perfil". Use para conversar na mesma língua.'),
-    h('div', { class: 'texto-leitura' }, PERFIL_SECOES.filter(([k]) => (paAt[k] || '').trim()).map(([k, t]) => h('div', { style: 'margin-bottom:14px' }, h('div', { class: 'brief-rot' }, t), mdLeve(paAt[k])))));
+    h('summary', null, a.sexo === 'F' ? 'Perfil de personalidade da atleta' : 'Perfil de personalidade do atleta'),
+    h('p', { class: 'mudo', style: 'font-size:13px' }, `O texto que ${a.sexo === 'F' ? 'a atleta' : 'o atleta'} lê em "Seu perfil", escrito para ${a.sexo === 'F' ? 'ela' : 'ele'} (por isso o "você"). Use para conversar na mesma língua.`),
+    h('div', { class: 'texto-leitura' }, PERFIL_SECOES.filter(([k]) => (paAt[k] || '').trim()).map(([k]) => h('div', { style: 'margin-bottom:14px' }, h('div', { class: 'brief-rot' }, secoesTerceira(a.sexo)[k]), mdLeve(paAt[k])))));
   const fichaPdf = await cartaoPdf(a, 'ficha_tecnica', 'A leitura completa da atleta para a equipe, em PDF.');
   const provasF = await q(sb.from('provas').select('nome,data,prioridade,funcao,distancia_km').eq('atleta_id', a.id).gte('data', hoje()).order('data'));
   const alvo = provasF.find((p) => funcaoDe(p) === 'alvo'), prox = provasF[0];
