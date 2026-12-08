@@ -2595,6 +2595,9 @@ function calculaCompletude({ pa, pe, provas = [], briefings = [], areas = [] }) 
     const n = (pa?.[k] || '').trim().length;
     itens.push({ grupo: 'Seu perfil (atleta)', rot, ok: n >= PERFIL_MIN, det: !n ? 'vazio' : n < PERFIL_MIN ? `${n} de ${PERFIL_MIN} caracteres` : '' });
   }
+  const terc = pe?.perfil_terceira || {};
+  const faltaTerc = PERFIL_SECOES.filter(([k]) => (pa?.[k] || '').trim() && !(terc[k] || '').trim()).length;
+  itens.push({ grupo: 'Perfil para a equipe', rot: 'Seu perfil em terceira pessoa', ok: perfilTemTexto(pa) && !faltaTerc, det: faltaTerc ? `${faltaTerc} seç${faltaTerc === 1 ? 'ão' : 'ões'} sem versão da equipe` : 'vazio' });
   itens.push({ grupo: 'Seu perfil (atleta)', rot: 'Perguntas de antes e depois', ok: !!(pa?.perguntas_pre && pa?.perguntas_pos), det: pa?.perguntas_pre || pa?.perguntas_pos ? 'falta antes ou depois' : 'vazio' });
   for (const [k, rot] of PE_COMPLETUDE) {
     const v = (pe?.[k] || '').trim();
@@ -2693,6 +2696,16 @@ async function adminDiagnostico(a, corpo) {
     await q(sb.from('perfil_atleta').upsert({ atleta_id: a.id, ...v }, { onConflict: 'atleta_id' })); toast('Seu perfil publicado para o atleta.');
   }, 'Publicar para o atleta');
   PERFIL_SECOES.forEach(([k]) => contadorTexto(fPerfil.elements[k]));
+  // versão em terceira pessoa para a equipe: mesmas seções, "ela/ele" no lugar de "você"
+  const peT = await q(sb.from('perfil_equipe').select('perfil_terceira').eq('atleta_id', a.id).maybeSingle());
+  const t3 = secoesTerceira(a.sexo);
+  const fTerc = formulario(PERFIL_SECOES.map(([k]) => ({ k, label: t3[k], tipo: 'textarea', linhas: 5 })), peT?.perfil_terceira || {}, async (v) => {
+    if (!(await liberaTextoEquipe(...Object.values(v).filter((x) => typeof x === 'string')))) return;
+    const mapa = Object.fromEntries(Object.entries(v).filter(([, x]) => x));
+    await q(sb.from('perfil_equipe').upsert({ atleta_id: a.id, perfil_terceira: mapa }, { onConflict: 'atleta_id' })); toast('Versão da equipe salva.');
+  }, 'Salvar versão da equipe');
+  const paraEquipe = h('div', { class: 'card' }, h('h2', null, 'Seu perfil · versão para a equipe'),
+    h('p', { class: 'mudo' }, `O mesmo conteúdo, em terceira pessoa ("${a.sexo === 'F' ? 'ela' : 'ele'}"), para os profissionais vinculados. Aparece na Visão geral deles, abaixo da ficha técnica. O atleta não vê esta versão.`), fTerc);
   const paraAtleta = h('div', { class: 'card' }, h('h2', null, 'Seu perfil (o atleta lê no app)'),
     h('p', { class: 'mudo' }, 'Aparece na tela "Seu perfil" do atleta, em texto corrido, nesta ordem. Aceita **negrito** e listas com "-". Mínimo de 700 caracteres por seção. Só descrição do comportamento: sem tipo, número ou termos do Eneagrama. As perguntas também aparecem em Provas.'),
     fPerfil);
@@ -2729,7 +2742,7 @@ async function adminDiagnostico(a, corpo) {
       await q(sb.from('diagnosticos').upsert({ atleta_id: a.id, ...v }, { onConflict: 'atleta_id' }));
       toast('Perfil salvo.');
     }, 'Salvar perfil')));
-  poe(corpo, slotDiag, paraAtleta, await cartaoMatriz(a, d));
+  poe(corpo, slotDiag, paraAtleta, paraEquipe, await cartaoMatriz(a, d));
 }
 
 async function adminEquipe() {
@@ -3769,16 +3782,16 @@ async function profAtleta(id, aba) {
   if (aba === 'perfil') return adminDiagnostico(a, corpo);
   if (aba === 'documentos') return secaoDocumentos(a, corpo, { podeEnviar: true, admin: false });
   if (aba === 'checkins') return secaoCheckins(a, corpo, false);
-  const [bs, pe, paAt] = await Promise.all([
+  const [bs, pe] = await Promise.all([
     q(sb.from('briefings').select('*').eq('atleta_id', a.id).in('area', minhasAreas())),
     q(sb.from('perfil_equipe').select('*').eq('atleta_id', a.id).maybeSingle()),
-    q(sb.from('perfil_atleta').select('*').eq('atleta_id', a.id).maybeSingle()),
   ]);
-  // o perfil de personalidade que o atleta lê ("Seu perfil"), aberto também para a equipe, logo abaixo da ficha técnica
-  const perfilDoAtleta = perfilTemTexto(paAt) && h('details', { class: 'guia', style: 'margin-top:12px' },
+  // o perfil de personalidade do atleta, na versão em terceira pessoa escrita para a equipe, logo abaixo da ficha técnica
+  const terc = pe?.perfil_terceira || {};
+  const perfilDoAtleta = PERFIL_SECOES.some(([k]) => (terc[k] || '').trim()) && h('details', { class: 'guia', style: 'margin-top:12px' },
     h('summary', null, a.sexo === 'F' ? 'Perfil de personalidade da atleta' : 'Perfil de personalidade do atleta'),
-    h('p', { class: 'mudo', style: 'font-size:13px' }, `O texto que ${a.sexo === 'F' ? 'a atleta' : 'o atleta'} lê em "Seu perfil", escrito para ${a.sexo === 'F' ? 'ela' : 'ele'} (por isso o "você"). Use para conversar na mesma língua.`),
-    h('div', { class: 'texto-leitura' }, PERFIL_SECOES.filter(([k]) => (paAt[k] || '').trim()).map(([k]) => h('div', { style: 'margin-bottom:14px' }, h('div', { class: 'brief-rot' }, secoesTerceira(a.sexo)[k]), mdLeve(paAt[k])))));
+    h('p', { class: 'mudo', style: 'font-size:13px' }, `A mesma leitura que ${a.sexo === 'F' ? 'a atleta' : 'o atleta'} tem em "Seu perfil", escrita para a equipe. Use para conversar na mesma língua.`),
+    h('div', { class: 'texto-leitura' }, PERFIL_SECOES.filter(([k]) => (terc[k] || '').trim()).map(([k]) => h('div', { style: 'margin-bottom:14px' }, h('div', { class: 'brief-rot' }, secoesTerceira(a.sexo)[k]), mdLeve(terc[k])))));
   const fichaPdf = await cartaoPdf(a, 'ficha_tecnica', 'A leitura completa da atleta para a equipe, em PDF.');
   const provasF = await q(sb.from('provas').select('nome,data,prioridade,funcao,distancia_km').eq('atleta_id', a.id).gte('data', hoje()).order('data'));
   const alvo = provasF.find((p) => funcaoDe(p) === 'alvo'), prox = provasF[0];

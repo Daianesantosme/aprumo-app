@@ -10,7 +10,7 @@ set role authenticated; set request.jwt.claim.sub = :adm;
 insert into atleta_produtos(atleta_id,produto_id) select a.id,p.id from atletas a, produtos p where p.nome='Piloto pro bono';
 insert into vinculos(atleta_id,profissional_id,area) select id,:tre::uuid,'treino' from atletas;
 insert into perfil_atleta(atleta_id,quem_voce_e,voce_na_prova) select id,'Quem é','Na prova' from atletas;
-insert into perfil_equipe(atleta_id,por_fase,padrao_adesao) select id,'F1: base','faz_mais' from atletas;
+insert into perfil_equipe(atleta_id,por_fase,padrao_adesao,perfil_terceira) select id,'F1: base','faz_mais','{"quem_voce_e":"Ela entra inteira"}' from atletas;
 insert into diagnosticos(atleta_id,matriz_temporada) select id,'[{"fase":"F1","risco":"x","como_aparece":"y","conduta":"z"}]' from atletas;
 insert into historia_atleta(atleta_id,resumo,importancia) select id,'Resumo','segredo' from atletas;
 insert into historia_marcos(atleta_id,titulo,descricao,importancia,impacto) select id,'Maratona','quebrou','segredo da equipe','negativo' from atletas;
@@ -20,7 +20,8 @@ insert into semanas_treino(atleta_id,inicio) select id,'2026-12-07' from atletas
 insert into sessoes_treino(semana_id,atleta_id,data,tipo,descricao,observacao) select s.id,s.atleta_id,'2026-12-08','intervalado','15 min leve + 6 x 1 km + 10 min leve','Se a dor passar de 2, troque por 40 min leves' from semanas_treino s;
 select 'treinador vê por_fase e adesão', por_fase, padrao_adesao from perfil_equipe;
 select 'treinador não vê matriz', count(*) from diagnosticos;
-select 'treinador lê o perfil do atleta', quem_voce_e from perfil_atleta;
+select 'treinador lê o perfil em terceira pessoa', perfil_terceira->>'quem_voce_e' from perfil_equipe;
+select 'treinador não lê o texto do atleta', count(*) from perfil_atleta;
 reset role;
 set role authenticated; set request.jwt.claim.sub = :at1;
 select 'atleta lê perfil', quem_voce_e, voce_na_prova from perfil_atleta;
