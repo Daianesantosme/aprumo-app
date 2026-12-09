@@ -1,6 +1,7 @@
 -- 055: permissão individual "vê o Eneagrama" (pedido da Daiane em 09/12/2026).
 -- Um profissional marcado com ve_eneagrama lê, só leitura, o diagnóstico de Eneagrama (tipo, asa, subtipo,
--- nível, eixos) e as respostas dos questionários dos atletas a que está vinculado. Não edita nada.
+-- nível, eixos, notas internas e matriz: o diagnóstico inteiro, por decisão da Daiane em 09/12/2026) e as respostas dos
+-- questionários dos atletas a que está vinculado. Não edita nada.
 -- Quem recebe a permissão é definido pela admin no banco (update perfis set ve_eneagrama = true ...);
 -- nenhum nome fica neste arquivo.
 

@@ -2751,22 +2751,33 @@ async function cartaoMatriz(a, d) {
     h('div', { class: 'acoes' }, bt));
 }
 
-// Leitura do Eneagrama para profissional com permissão individual (055): só leitura, sem notas internas.
+// Leitura do Eneagrama para profissional com permissão individual (055): só leitura, o diagnóstico inteiro,
+// inclusive notas internas e matriz da temporada (decisão da Daiane, 09/12/2026, para o Linaldo).
 async function leituraEneagrama(a, corpo) {
-  const d = await q(sb.from('diagnosticos').select('tipo,asa,subtipo,nivel,contratipo,sabotadores,eixo_prova,eixo_treino,eixo_vinculo,eixo_risco,data_entrevista').eq('atleta_id', a.id).maybeSingle());
+  const d = await q(sb.from('diagnosticos').select('*').eq('atleta_id', a.id).maybeSingle());
   const info = (rot, val) => val && h('div', { style: 'margin-bottom:.8rem' }, h('div', { class: 'brief-rot' }, rot), h('div', { class: 'pre' }, val));
+  const datas = d && [['Entrevista', d.data_entrevista], ['Início da auto-observação', d.auto_observacao_inicio], ['Devolutiva', d.devolutiva_data]].filter(([, v]) => v);
+  const matriz = (Array.isArray(d?.matriz_temporada) ? d.matriz_temporada : []).filter((x) => x.periodo || x.risco || x.como_aparece || x.conduta);
   const cardQ = await cartaoQuestionarios(a, null, { leitura: true });
   poe(limpa(corpo),
     h('div', { class: 'card' }, h('h2', null, 'Perfil de Eneagrama'),
-      h('p', { class: 'mudo', style: 'margin:0 0 12px' }, 'Acesso de leitura liberado pela Daiane. Uso interno da equipe: não compartilhe tipo, asa ou subtipo com o atleta.'),
+      h('p', { class: 'mudo', style: 'margin:0 0 12px' }, 'Acesso de leitura liberado pela Daiane. Uso interno: não compartilhe tipo, asa, subtipo nem as notas com o atleta.'),
       d ? h('div', null,
         h('div', { class: 'linha', style: 'gap:8px;flex-wrap:wrap;margin-bottom:12px' },
           d.tipo && h('span', { class: 'chip' }, 'Tipo: ' + d.tipo), d.asa && h('span', { class: 'chip' }, 'Asa: ' + d.asa),
           d.subtipo && h('span', { class: 'chip' }, 'Subtipo: ' + d.subtipo + (d.contratipo ? ' (contratipo)' : '')), d.nivel && h('span', { class: 'chip' }, 'Nível: ' + d.nivel)),
-        info('Na prova e sob fadiga', d.eixo_prova), info('Relação com o treino', d.eixo_treino), info('Vínculo, comparação e treinador', d.eixo_vinculo),
-        info('Risco de lesão e esgotamento', d.eixo_risco), info('Sabotadores', d.sabotadores),
-        d.data_entrevista && h('p', { class: 'mudo', style: 'font-size:13px' }, 'Entrevista em ' + fmtData(d.data_entrevista)))
+        datas.length > 0 && h('p', { class: 'mudo', style: 'font-size:13px' }, datas.map(([r, v]) => `${r}: ${fmtData(v)}`).join(' · ')),
+        info('Investigando a Personalidade — resultado', d.investigando), info('Riso-Hudson (Grupos I e II)', d.riso_hudson),
+        info('Hipóteses', d.hipoteses),
+        info('Comportamento em prova e sob fadiga', d.eixo_prova), info('Relação com o treino', d.eixo_treino), info('Ego, comparação e vínculo com o treinador', d.eixo_vinculo),
+        info('Risco de lesão e esgotamento', d.eixo_risco), info('Adesão a nutrição e prevenção', d.eixo_adesao),
+        info('Forças e recursos naturais', d.forcas), info('Estilo de comunicação com treinador e equipe', d.comunicacao), info('Padrão de tomada de decisão', d.decisao),
+        info('Sabotadores e padrões de risco', d.sabotadores), info('Notas internas', d.notas_internas))
         : vazio('A Daiane ainda não registrou o perfil de Eneagrama deste atleta.')),
+    matriz.length > 0 && h('div', { class: 'card' }, h('h2', null, 'Matriz da temporada'),
+      h('div', { class: 'rolar' }, h('table', { class: 'tabela' },
+        h('thead', null, h('tr', null, ['Fase', 'Período', 'Risco', 'Como aparece', 'Conduta'].map((t) => h('th', null, t)))),
+        h('tbody', null, matriz.map((x) => h('tr', null, h('td', null, h('strong', null, x.fase)), h('td', null, x.periodo || ''), h('td', { class: 'pre' }, x.risco || ''), h('td', { class: 'pre' }, x.como_aparece || ''), h('td', { class: 'pre' }, x.conduta || ''))))))),
     cardQ);
 }
 
