@@ -3834,7 +3834,7 @@ async function profAtleta(id, aba) {
   if (aba === 'prescricoes') return secaoPrescricoes(a, corpo);
   if (aba === 'alimentacao') return secaoPrescricoes(a, corpo, 'nutri');
   if (aba === 'exercicios') return secaoPrescricoes(a, corpo, 'fisio');
-  if (aba === 'avaliacao') return secaoAvaliacoes(a, corpo, minhasAreas().some((x) => ['nutri', 'treino'].includes(x)));
+  if (aba === 'avaliacao') return secaoAvaliacoes(a, corpo, minhasAreas().some((x) => ['nutri', 'fisio', 'treino'].includes(x)));
   if (aba === 'mural') return secaoMural(a, corpo);
   if (aba === 'evolucao') return secaoEvolucao(a, corpo, 'equipe');
   if (aba === 'historia') return secaoHistoria(a, corpo, false);
@@ -3858,7 +3858,7 @@ async function profAtleta(id, aba) {
   ]);
   // o perfil de personalidade do atleta, na versão em terceira pessoa escrita para a equipe, logo abaixo da ficha técnica
   const terc = pe?.perfil_terceira || {};
-  const perfilDoAtleta = PERFIL_SECOES.some(([k]) => (terc[k] || '').trim()) && h('details', { class: 'guia', style: 'margin-top:12px' },
+  const perfilDoAtleta = PERFIL_SECOES.some(([k]) => (terc[k] || '').trim()) && h('details', { class: 'guia', open: true, style: 'margin-top:12px' },
     h('summary', null, a.sexo === 'F' ? 'Manual da atleta' : 'Manual do atleta'),
     h('p', { class: 'mudo', style: 'font-size:13px' }, `A mesma leitura que ${a.sexo === 'F' ? 'a atleta' : 'o atleta'} tem em "Seu manual", escrita para a equipe. Use para conversar na mesma língua.`),
     h('div', { class: 'texto-leitura' }, PERFIL_SECOES.filter(([k]) => (terc[k] || '').trim()).map(([k]) => h('div', { style: 'margin-bottom:14px' }, h('div', { class: 'brief-rot' }, secoesTerceira(a.sexo)[k]), mdLeve(terc[k])))));
