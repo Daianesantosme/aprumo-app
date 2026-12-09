@@ -1874,7 +1874,7 @@ function interpretaQuestionarios(p, tipos) {
   if (!tipos.length) poe(caixa, h('p', { class: 'mudo' }, 'Material de interpretação não carregado: aparecem só os números.'));
   return caixa;
 }
-async function cartaoQuestionarios(a, preencher) {
+async function cartaoQuestionarios(a, preencher, { leitura: soLeitura = false } = {}) {
   const [resp, chave, tipos] = await Promise.all([
     q(sb.from('questionario_respostas').select('*').eq('atleta_id', a.id)),
     q(sb.from('questionario_chave').select('*')),
@@ -1902,7 +1902,7 @@ async function cartaoQuestionarios(a, preencher) {
     leitura,
     h('div', { class: 'acoes' },
       (txtInv || txtRiso) && preencher && h('button', { class: 'sec mini', onclick: () => preencher(txtInv, txtRiso) }, 'Copiar para os campos abaixo'),
-      [ri, inv].some((r) => r?.concluido_em) && h('button', { class: 'leve mini', onclick: async () => {
+      !soLeitura && [ri, inv].some((r) => r?.concluido_em) && h('button', { class: 'leve mini', onclick: async () => {
         if (!await confirma('Reabrir os questionários para o atleta refazer? As respostas atuais ficam até ele mudar.')) return;
         await q(sb.from('questionario_respostas').update({ concluido_em: null }).eq('atleta_id', a.id)); toast('Questionários reabertos.'); render();
       } }, 'Reabrir para refazer')));
@@ -2751,6 +2751,25 @@ async function cartaoMatriz(a, d) {
     h('div', { class: 'acoes' }, bt));
 }
 
+// Leitura do Eneagrama para profissional com permissão individual (055): só leitura, sem notas internas.
+async function leituraEneagrama(a, corpo) {
+  const d = await q(sb.from('diagnosticos').select('tipo,asa,subtipo,nivel,contratipo,sabotadores,eixo_prova,eixo_treino,eixo_vinculo,eixo_risco,data_entrevista').eq('atleta_id', a.id).maybeSingle());
+  const info = (rot, val) => val && h('div', { style: 'margin-bottom:.8rem' }, h('div', { class: 'brief-rot' }, rot), h('div', { class: 'pre' }, val));
+  const cardQ = await cartaoQuestionarios(a, null, { leitura: true });
+  poe(limpa(corpo),
+    h('div', { class: 'card' }, h('h2', null, 'Perfil de Eneagrama'),
+      h('p', { class: 'mudo', style: 'margin:0 0 12px' }, 'Acesso de leitura liberado pela Daiane. Uso interno da equipe: não compartilhe tipo, asa ou subtipo com o atleta.'),
+      d ? h('div', null,
+        h('div', { class: 'linha', style: 'gap:8px;flex-wrap:wrap;margin-bottom:12px' },
+          d.tipo && h('span', { class: 'chip' }, 'Tipo: ' + d.tipo), d.asa && h('span', { class: 'chip' }, 'Asa: ' + d.asa),
+          d.subtipo && h('span', { class: 'chip' }, 'Subtipo: ' + d.subtipo + (d.contratipo ? ' (contratipo)' : '')), d.nivel && h('span', { class: 'chip' }, 'Nível: ' + d.nivel)),
+        info('Na prova e sob fadiga', d.eixo_prova), info('Relação com o treino', d.eixo_treino), info('Vínculo, comparação e treinador', d.eixo_vinculo),
+        info('Risco de lesão e esgotamento', d.eixo_risco), info('Sabotadores', d.sabotadores),
+        d.data_entrevista && h('p', { class: 'mudo', style: 'font-size:13px' }, 'Entrevista em ' + fmtData(d.data_entrevista)))
+        : vazio('A Daiane ainda não registrou o perfil de Eneagrama deste atleta.')),
+    cardQ);
+}
+
 async function adminDiagnostico(a, corpo) {
   const [d, pa] = await Promise.all([q(sb.from('diagnosticos').select('*').eq('atleta_id', a.id).maybeSingle()), q(sb.from('perfil_atleta').select('*').eq('atleta_id', a.id).maybeSingle())]);
   // "Seu perfil" (item 1): 13 seções na ordem em que o atleta lê; contador com alerta abaixo de 700 caracteres
@@ -3536,6 +3555,7 @@ const ABAS_POR_AREA = {
 const ABAS_MINIMAS = ['visao', 'mural', 'relatorios'];
 function abasProfissional() {
   const ok = new Set([...ABAS_MINIMAS, ...minhasAreas().flatMap((x) => ABAS_POR_AREA[x] || [])]);
+  if (S.perfil?.ve_eneagrama) ok.add('perfil'); // permissão individual de leitura do Eneagrama (055)
   return TODAS_ABAS_PROF.filter(([k]) => ok.has(k));
 }
 
@@ -3849,7 +3869,7 @@ async function profAtleta(id, aba) {
   if (aba === 'plano') return secaoPlanos(a, corpo, ehPlan);
   if (aba === 'provas') return secaoProvas(a, corpo, ehPlan);
   if (aba === 'briefings') return adminBriefings(a, corpo);
-  if (aba === 'perfil') return adminDiagnostico(a, corpo);
+  if (aba === 'perfil') return S.perfil?.ve_eneagrama ? leituraEneagrama(a, corpo) : adminDiagnostico(a, corpo);
   if (aba === 'documentos') return secaoDocumentos(a, corpo, { podeEnviar: true, admin: false });
   if (aba === 'checkins') return secaoCheckins(a, corpo, false);
   const [bs, pe] = await Promise.all([
