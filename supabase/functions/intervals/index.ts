@@ -23,6 +23,9 @@ const ANON = Deno.env.get('SUPABASE_ANON_KEY')!;
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const CLIENT_ID = Deno.env.get('INTERVALS_CLIENT_ID') || '';
 const CLIENT_SECRET = Deno.env.get('INTERVALS_CLIENT_SECRET') || '';
+// Chave de API da Daiane no intervals.icu (Settings › Developer Settings). Como treinadora, ela lê os atletas que a
+// adicionaram como coach. É o caminho usado enquanto o login de cada atleta (OAuth) estiver desligado.
+const API_KEY = Deno.env.get('INTERVALS_API_KEY') || '';
 const APP_URL = (Deno.env.get('APP_URL') || 'https://app.aprumoendurance.com.br/').replace(/#.*$/, '');
 const VOLTA_LOGIN = `${URL_SB}/functions/v1/intervals/callback`;
 
@@ -31,6 +34,12 @@ const CORS = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
 };
+// só o que a tela usa. Atividades que vieram do Strava chegam sem dados (o Strava não libera pela API) e ficam de fora.
+const resumeAtividades = (lista: unknown) => (Array.isArray(lista) ? lista : []).filter((x) => x?.start_date_local && x?.type).map((x) => ({
+  id: x.id, data: String(x.start_date_local).slice(0, 10), tipo: x.type, nome: x.name || null,
+  distancia_m: x.distance ?? null, tempo_s: x.moving_time ?? x.elapsed_time ?? null,
+  subida_m: x.total_elevation_gain ?? null, aparelho: x.device_name || null,
+}));
 const json = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 const admin = createClient(URL_SB, SERVICE, { auth: { persistSession: false } });
 // o ID do intervals.icu aparece como "i123456" no app; a API às vezes devolve só os números
@@ -90,9 +99,20 @@ Deno.serve(async (req) => {
   const { data: t } = await admin.from('intervals_tokens').select('*').eq('atleta_id', atletaId).maybeSingle();
 
   if (corpo.acao === 'atividades') {
-    if (!t) return json({ atividades: [], conectado: false });
     const de = /^\d{4}-\d{2}-\d{2}$/.test(corpo.de) ? corpo.de : null, ate = /^\d{4}-\d{2}-\d{2}$/.test(corpo.ate) ? corpo.ate : null;
     if (!de || !ate) return json({ erro: 'datas' }, 400);
+    // sem login do atleta (OAuth): lê como treinadora, com a chave da Daiane e o ID que o atleta informou no app
+    if (!t) {
+      if (!API_KEY) return json({ atividades: [], conectado: false, erro: 'sem_chave' });
+      const { data: at } = await admin.from('atletas').select('intervals_id').eq('id', atletaId).maybeSingle();
+      const idI = normalizaId(at?.intervals_id);
+      if (!idI) return json({ atividades: [], conectado: false, erro: 'sem_id' });
+      const rc = await fetch(`${API}/api/v1/athlete/${idI}/activities?oldest=${de}&newest=${ate}T23:59:59`, { headers: { Authorization: 'Basic ' + btoa('API_KEY:' + API_KEY) } });
+      // 403/404: o atleta ainda não adicionou a Daiane como treinadora (ou o ID está errado)
+      if (rc.status === 401 || rc.status === 403 || rc.status === 404) return json({ atividades: [], conectado: false, erro: 'sem_permissao', status: rc.status });
+      if (!rc.ok) return json({ erro: 'intervals', status: rc.status }, 502);
+      return json({ atividades: resumeAtividades(await rc.json()), conectado: true, via: 'treinadora' });
+    }
     // "0" = o atleta dono da chave
     const r = await fetch(`${API}/api/v1/athlete/0/activities?oldest=${de}&newest=${ate}T23:59:59`, { headers: { Authorization: `Bearer ${t.access_token}` } });
     if (r.status === 401 || r.status === 403) {
@@ -102,14 +122,7 @@ Deno.serve(async (req) => {
       return json({ atividades: [], conectado: false });
     }
     if (!r.ok) return json({ erro: 'intervals', status: r.status }, 502);
-    const lista = await r.json();
-    // só o que a tela usa. Atividades que vieram do Strava chegam sem dados (o Strava não libera pela API) e ficam de fora.
-    const atividades = (Array.isArray(lista) ? lista : []).filter((x) => x?.start_date_local && x?.type).map((x) => ({
-      id: x.id, data: String(x.start_date_local).slice(0, 10), tipo: x.type, nome: x.name || null,
-      distancia_m: x.distance ?? null, tempo_s: x.moving_time ?? x.elapsed_time ?? null,
-      subida_m: x.total_elevation_gain ?? null, aparelho: x.device_name || null,
-    }));
-    return json({ atividades, conectado: true });
+    return json({ atividades: resumeAtividades(await r.json()), conectado: true });
   }
 
   if (corpo.acao === 'desconectar') {

@@ -6262,6 +6262,9 @@ async function preencheAtividades(card, a, sem, ehDono) {
   if (!slots.length) return;
   let r;
   try { r = await chamaIntervals({ acao: 'atividades', atleta_id: a.id, de: sem.inicio, ate: somaDias(sem.inicio, 6) }); } catch { return; }
+  // para a equipe: diz por que o relógio não aparece (o atleta não vê esses avisos técnicos)
+  const motivo = { sem_chave: 'Leitura do intervals.icu desligada: falta a chave da Daiane no servidor.', sem_permissao: 'O intervals.icu recusou: confira se o atleta adicionou a Daiane como treinadora e se o ID está certo.', sem_id: 'O atleta ainda não informou o ID do intervals.icu.' }[r?.erro];
+  if (motivo && !ehDono && !card.querySelector('.atv-aviso')) card.querySelector('h2, h3')?.after(h('div', { class: 'atv-aviso mudo', style: 'font-size:12px;margin:4px 0 8px' }, motivo));
   const porDia = {};
   (r?.atividades || []).forEach((x) => (porDia[x.data] = porDia[x.data] || []).push(x));
   slots.forEach((slot) => {
