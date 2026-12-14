@@ -988,8 +988,8 @@ function avisoInstalar() {
   const fechar = (ev) => { try { localStorage.setItem('aprumo_instalar', 'nao'); } catch { /* sem armazenamento */ } ev.target.closest('.aviso-instalar')?.remove(); };
   return h('div', { class: 'aviso-instalar' },
     h('span', null, eventoInstalar ? 'Use a Aprumo como app, direto da tela inicial.'
-      : ios ? 'Para ter a Aprumo na tela inicial: no Safari, toque em Compartilhar (quadrado com seta) e depois em "Adicionar à Tela de Início".'
-        : 'Para ter a Aprumo na tela inicial: no Chrome, toque nos três pontinhos e depois em "Adicionar à tela inicial" ou "Instalar app".'),
+      : ios ? 'Para ter a Aprumo na tela inicial: toque em Compartilhar (quadrado com seta) e depois em "Adicionar à Tela de Início".'
+        : 'Para ter a Aprumo na tela inicial: abra o menu do navegador (três pontinhos) e toque em "Adicionar à tela inicial" ou "Instalar app".'),
     eventoInstalar && h('button', { class: 'mini', onclick: async () => { eventoInstalar.prompt(); await eventoInstalar.userChoice; eventoInstalar = null; desenhaTopo(); } }, 'Instalar'),
     h('button', { class: 'leve mini', onclick: fechar }, 'Agora não'));
 }
@@ -5085,10 +5085,10 @@ function abrirDocPresc(doc) {
   };
 }
 function cabecaPresc(p, { doc, linhaExtra, podeEditar, editar, encerrar, nav, titulo }) {
-  return h('div', { class: 'linha entre bloco-tit', style: 'align-items:flex-start' },
+  return h('div', { class: 'linha entre bloco-tit cabeca-sem', style: 'align-items:flex-start' },
     h('div', null, h('h2', { style: 'margin:0' }, titulo || p.titulo),
       h('div', { class: 'mudo', style: 'font-size:13px;margin-top:4px' }, [titulo ? p.titulo : null, p.autor_nome && `Prescrito por ${p.autor_nome}`, AREAS_PRESC[p.area], linhaExtra].filter(Boolean).join(' · ')),
-      h('div', { class: 'linha', style: 'gap:16px;margin-top:8px' },
+      h('div', { class: 'linha sem-links', style: 'gap:16px;margin-top:8px' },
         doc && h('button', { type: 'button', class: 'leve mini ver-original', onclick: () => abrirDocPresc(doc)() }, icone('file', 16), 'Ver original'),
         podeEditar && btEditar(editar),
         podeEditar && encerrar && h('button', { type: 'button', class: 'leve mini', onclick: () => encerrar() }, 'Encerrar'))),
@@ -6681,10 +6681,10 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
   const previstas = sessoes.filter((x) => x.tipo !== 'descanso');
   const feitas = previstas.filter(contaComoFeito).length;
   const ver = () => poe(limpa(card),
-    h('div', { class: 'linha entre bloco-tit', style: 'align-items:flex-start' },
+    h('div', { class: 'linha entre bloco-tit cabeca-sem', style: 'align-items:flex-start' },
       h('div', null, h('h2', { style: 'margin:0' }, `Semana de ${fmtSemana(sem.inicio)}`),
         h('div', { class: 'mudo', style: 'font-size:13px;margin-top:4px' }, [`Prescrito por ${sem.prescrito_por || '—'}`, ORIGEM[sem.prescrito_tipo], sem.lancado_por_nome && sem.lancado_por_nome !== sem.prescrito_por && `lançado por ${sem.lancado_por_nome}`, previstas.length && `${feitas} de ${previstas.length} feitos`].filter(Boolean).join(' · ')),
-        h('div', { class: 'linha', style: 'gap:16px;margin-top:8px' },
+        h('div', { class: 'linha sem-links', style: 'gap:16px;margin-top:8px' },
           (sem.caminho || sem.link) && h('button', { type: 'button', class: 'leve mini ver-original', onclick: () => abrirArquivo(sem) }, icone('file', 16), 'Ver original'),
           podeLancar && h('button', { type: 'button', class: 'leve mini ver-original', onclick: () => formSemana(a, card, sem, sessoes, recarregar) }, icone('edit', 16), 'Editar semana'))),
       nav || null),
