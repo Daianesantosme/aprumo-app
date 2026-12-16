@@ -28,3 +28,7 @@ select 'atleta mudou: volta a avaliar', adaptacao_ok is null from sessoes_treino
 \echo 'tipo inválido (deve falhar):'
 set role authenticated; set request.jwt.claim.sub = :at1;
 update sessoes_treino set adaptacao_tipo = 'outro';
+\set ON_ERROR_STOP 1
+set role authenticated; set request.jwt.claim.sub = :at1;
+update sessoes_treino set feito_km = 8.2, feito_tempo_s = 2700;
+select 'atleta registrou km e tempo', feito_km, feito_tempo_s from sessoes_treino; reset role;

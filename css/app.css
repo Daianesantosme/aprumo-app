@@ -2144,3 +2144,7 @@ details:not(.tabela-dados) > summary::after { transform: translateY(2px); }
 details[open]:not(.tabela-dados) > summary::after { transform: translateY(1px) rotate(180deg); }
 details.tabela-dados > summary .ic { transform: translateY(1px); }
 details.tabela-dados[open] > summary .ic { transform: translateY(1px) rotate(180deg); }
+.feito-numeros { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.feito-numeros .feito-num { width: 72px; }
+.feito-numeros .feito-tempo { width: 190px; }
+.feito-resumo { font-size: 13px; margin-top: 4px; }

@@ -6206,6 +6206,12 @@ async function secaoAvaliacoes(a, corpo, podeLancar) {
 
 
 // ---- Planilha de treino semanal
+// Registro manual do feito (058): distância e tempo para quem não tem relógio ligado direto ao intervals.icu
+const TIPOS_CORRIDA = ['rodagem', 'intervalado', 'tempo', 'longao', 'subida', 'regenerativo', 'prova', 'outro'];
+const tempoParaS = (t) => { const m = String(t || '').trim().match(/^(?:(\d+)[:h])?(\d{1,3})(?:[:'m](\d{1,2}))?$/); if (!m) return null; const [, hh, mm, ss] = m; return (Number(hh || 0) * 3600) + Number(mm) * 60 + Number(ss || 0) || null; };
+const sParaTempo = (s) => { if (!s) return ''; const h0 = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return h0 ? `${h0}:${String(m).padStart(2, '0')}${x ? ':' + String(x).padStart(2, '0') : ''}` : `${m}${x ? ':' + String(x).padStart(2, '0') : ''}`; };
+const ritmoDe = (km, s) => { if (!km || !s) return ''; const p = s / km; return `${Math.floor(p / 60)}:${String(Math.round(p % 60)).padStart(2, '0')}/km`; };
+const resumoFeito = (x) => x.feito_km || x.feito_tempo_s ? [x.feito_km && `${String(x.feito_km).replace('.', ',')} km`, x.feito_tempo_s && sParaTempo(x.feito_tempo_s), ritmoDe(x.feito_km, x.feito_tempo_s)].filter(Boolean).join(' · ') : '';
 const TIPOS_TREINO = { rodagem: 'Rodagem', intervalado: 'Intervalado', tempo: 'Ritmo / tempo', longao: 'Longão', subida: 'Subida / trilha', forca: 'Força', regenerativo: 'Regenerativo', descanso: 'Descanso', prova: 'Prova', outro: 'Outro' };
 const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const segundaDe = (d) => { const x = new Date((d || hoje()) + 'T12:00:00'); const w = (x.getDay() + 6) % 7; x.setDate(x.getDate() - w); return x.toISOString().slice(0, 10); };
@@ -6704,7 +6710,22 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
           desenhaOutro();
         };
         feito.addEventListener('change', salvar); coment.addEventListener('change', salvar);
-        const comentBox = h('div', { class: 'coment-box', hidden: !(x.feito === true && !x.adaptado) }, coment);
+        // corrida: distância e tempo (opcionais), para quem não tem o relógio ligado direto ao intervals
+        const ehCorrida = TIPOS_CORRIDA.includes(x.tipo);
+        const kmIn = h('input', { type: 'text', inputmode: 'decimal', placeholder: 'km', value: x.feito_km ? String(x.feito_km).replace('.', ',') : '', class: 'feito-num', 'aria-label': 'Distância em km' });
+        const tempoIn = h('input', { type: 'text', inputmode: 'numeric', placeholder: 'tempo (ex.: 45 ou 1:05:30)', value: sParaTempo(x.feito_tempo_s), class: 'feito-tempo', 'aria-label': 'Tempo' });
+        const ritmoTxt = h('span', { class: 'mudo', style: 'font-size:12px' }, ritmoDe(x.feito_km, x.feito_tempo_s));
+        const salvaNumeros = async () => {
+          const km = kmIn.value.trim() ? Number(kmIn.value.replace(',', '.')) : null;
+          const ts = tempoIn.value.trim() ? tempoParaS(tempoIn.value) : null;
+          if (kmIn.value.trim() && !(km > 0 && km < 400)) return toast('Distância em km, ex.: 8,5', true);
+          if (tempoIn.value.trim() && !ts) return toast('Tempo como 45 (minutos) ou 1:05:30', true);
+          await grava({ feito_km: km, feito_tempo_s: ts }, 'Registro salvo.');
+          ritmoTxt.textContent = ritmoDe(km, ts);
+        };
+        kmIn.addEventListener('change', salvaNumeros); tempoIn.addEventListener('change', salvaNumeros);
+        const numeros = ehCorrida && h('div', null, h('div', { class: 'mudo', style: 'font-size:12px;margin-bottom:4px' }, 'Distância (km) e tempo, se o relógio não sincronizou'), h('div', { class: 'feito-numeros' }, kmIn, tempoIn, ritmoTxt));
+        const comentBox = h('div', { class: 'coment-box', hidden: !(x.feito === true && !x.adaptado) }, numeros, coment);
         feito.addEventListener('change', () => { comentBox.hidden = !feito.checked; });
         const outro = h('div', { class: 'sessao-outro' });
         const abre = (modo) => {
@@ -6750,6 +6771,7 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
           x.tipo !== 'descanso' && listaExerciciosDia(x.exercicios),
           x.tipo !== 'descanso' && botoesExecucao(x.descricao),
           podeLancar && h('button', { type: 'button', class: 'link-bt', style: 'margin-top:6px', onclick: () => editarDia(a, x, cxDia, recarregar) }, 'Editar dia'),
+          !ehDono && x.feito === true && resumoFeito(x) && h('div', { class: 'feito-resumo' }, h('strong', null, 'Registrou: '), resumoFeito(x)),
           !ehDono && x.comentario_atleta && h('div', { style: 'font-size:14px;margin-top:6px' }, x.adaptado ? h('strong', null, `${{ mais: 'Fez mais', menos: 'Fez menos', diferente: 'Fez diferente' }[x.adaptacao_tipo] || 'O que fez'}: `) : x.feito === false ? h('strong', null, 'Justificativa: ') : null, x.adaptado || x.feito === false ? x.comentario_atleta : `"${x.comentario_atleta}"`),
           // a equipe avalia a adaptação: faz sentido → conta como feito; não faz → não conta
           !ehDono && podeLancar && x.feito === true && x.adaptado && h('div', { class: 'linha avalia-ad', style: 'gap:12px;margin-top:6px;font-size:13px' },
