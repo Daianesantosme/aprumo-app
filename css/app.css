@@ -2185,3 +2185,14 @@ details.tabela-dados[open] > summary .ic { transform: translateY(1px) rotate(180
 .sem-eyebrow { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--terra); font-weight: 600; margin: 4px 0 8px; }
 .atv-slot, .atv-card { min-width: 0; }
 .voltas-rolar { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+/* Resumo da semana (relógio) */
+.resumo-sem { display: grid; gap: 10px; margin: 20px 0 28px; padding: 16px 18px; border: 1px solid var(--linha); border-radius: 12px; background: #fff; }
+.resumo-sem .sem-eyebrow { margin: 0; }
+.resumo-barra { display: flex; height: 8px; border-radius: 4px; background: #EFE8DF; overflow: hidden; }
+.resumo-barra i { display: block; background: var(--verde); }
+.resumo-barra i.excesso { background: var(--dourado); }
+.resumo-fora { margin: 0; padding-left: 18px; font-size: 13px; display: grid; gap: 4px; }
+/* semanas no Início do atleta */
+.sem-abas { display: inline-flex; gap: 4px; padding: 3px; border-radius: 999px; background: var(--fundo); }
+.sem-abas button { height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--cinza); font-size: 13px; font-weight: 500; cursor: pointer; }
+.sem-abas button.on { background: #fff; color: var(--tinta); box-shadow: 0 1px 2px rgba(0,0,0,.08); }

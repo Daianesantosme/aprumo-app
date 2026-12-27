@@ -1321,7 +1321,7 @@ async function adminPainel() {
     q(sb.from('eventos').select('*').gte('data', hoje()).order('data').limit(6)),
   ]);
   const [atletas, naoLidos, checkins, provas] = await Promise.all([
-    q(sb.from('atletas').select('id,nome,status,plano,condicao').order('nome')),
+    q(sb.from('atletas').select('id,nome,status,plano,condicao,intervals_id,intervals_conectado_em').order('nome')),
     q(sb.from('relatorios').select('id,area,resumo,alertas,autor_nome,data_atendimento,atleta_id,atletas(nome)').is('lido_admin_em', null).order('criado_em', { ascending: false }).limit(30)),
     q(sb.from('checkins').select('*,atletas(nome)').gte('data', new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10)).order('data', { ascending: false }).limit(30)),
     q(sb.from('provas').select('*,atletas(nome)').gte('data', hoje()).order('data').limit(10)),
@@ -2349,13 +2349,19 @@ async function dadosEvolucao(ativos) {
   const ids = ativos.map((a) => a.id), semanas = semanasRecentes(8), desde = semanas[0], d30 = new Date(Date.now() - 30 * 864e5).toISOString();
   const [chks, sess, provas, rels, recs, ocorrs, pads] = await Promise.all([
     q(sb.from('checkins').select('atleta_id,data,sono,energia,motivacao,dor').in('atleta_id', ids).gte('data', desde)),
-    q(sb.from('sessoes_treino').select('atleta_id,data,tipo,feito,adaptado,adaptacao_ok,adaptacao_tipo').in('atleta_id', ids).gte('data', desde).lte('data', hoje())),
+    q(sb.from('sessoes_treino').select('atleta_id,data,tipo,feito,adaptado,adaptacao_ok,adaptacao_tipo,volume,intensidade,descricao').in('atleta_id', ids).gte('data', desde).lte('data', hoje())),
     q(sb.from('provas').select('atleta_id,nome,data,prioridade,funcao').in('atleta_id', ids).gte('data', hoje())),
     q(sb.from('relatorios').select('atleta_id,area,alertas,criado_em').in('atleta_id', ids).gte('criado_em', d30)),
     q(sb.from('checkins').select('atleta_id,data').in('atleta_id', ids).order('data', { ascending: false }).limit(500)),
     q(sb.from('ocorrencias').select('atleta_id,tipo,gravidade').in('atleta_id', ids).is('resolvido_em', null)),
     q(sb.from('perfil_equipe').select('atleta_id,padrao_adesao').in('atleta_id', ids)),
   ]);
+  // relógio (Daiane, 27/12/2026): últimos 7 dias de quem tem o intervals ligado, para o alerta de "fez mais / mais forte"
+  const d7r = somaDias(hoje(), -6);
+  const relogio = {};
+  await Promise.all(ativos.filter(relogioLigado).map(async (a) => {
+    try { const r = await Promise.race([chamaIntervals({ acao: 'atividades', atleta_id: a.id, de: d7r, ate: hoje() }), new Promise((_, rej) => setTimeout(() => rej(new Error('tempo')), 8000))]); relogio[a.id] = r?.atividades || []; } catch { /* sem relógio agora: o painel segue sem esse sinal */ }
+  }));
   return ativos.map((a) => {
     const c = chks.filter((r) => r.atleta_id === a.id), ss = sess.filter((r) => r.atleta_id === a.id && r.tipo !== 'descanso' && (r.data < hoje() || r.feito != null));
     const bem = semanas.map((w) => { const v = c.filter((r) => segunda(r.data) === w).flatMap((r) => [r.sono, r.energia, r.motivacao]).filter((n) => n != null); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; });
@@ -2379,6 +2385,11 @@ async function dadosEvolucao(ativos) {
     if (padrao === 'baixa_adesao' && naoFeitos7 >= 2) sinais.push(['critico', `baixa adesão: ${naoFeitos7} treinos não feitos em 7 dias`]);
     const mais14 = ss.filter((r) => r.data >= d14 && r.adaptado && r.adaptacao_tipo === 'mais').length;
     if (mais14) sinais.push([padrao === 'faz_mais' ? 'critico' : 'alerta', `fez mais que o previsto em ${mais14} treino${mais14 > 1 ? 's' : ''} (14 dias)`]);
+    if (relogio[a.id]) {
+      const lidas = comparaComRelogio(sess.filter((r) => r.atleta_id === a.id && r.data >= d7r), relogio[a.id]).filter((c2) => c2.leitura);
+      const acima = lidas.filter((c2) => c2.leitura.mais || c2.leitura.forte).length;
+      if (acima) sinais.push([padrao === 'faz_mais' || acima >= 2 ? 'critico' : 'alerta', `relógio: ${acima} treino${acima > 1 ? 's' : ''} mais longo${acima > 1 ? 's' : ''} ou mais forte${acima > 1 ? 's' : ''} que o previsto (7 dias)`]);
+    }
     const avaliar = ss.filter(adaptacaoAAvaliar).length;
     if (avaliar) sinais.push(['alerta', `${avaliar} adaptaç${avaliar > 1 ? 'ões' : 'ão'} para avaliar`]);
     if (caindo) sinais.push(['alerta', 'motivação caindo']);
@@ -2411,7 +2422,7 @@ async function quadroEvolucao(ativos) {
 }
 async function telaEvolucaoGeral() {
   poe(limpa($app), h('p', { class: 'carregando' }, 'Carregando evolução…'));
-  const atletas = await q(sb.from('atletas').select('id,nome,status').eq('status', 'ativo').order('nome'));
+  const atletas = await q(sb.from('atletas').select('id,nome,status,intervals_id,intervals_conectado_em').eq('status', 'ativo').order('nome'));
   const dados = await dadosEvolucao(atletas);
   const comSinal = dados.filter((x) => x.sinais.some((s2) => s2[0] !== 'info'));
   const media = (arr) => (arr.length ? Math.round(arr.reduce((x, y) => x + y, 0) / arr.length) : null);
@@ -3475,7 +3486,7 @@ async function rotasProfissional() {
 
 async function profInicio() {
   poe(limpa($app), h('p', { class: 'carregando' }, 'Carregando o seu painel…'));
-  const vinculos = await q(sb.from('vinculos').select('area,inicio,atleta_id,atletas(id,nome,modalidade,plano,status)').eq('profissional_id', S.perfil.id).eq('ativo', true));
+  const vinculos = await q(sb.from('vinculos').select('area,inicio,atleta_id,atletas(id,nome,modalidade,plano,status,intervals_id,intervals_conectado_em)').eq('profissional_id', S.perfil.id).eq('ativo', true));
   const meus = [...new Map(vinculos.filter((v) => v.atletas).map((v) => [v.atleta_id, v])).values()];
   const areas = minhasAreas();
   const cab = h('div', { class: 'cabeca', style: 'margin-bottom:24px' },
@@ -4082,15 +4093,38 @@ async function cartaoTreinoHoje(a, sessSemana) {
     h('div', { class: 'hoje-acoes' }, h('a', { class: 'botao mini', href: '#/eu/treino' }, treinos.every((x) => x.feito != null) ? 'Ver no treino' : 'Marcar como foi'), h('a', { class: 'link-bt', href: '#/eu/treino' }, 'Ver a semana')),
     amanha);
 }
+// Início do atleta: semana anterior · esta semana · próxima semana (abre na atual)
+function blocoTresSemanas(sess3, ini) {
+  const abas = [['Anterior', somaDias(ini, -7)], ['Esta semana', ini], ['Próxima', somaDias(ini, 7)]];
+  const corpo = h('div');
+  const tit = h('h2', null, 'Esta semana');
+  const desenha = (k) => {
+    const [rot, iniW] = abas[k];
+    tit.textContent = k === 1 ? 'Esta semana' : `${k === 0 ? 'Semana anterior' : 'Próxima semana'} · ${fmtSemana(iniW)}`;
+    barra.querySelectorAll('button').forEach((b, n) => b.classList.toggle('on', n === k));
+    const lista = sess3.filter((x) => x.data >= iniW && x.data <= somaDias(iniW, 6) && x.tipo !== 'descanso');
+    poe(limpa(corpo), lista.length ? h('div', { class: 'lista' }, lista.map((x) => { const dt = new Date(x.data + 'T12:00:00'); return h('a', { class: 'item prox' + (x.data === hoje() ? ' hoje-dia' : ''), href: '#/eu/treino' },
+      h('span', { class: 'data' }, h('b', null, String(dt.getDate()).padStart(2, '0')), DIAS[(dt.getDay() + 6) % 7].toLowerCase()),
+      h('div', { class: 'item-txt' }, h('strong', null, TIPOS_TREINO[x.tipo] || x.tipo || 'Treino'), h('div', { class: 'mudo' }, [x.descricao, x.volume, x.intensidade].filter(Boolean).join(' · '))),
+      x.feito === true ? pontoTexto(['var(--verde)', 'Feito']) : x.feito === false ? pontoTexto(['var(--cinza)', 'Não feito']) : null); }))
+      : vazio(k === 2 ? 'A próxima semana ainda não foi lançada.' : `Nenhum treino lançado ${k === 1 ? 'nesta semana' : 'na semana anterior'}.`));
+  };
+  const barra = h('div', { class: 'sem-abas', role: 'tablist' }, abas.map(([rot], k) => h('button', { type: 'button', onclick: () => desenha(k) }, rot)));
+  const sec = h('section', { class: 'bloco' }, h('div', { class: 'linha entre bloco-tit', style: 'flex-wrap:wrap;gap:10px' }, tit, h('div', { class: 'linha', style: 'gap:10px' }, barra, h('a', { class: 'botao leve mini ver-mais', href: '#/eu/treino' }, 'Meu treino', icone('chevron', 14)))), corpo);
+  desenha(1);
+  return sec;
+}
 async function atletaInicio(a, corpo) {
   const ini = segunda(hoje()), fim = somaDias(ini, 6);
-  const [provas, ultimo, planos, sess, eq] = await Promise.all([
+  let [provas, ultimo, planos, sess, eq] = await Promise.all([
     q(sb.from('provas').select('*').eq('atleta_id', a.id).gte('data', hoje()).order('data').limit(10)),
     q(sb.from('checkins').select('data').eq('atleta_id', a.id).order('data', { ascending: false }).limit(1)),
     q(sb.from('planos').select('titulo,periodo_inicio,periodo_fim').eq('atleta_id', a.id).order('periodo_inicio', { ascending: false, nullsFirst: false }).limit(1)),
-    q(sb.from('sessoes_treino').select('*').eq('atleta_id', a.id).gte('data', ini).lte('data', fim).order('data')),
+    q(sb.from('sessoes_treino').select('*').eq('atleta_id', a.id).gte('data', somaDias(ini, -7)).lte('data', somaDias(fim, 7)).order('data')),
     sb.rpc('equipe', { p_atleta: a.id }),
   ]);
+  // semana anterior, esta e a seguinte (Daiane, 27/12/2026); os números do topo continuam sendo só desta semana
+  const sess3 = sess; sess = sess3.filter((x) => x.data >= ini && x.data <= fim);
   const dias = ultimo[0] ? Math.floor((Date.now() - new Date(ultimo[0].data + 'T12:00:00')) / 864e5) : null;
   const diag = (await q(sb.from('documentos').select('*').eq('atleta_id', a.id).eq('tipo', 'diagnostico').order('criado_em', { ascending: false }).limit(1)))[0];
   const qok = await questionariosConcluidos(a);
@@ -4118,7 +4152,7 @@ async function atletaInicio(a, corpo) {
   const externo = a.treinador_nome || a.treinador_assessoria;
   const equipe = [...lista.map((m) => [AREAS[m.area] || m.area, [m.nome, m.organizacao].filter(Boolean).join(' · ')]), ...(externo && !lista.some((m) => m.area === 'treino') ? [['Treino', [a.treinador_nome, a.treinador_assessoria].filter(Boolean).join(' · ')]] : [])];
   poe(limpa(corpo),
-    await cartaoTreinoHoje(a, sess),
+    await cartaoTreinoHoje(a, sess3),
     blocoAvisar,
     blocoNotificacoes(true),
     h('div', { class: 'tiles tiles-inicio' },
@@ -4128,11 +4162,7 @@ async function atletaInicio(a, corpo) {
     h('div', { class: 'colunas', style: 'margin-top:40px' },
       h('div', { class: 'col-principal' },
         h('section', { class: 'bloco' }, h('h2', null, 'Para fazer'), fazer.length ? h('div', { class: 'lista' }, fazer) : vazio('Tudo em dia por aqui.')),
-        h('section', { class: 'bloco' }, h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Esta semana'), h('a', { class: 'botao leve mini ver-mais', href: '#/eu/treino' }, 'Meu treino', icone('chevron-right', 14))),
-          previstas.length ? h('div', { class: 'lista' }, previstas.map((x) => { const dt = new Date(x.data + 'T12:00:00'); return h('a', { class: 'item prox', href: '#/eu/treino' },
-            h('span', { class: 'data' }, h('b', null, String(dt.getDate()).padStart(2, '0')), DIAS[(dt.getDay() + 6) % 7].toLowerCase()),
-            h('div', { class: 'item-txt' }, h('strong', null, TIPOS_TREINO[x.tipo] || x.tipo || 'Treino'), h('div', { class: 'mudo' }, [x.descricao, x.volume, x.intensidade].filter(Boolean).join(' · '))),
-            x.feito === true && pontoTexto(['var(--verde)', 'Feito'])); })) : vazio('Nenhum treino lançado nesta semana.')),
+        blocoTresSemanas(sess3, ini),
         await cartaoServicos(a)),
       h('aside', null,
         h('section', { class: 'bloco' }, h('h2', null, 'Próximas provas'),
@@ -4782,7 +4812,7 @@ async function adminCalendario(mes, filtroAtleta = '', diaSel, dir) {
   const [provas, eventos, atletas, minhas] = await Promise.all([
     q(atl ? sb.from('provas').select('*').eq('atleta_id', atl.id).order('data', { nullsFirst: false }) : sb.from('provas').select('*,atletas(nome,status)').order('data', { nullsFirst: false })),
     q(sb.from('eventos').select('*').gte('data', atl ? (ini < hoje() ? ini : hoje()) : ini).lte('data', atl ? '9999-12-31' : ultDom)),
-    atl ? [atl] : q(sb.from('atletas').select('id,nome,status').eq('status', 'ativo').order('nome')),
+    atl ? [atl] : q(sb.from('atletas').select('id,nome,status,intervals_id,intervals_conectado_em').eq('status', 'ativo').order('nome')),
     atl ? q(sb.from('inscricoes').select('evento_id,status').eq('atleta_id', atl.id)) : [],
   ]);
   let sess = [];
@@ -6305,19 +6335,51 @@ function previstoDe(x) {
 }
 // a frase do previsto × feito (pela distância ou tempo, e pela frequência cardíaca quando o relógio manda as 5 zonas)
 function leituraPrevisto(x, atv) {
-  const p = previstoDe(x), frases = [];
-  let ok = true;
-  const comp = (feito, prev, un) => { const d = (feito - prev) / prev; if (Math.abs(d) <= 0.15) return null; ok = false; return `${Math.round(Math.abs(d) * 100)}% ${d > 0 ? 'mais' : 'menos'} ${un} que o previsto`; };
+  const p = previstoDe(x), frases = [], flags = { mais: false, menos: false, forte: false, fraco: false };
+  const comp = (feito, prev, un) => { const d = (feito - prev) / prev; if (Math.abs(d) <= 0.15) return null; flags[d > 0 ? 'mais' : 'menos'] = true; return `${Math.round(Math.abs(d) * 100)}% ${d > 0 ? 'mais' : 'menos'} ${un} que o previsto`; };
   if (p.km && atv.distancia_m) { const f = comp(atv.distancia_m / 1000, p.km, 'distância'); if (f) frases.push(f); }
   else if (p.min && atv.tempo_s) { const f = comp(atv.tempo_s / 60, p.min, 'tempo'); if (f) frases.push(f); }
   const z = atv.zonas_fc, tot = z ? z.reduce((s2, n) => s2 + (n || 0), 0) : 0;
   if (p.zona && z && z.length >= 5 && tot > 0) {
     const acima = z.slice(p.zona).reduce((s2, n) => s2 + (n || 0), 0) / tot, naZona = z.slice(p.zona - 1).reduce((s2, n) => s2 + (n || 0), 0) / tot;
-    if (p.zona <= 3 && acima > 0.35) { ok = false; frases.push(`${Math.round(acima * 100)}% do tempo acima da zona pedida (Z${p.zona}), pela frequência cardíaca`); }
-    else if (p.zona >= 4 && naZona < 0.2) { ok = false; frases.push(`pouco tempo na zona pedida (Z${p.zona}), pela frequência cardíaca`); }
+    if (p.zona <= 3 && acima > 0.35) { flags.forte = true; frases.push(`${Math.round(acima * 100)}% do tempo acima da zona pedida (Z${p.zona}), pela frequência cardíaca`); }
+    else if (p.zona >= 4 && naZona < 0.2) { flags.fraco = true; frases.push(`pouco tempo na zona pedida (Z${p.zona}), pela frequência cardíaca`); }
   }
   if (!p.km && !p.min && !(p.zona && z)) return null;
-  return { ok, texto: ok ? 'Dentro do previsto' : frases.join(' · ').replace(/^./, (c) => c.toUpperCase()) };
+  const ok = !frases.length;
+  return { ok, ...flags, texto: ok ? 'Dentro do previsto' : frases.join(' · ').replace(/^./, (c) => c.toUpperCase()) };
+}
+// liga cada treino de corrida à corrida principal do dia no relógio (a mais longa) e lê previsto × feito
+function comparaComRelogio(sessoes, atividades) {
+  const porDia = {};
+  (atividades || []).filter((x) => ATV_CORRIDA.includes(x.tipo)).forEach((x) => { if (!porDia[x.data] || (x.distancia_m || 0) > (porDia[x.data].distancia_m || 0)) porDia[x.data] = x; });
+  return sessoes.filter((x) => TIPOS_CORRIDA.includes(x.tipo) && porDia[x.data]).map((x) => ({ sessao: x, atv: porDia[x.data], leitura: leituraPrevisto(x, porDia[x.data]) }));
+}
+// Resumo da semana (Daiane, 27/12/2026): km previsto × feito, carga, treinos fora do previsto
+function resumoSemanaRelogio(sessoes, atividades, ehDono) {
+  const corridas = sessoes.filter((x) => TIPOS_CORRIDA.includes(x.tipo));
+  const kmPrev = corridas.reduce((t, x) => t + (previstoDe(x).km || 0), 0);
+  const runs = (atividades || []).filter((x) => ATV_CORRIDA.includes(x.tipo));
+  const kmRelogio = runs.reduce((t, x) => t + (x.distancia_m || 0), 0) / 1000;
+  const kmManual = corridas.filter((x) => !runs.some((r) => r.data === x.data)).reduce((t, x) => t + (Number(x.feito_km) || 0), 0);
+  const kmFeito = kmRelogio + kmManual;
+  const subida = runs.reduce((t, x) => t + (x.subida_m || 0), 0);
+  const carga = (atividades || []).reduce((t, x) => t + (x.carga || 0), 0);
+  const comp = comparaComRelogio(sessoes, atividades).filter((c) => c.leitura && !c.leitura.ok);
+  if (!kmPrev && !kmFeito && !carga) return null;
+  const fmt1 = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+  const pct = kmPrev ? Math.round((kmFeito / kmPrev) * 100) : null;
+  const dia = (d) => { const dt = new Date(d + 'T12:00:00'); return `${DIAS[(dt.getDay() + 6) % 7].toLowerCase()} ${String(dt.getDate()).padStart(2, '0')}`; };
+  return h('div', { class: 'resumo-sem' },
+    h('div', { class: 'sem-eyebrow' }, 'Resumo da semana'),
+    h('div', { class: 'atv-nums' },
+      h('div', null, h('b', null, `${fmt1(kmFeito)} km`), h('span', null, kmPrev ? `feitos de ${fmt1(kmPrev)} previstos${pct != null ? ` (${pct}%)` : ''}` : 'corridos')),
+      subida > 0 ? h('div', null, h('b', null, `${Math.round(subida)} m`), h('span', null, 'de subida')) : null,
+      !ehDono && carga > 0 ? h('div', null, h('b', null, String(Math.round(carga))), h('span', null, 'carga (intervals)')) : null,
+      h('div', null, h('b', null, String(comp.length)), h('span', null, comp.length === 1 ? 'treino fora do previsto' : 'treinos fora do previsto'))),
+    kmPrev > 0 && h('div', { class: 'resumo-barra', title: `${pct}% do volume previsto` }, h('i', { style: `width:${Math.min(100, pct || 0)}%` }), pct > 100 && h('i', { class: 'excesso', style: `width:${Math.min(50, pct - 100)}%` })),
+    comp.length > 0 && h('ul', { class: 'resumo-fora' }, comp.map((c) => h('li', null, h('strong', null, `${dia(c.sessao.data)} · ${TIPOS_TREINO[c.sessao.tipo] || c.sessao.tipo}: `), c.leitura.texto))),
+    kmManual > 0 && h('div', { class: 'mudo', style: 'font-size:12px' }, `Inclui ${fmt1(kmManual)} km registrados à mão.`));
 }
 function barraZonas(z) {
   const tot = z.reduce((s2, n) => s2 + (n || 0), 0);
@@ -6357,7 +6419,7 @@ function cartaoAtividade(atv, sessao, a, ehDono) {
     h('div', { class: 'atv-topo' }, icone('activity', 14), h('strong', null, TIPOS_ATV[atv.tipo] || atv.tipo), atv.hora && h('span', { class: 'mudo' }, atv.hora), atv.aparelho && h('span', { class: 'atv-ap' }, atv.aparelho)),
     h('div', { class: 'atv-nums' },
       atv.distancia_m ? h('div', null, h('b', null, fmtKm(atv.distancia_m)), h('span', null, 'distância')) : null,
-      atv.tempo_s ? h('div', null, h('b', null, sParaTempo(Math.round(atv.tempo_s))), h('span', null, 'tempo')) : null,
+      atv.tempo_s ? h('div', null, h('b', null, tempoVolta(atv.tempo_s)), h('span', null, 'tempo')) : null,
       ritmo && atv.distancia_m ? h('div', null, h('b', null, ritmo), h('span', null, 'ritmo médio')) : null,
       atv.subida_m ? h('div', null, h('b', null, `${Math.round(atv.subida_m)} m`), h('span', null, 'subida')) : null),
     (atv.fc_media || atv.cadencia) && h('div', { class: 'atv-fc' },
@@ -6371,12 +6433,14 @@ function cartaoAtividade(atv, sessao, a, ehDono) {
 }
 async function preencheAtividades(card, a, sem, ehDono, sessoes = []) {
   const slots = [...card.querySelectorAll('.atv-slot')];
-  if (!slots.length) return;
+  if (!slots.length && !card.querySelector('.resumo-slot')) return;
   let r;
   try { r = await chamaIntervals({ acao: 'atividades', atleta_id: a.id, de: sem.inicio, ate: somaDias(sem.inicio, 6) }); } catch { return; }
   // para a equipe: diz por que o relógio não aparece (o atleta não vê esses avisos técnicos)
   const motivo = { sem_chave: 'Leitura do intervals.icu desligada: falta a chave da Daiane no servidor.', sem_permissao: 'O intervals.icu recusou: confira se o atleta adicionou a Daiane como treinadora e se o ID está certo.', sem_id: 'O atleta ainda não informou o ID do intervals.icu.' }[r?.erro];
   if (motivo && !ehDono && !card.querySelector('.atv-aviso')) card.querySelector('h2, h3')?.after(h('div', { class: 'atv-aviso mudo', style: 'font-size:12px;margin:4px 0 8px' }, motivo));
+  const slotResumo = card.querySelector('.resumo-slot');
+  if (slotResumo) poe(limpa(slotResumo), resumoSemanaRelogio(sessoes, r?.atividades || [], ehDono));
   const porDia = {};
   (r?.atividades || []).forEach((x) => (porDia[x.data] = porDia[x.data] || []).push(x));
   slots.forEach((slot) => {
@@ -6901,7 +6965,8 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
         direita);
       if (x.data === hoje()) linhaDia.classList.add('hoje-dia');
       return cxDia ? h('div', { class: 'sessao-wrap' }, linhaDia, cxDia) : linhaDia;
-    }) : vazio('Semana sem sessões.'));
+    }) : vazio('Semana sem sessões.'),
+    relogioLigado(a) && sessoes.length > 0 && h('div', { class: 'resumo-slot' }));
   ver();
   if (relogioLigado(a)) preencheAtividades(card, a, sem, ehDono, sessoes);
   return card;
