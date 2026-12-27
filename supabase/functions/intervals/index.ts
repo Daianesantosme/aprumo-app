@@ -49,6 +49,8 @@ const resumeAtividades = (lista: unknown) => (Array.isArray(lista) ? lista : [])
 // marca o de força. Só marca o que ninguém marcou (feito vazio e sem origem); se o atleta desfez, fica "desmarcado".
 const TREINO_CORRIDA = ['rodagem', 'intervalado', 'tempo', 'longao', 'subida', 'regenerativo', 'prova', 'outro'];
 const ATV_CORRIDA = ['Run', 'TrailRun', 'VirtualRun'];
+// força: musculação ou "Cardio" do Garmin (chega como Workout), que a Daiane usa para o fortalecimento
+const ATV_FORCA = ['WeightTraining', 'Workout'];
 async function marcaPeloRelogio(atletaId: string, atividades: Array<Record<string, unknown>>) {
   const hojeBR = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
   const dias = [...new Set(atividades.map((x) => x.data as string))].filter((d) => d <= hojeBR);
@@ -61,7 +63,7 @@ async function marcaPeloRelogio(atletaId: string, atividades: Array<Record<strin
     if (TREINO_CORRIDA.includes(x.tipo)) {
       const run = doDia.filter((a) => ATV_CORRIDA.includes(a.tipo as string)).sort((p, q) => ((q.distancia_m as number) || 0) - ((p.distancia_m as number) || 0))[0];
       if (run) dados = { feito_km: run.distancia_m ? Math.round((run.distancia_m as number) / 10) / 100 : null, feito_tempo_s: run.tempo_s ? Math.round(run.tempo_s as number) : null };
-    } else if (x.tipo === 'forca' && doDia.some((a) => a.tipo === 'WeightTraining')) dados = {};
+    } else if (x.tipo === 'forca' && doDia.some((a) => ATV_FORCA.includes(a.tipo as string))) dados = {};
     if (!dados) continue;
     const { error } = await admin.from('sessoes_treino').update({ feito: true, adaptado: false, feito_origem: 'relogio', ...dados }).eq('id', x.id).is('feito', null);
     if (!error) n++;

@@ -6320,7 +6320,7 @@ function avisoVoltaIntervals() {
 // atividades do relógio na semana mostrada: preenche os espaços que cada treino deixou (sem segurar a tela)
 const fmtKm = (m) => (m / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' km';
 const fmtDur = (s) => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${m} min`; };
-const TIPOS_ATV = { Run: 'Corrida', TrailRun: 'Trail', VirtualRun: 'Corrida (esteira)', Walk: 'Caminhada', Hike: 'Trilha', Ride: 'Pedal', VirtualRide: 'Pedal (rolo)', WeightTraining: 'Musculação', Workout: 'Treino', Swim: 'Natação', Yoga: 'Yoga' };
+const TIPOS_ATV = { Run: 'Corrida', TrailRun: 'Trail', VirtualRun: 'Corrida (esteira)', Walk: 'Caminhada', Hike: 'Trilha', Ride: 'Pedal', VirtualRide: 'Pedal (rolo)', WeightTraining: 'Musculação', Workout: 'Cardio · força', Swim: 'Natação', Yoga: 'Yoga' };
 // ── Cartão do treino sincronizado (Daiane, 27/12/2026): leitura do que o relógio mandou, para atleta e equipe.
 // Resumo · coração (FC e zonas) · previsto × feito em uma frase · tiros e voltas · link para o intervals.
 const ritmoTxt = (sPorKm) => { if (!sPorKm) return null; const t = Math.round(sPorKm); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}/km`; };
