@@ -6346,7 +6346,7 @@ function cartaoAtividade(atv, sessao, a, ehDono) {
         h('thead', null, h('tr', null, ['', 'Dist.', 'Tempo', 'Ritmo', 'FC'].map((t2) => h('th', null, t2)))),
         h('tbody', null, vs.map((v, i) => h('tr', { class: trab && v.tipo !== 'WORK' ? 'volta-rec' : '' },
           h('td', null, trab ? (v.tipo === 'WORK' ? `Tiro ${vs.slice(0, i + 1).filter((y) => y.tipo === 'WORK').length}` : ROT_VOLTA[v.tipo] || 'Recup.') : `Volta ${i + 1}`),
-          h('td', null, v.distancia_m ? fmtKm(v.distancia_m) : '—'), h('td', null, tempoVolta(v.tempo_s)),
+          h('td', null, v.distancia_m ? (v.distancia_m < 950 ? `${Math.round(v.distancia_m)} m` : fmtKm(v.distancia_m)) : '—'), h('td', null, tempoVolta(v.tempo_s)),
           h('td', null, ritmoTxt(v.velocidade > 0 ? 1000 / v.velocidade : null) || '—'), h('td', null, v.fc_media ? String(Math.round(v.fc_media)) : '—')))))));
       bt.textContent = 'Fechar tiros e voltas';
     } catch { toast('Não consegui buscar os tiros agora.', true); } finally { bt.disabled = false; }
