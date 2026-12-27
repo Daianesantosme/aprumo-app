@@ -6292,6 +6292,7 @@ const TIPOS_ATV = { Run: 'Corrida', TrailRun: 'Trail', VirtualRun: 'Corrida (est
 // Resumo · coração (FC e zonas) · previsto × feito em uma frase · tiros e voltas · link para o intervals.
 const ritmoTxt = (sPorKm) => { if (!sPorKm) return null; const t = Math.round(sPorKm); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}/km`; };
 const tempoVolta = (seg) => { const t = Math.round(seg); return t >= 3600 ? sParaTempo(t) : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+const ATV_CORRIDA = ['Run', 'TrailRun', 'VirtualRun'];
 const ROT_VOLTA = { WARMUP: 'Aquec.', COOLDOWN: 'Desaquec.', RECOVERY: 'Recup.', REST: 'Pausa' };
 const ritmoAtv = (x) => (x.velocidade > 0 ? 1000 / x.velocidade : x.distancia_m > 0 && x.tempo_s ? x.tempo_s / (x.distancia_m / 1000) : null);
 const cadenciaPassos = (c) => (c ? Math.round(c < 120 ? c * 2 : c) : null);   // relógio que manda por perna: dobra
@@ -6329,7 +6330,8 @@ function barraZonas(z) {
 }
 function cartaoAtividade(atv, sessao, a, ehDono) {
   const ritmo = ritmoTxt(ritmoAtv(atv));
-  const leitura = sessao && sessao.tipo !== 'descanso' ? leituraPrevisto(sessao, atv) : null;
+  // previsto × feito só entre corrida e corrida (uma caminhada ou um cardio no mesmo dia não é comparado com o treino)
+  const leitura = sessao && TIPOS_CORRIDA.includes(sessao.tipo) && ATV_CORRIDA.includes(atv.tipo) ? leituraPrevisto(sessao, atv) : null;
   const caixaVoltas = h('div');
   const verVoltas = async (bt) => {
     if (caixaVoltas.childNodes.length) { limpa(caixaVoltas); bt.textContent = 'Ver tiros e voltas'; return; }
@@ -6382,7 +6384,9 @@ async function preencheAtividades(card, a, sem, ehDono, sessoes = []) {
     if (!lista.length) return;
     const sessao = sessoes.find((x) => x.id === slot.dataset.sessao);
     const ck = slot.closest('.sessao')?.querySelector('.dz-input');
-    poe(limpa(slot), lista.map((x) => cartaoAtividade(x, sessao, a, ehDono)),
+    // com mais de uma atividade no dia, só a corrida mais longa é comparada com o previsto
+    const principal = lista.filter((x) => ATV_CORRIDA.includes(x.tipo)).sort((p1, p2) => (p2.distancia_m || 0) - (p1.distancia_m || 0))[0];
+    poe(limpa(slot), lista.map((x) => cartaoAtividade(x, x === principal ? sessao : null, a, ehDono)),
       // registrou no relógio e ainda não marcou: sugere, não marca sozinho
       ehDono && ck && !ck.checked && sessao?.feito == null && h('button', { type: 'button', class: 'atv-marcar', onclick: () => { ck.checked = true; ck.dispatchEvent(new Event('change')); } }, 'Marcar como feito'));
   });
