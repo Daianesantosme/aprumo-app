@@ -6338,7 +6338,8 @@ function cartaoAtividade(atv, sessao, a, ehDono) {
       const r = await chamaIntervals({ acao: 'voltas', atleta_id: a.id, atividade_id: atv.id });
       const vs = (r?.voltas || []).filter((v) => v.tempo_s);
       if (!vs.length) return poe(caixaVoltas, h('div', { class: 'mudo', style: 'font-size:12px' }, 'O relógio não mandou tiros nem voltas desta atividade.'));
-      const trab = vs.some((v) => v.tipo === 'WORK');
+      // só é treino de tiros quando há trechos de recuperação; voltas automáticas (todas WORK) ficam como "Volta"
+      const trab = vs.some((v) => v.tipo === 'WORK') && vs.some((v) => v.tipo && v.tipo !== 'WORK');
       poe(caixaVoltas, h('div', { class: 'voltas-rolar' }, h('table', { class: 'voltas' },
         h('thead', null, h('tr', null, ['', 'Dist.', 'Tempo', 'Ritmo', 'FC'].map((t2) => h('th', null, t2)))),
         h('tbody', null, vs.map((v, i) => h('tr', { class: trab && v.tipo !== 'WORK' ? 'volta-rec' : '' },
