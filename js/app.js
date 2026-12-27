@@ -4058,6 +4058,30 @@ function cartaoOcorrencias(a, abertas, { podeResolver, aoMudar }) {
 }
 const ocorrenciasAbertas = (atletaId) => q(sb.from('ocorrencias').select('*').eq('atleta_id', atletaId).is('resolvido_em', null).order('criado_em', { ascending: false }));
 
+// Início do atleta: o treino de hoje em primeiro plano, com o de amanhã como prévia
+async function cartaoTreinoHoje(a, sessSemana) {
+  const hj = hoje();
+  // a semana do Início termina no domingo: o próximo treino pode estar na semana seguinte
+  const sess = hj === somaDias(segunda(hj), 6) ? await q(sb.from('sessoes_treino').select('*').eq('atleta_id', a.id).gte('data', hj).lte('data', somaDias(hj, 7)).order('data')) : sessSemana;
+  const deHoje = sess.filter((x) => x.data === hj);
+  const prox = sess.find((x) => x.data > hj && x.tipo !== 'descanso');
+  const deAmanha = prox ? sess.filter((x) => x.data === prox.data && x.tipo !== 'descanso') : [];
+  const titulo = (x) => (TIPOS_TREINO[x.tipo] || x.tipo || 'Treino') + (x.tipo && x.tipo !== 'forca' && (x.exercicios || []).some((e) => e.nome) ? ' + Força' : '');
+  const status = (x) => x.feito === true ? pontoTexto(['var(--verde)', x.adaptado ? 'Adaptado' : 'Feito']) : x.feito === false ? pontoTexto(['var(--cinza)', 'Não feito']) : null;
+  const dia = new Date(hj + 'T12:00:00');
+  const eyebrow = `Treino de hoje · ${DIAS[(dia.getDay() + 6) % 7]} ${String(dia.getDate()).padStart(2, '0')}`;
+  const rotProx = prox && (prox.data === somaDias(hj, 1) ? 'Amanhã' : (() => { const d2 = new Date(prox.data + 'T12:00:00'); return `Próximo · ${DIAS[(d2.getDay() + 6) % 7].toLowerCase()} ${String(d2.getDate()).padStart(2, '0')}`; })());
+  const amanha = deAmanha.length > 0 && h('div', { class: 'hoje-amanha mudo' }, h('strong', null, rotProx + ': '), deAmanha.map((x) => [titulo(x), x.volume].filter(Boolean).join(' · ')).join(' + '));
+  const treinos = deHoje.filter((x) => x.tipo !== 'descanso');
+  if (!deHoje.length) return h('section', { class: 'hoje-card' }, h('div', { class: 'hoje-eyebrow' }, eyebrow), h('h2', null, 'Sem treino lançado para hoje'), amanha,
+    h('div', { class: 'hoje-acoes' }, h('a', { class: 'link-bt', href: '#/eu/treino' }, 'Ver a semana')));
+  if (!treinos.length) return h('section', { class: 'hoje-card' }, h('div', { class: 'hoje-eyebrow' }, eyebrow), h('h2', null, 'Descanso'), deHoje[0].descricao && h('div', { class: 'mudo' }, deHoje[0].descricao), amanha);
+  return h('section', { class: 'hoje-card' }, h('div', { class: 'hoje-eyebrow' }, eyebrow),
+    treinos.map((x) => h('div', { class: 'item-txt' }, h('div', { class: 'linha entre', style: 'gap:12px;align-items:baseline' }, h('h2', null, titulo(x)), status(x)),
+      blocoTreino(x), x.tipo !== 'forca' && (x.exercicios || []).some((e) => e.nome) && h('div', { class: 'forca-tit' }, 'Força'), listaExerciciosDia(x.exercicios))),
+    h('div', { class: 'hoje-acoes' }, h('a', { class: 'botao mini', href: '#/eu/treino' }, treinos.every((x) => x.feito != null) ? 'Ver no treino' : 'Marcar como foi'), h('a', { class: 'link-bt', href: '#/eu/treino' }, 'Ver a semana')),
+    amanha);
+}
 async function atletaInicio(a, corpo) {
   const ini = segunda(hoje()), fim = somaDias(ini, 6);
   const [provas, ultimo, planos, sess, eq] = await Promise.all([
@@ -4094,6 +4118,7 @@ async function atletaInicio(a, corpo) {
   const externo = a.treinador_nome || a.treinador_assessoria;
   const equipe = [...lista.map((m) => [AREAS[m.area] || m.area, [m.nome, m.organizacao].filter(Boolean).join(' · ')]), ...(externo && !lista.some((m) => m.area === 'treino') ? [['Treino', [a.treinador_nome, a.treinador_assessoria].filter(Boolean).join(' · ')]] : [])];
   poe(limpa(corpo),
+    await cartaoTreinoHoje(a, sess),
     blocoAvisar,
     blocoNotificacoes(true),
     h('div', { class: 'tiles tiles-inicio' },
@@ -6263,7 +6288,85 @@ function avisoVoltaIntervals() {
 const fmtKm = (m) => (m / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' km';
 const fmtDur = (s) => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${m} min`; };
 const TIPOS_ATV = { Run: 'Corrida', TrailRun: 'Trail', VirtualRun: 'Corrida (esteira)', Walk: 'Caminhada', Hike: 'Trilha', Ride: 'Pedal', VirtualRide: 'Pedal (rolo)', WeightTraining: 'Musculação', Workout: 'Treino', Swim: 'Natação', Yoga: 'Yoga' };
-async function preencheAtividades(card, a, sem, ehDono) {
+// ── Cartão do treino sincronizado (Daiane, 27/12/2026): leitura do que o relógio mandou, para atleta e equipe.
+// Resumo · coração (FC e zonas) · previsto × feito em uma frase · tiros e voltas · link para o intervals.
+const ritmoTxt = (sPorKm) => { if (!sPorKm) return null; const t = Math.round(sPorKm); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}/km`; };
+const tempoVolta = (seg) => { const t = Math.round(seg); return t >= 3600 ? sParaTempo(t) : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+const ROT_VOLTA = { WARMUP: 'Aquec.', COOLDOWN: 'Desaquec.', RECOVERY: 'Recup.', REST: 'Pausa' };
+const ritmoAtv = (x) => (x.velocidade > 0 ? 1000 / x.velocidade : x.distancia_m > 0 && x.tempo_s ? x.tempo_s / (x.distancia_m / 1000) : null);
+const cadenciaPassos = (c) => (c ? Math.round(c < 120 ? c * 2 : c) : null);   // relógio que manda por perna: dobra
+// volume e zona prescritos, lidos do texto do treino ("10 km", "45 min", "1h20", "Z2 · 5:30/km")
+function previstoDe(x) {
+  const v = String(x.volume || '');
+  const km = v.match(/(\d+(?:[.,]\d+)?)\s*km/i), hm = v.match(/(\d+)\s*h\s*(\d+)?/i), mi = v.match(/(\d+)\s*min/i);
+  const zona = String(x.intensidade || x.descricao || '').match(/\bZ\s?([1-5])\b/i);
+  return { km: km ? Number(km[1].replace(',', '.')) : null, min: hm ? Number(hm[1]) * 60 + Number(hm[2] || 0) : mi ? Number(mi[1]) : null, zona: zona ? Number(zona[1]) : null };
+}
+// a frase do previsto × feito (pela distância ou tempo, e pela frequência cardíaca quando o relógio manda as 5 zonas)
+function leituraPrevisto(x, atv) {
+  const p = previstoDe(x), frases = [];
+  let ok = true;
+  const comp = (feito, prev, un) => { const d = (feito - prev) / prev; if (Math.abs(d) <= 0.15) return null; ok = false; return `${Math.round(Math.abs(d) * 100)}% ${d > 0 ? 'mais' : 'menos'} ${un} que o previsto`; };
+  if (p.km && atv.distancia_m) { const f = comp(atv.distancia_m / 1000, p.km, 'distância'); if (f) frases.push(f); }
+  else if (p.min && atv.tempo_s) { const f = comp(atv.tempo_s / 60, p.min, 'tempo'); if (f) frases.push(f); }
+  const z = atv.zonas_fc, tot = z ? z.reduce((s2, n) => s2 + (n || 0), 0) : 0;
+  if (p.zona && z && z.length >= 5 && tot > 0) {
+    const acima = z.slice(p.zona).reduce((s2, n) => s2 + (n || 0), 0) / tot, naZona = z.slice(p.zona - 1).reduce((s2, n) => s2 + (n || 0), 0) / tot;
+    if (p.zona <= 3 && acima > 0.35) { ok = false; frases.push(`${Math.round(acima * 100)}% do tempo acima da zona pedida (Z${p.zona}), pela frequência cardíaca`); }
+    else if (p.zona >= 4 && naZona < 0.2) { ok = false; frases.push(`pouco tempo na zona pedida (Z${p.zona}), pela frequência cardíaca`); }
+  }
+  if (!p.km && !p.min && !(p.zona && z)) return null;
+  return { ok, texto: ok ? 'Dentro do previsto' : frases.join(' · ').replace(/^./, (c) => c.toUpperCase()) };
+}
+function barraZonas(z) {
+  const tot = z.reduce((s2, n) => s2 + (n || 0), 0);
+  if (!tot) return null;
+  const cores = ['#E9D9D2', '#D3AD9F', '#B97A68', '#9A4A3A', '#6E2418', '#4A140C', '#2E0904'];
+  const pcts = z.map((n) => Math.round(((n || 0) / tot) * 100));
+  return h('div', { class: 'zonas-fc', title: 'Tempo em cada zona de frequência cardíaca' },
+    h('div', { class: 'zonas-barra' }, z.map((n, i) => (n ? h('i', { style: `flex:${n};background:${cores[i] || cores[cores.length - 1]}`, title: `Z${i + 1}: ${pcts[i]}%` }) : null))),
+    h('div', { class: 'zonas-leg' }, z.map((n, i) => pcts[i] >= 3 && h('span', null, h('b', null, `Z${i + 1}`), ` ${pcts[i]}%`))));
+}
+function cartaoAtividade(atv, sessao, a, ehDono) {
+  const ritmo = ritmoTxt(ritmoAtv(atv));
+  const leitura = sessao && sessao.tipo !== 'descanso' ? leituraPrevisto(sessao, atv) : null;
+  const caixaVoltas = h('div');
+  const verVoltas = async (bt) => {
+    if (caixaVoltas.childNodes.length) { limpa(caixaVoltas); bt.textContent = 'Ver tiros e voltas'; return; }
+    bt.disabled = true;
+    try {
+      const r = await chamaIntervals({ acao: 'voltas', atleta_id: a.id, atividade_id: atv.id });
+      const vs = (r?.voltas || []).filter((v) => v.tempo_s);
+      if (!vs.length) return poe(caixaVoltas, h('div', { class: 'mudo', style: 'font-size:12px' }, 'O relógio não mandou tiros nem voltas desta atividade.'));
+      const trab = vs.some((v) => v.tipo === 'WORK');
+      poe(caixaVoltas, h('div', { class: 'voltas-rolar' }, h('table', { class: 'voltas' },
+        h('thead', null, h('tr', null, ['', 'Dist.', 'Tempo', 'Ritmo', 'FC'].map((t2) => h('th', null, t2)))),
+        h('tbody', null, vs.map((v, i) => h('tr', { class: trab && v.tipo !== 'WORK' ? 'volta-rec' : '' },
+          h('td', null, trab ? (v.tipo === 'WORK' ? `Tiro ${vs.slice(0, i + 1).filter((y) => y.tipo === 'WORK').length}` : ROT_VOLTA[v.tipo] || 'Recup.') : `Volta ${i + 1}`),
+          h('td', null, v.distancia_m ? fmtKm(v.distancia_m) : '—'), h('td', null, tempoVolta(v.tempo_s)),
+          h('td', null, ritmoTxt(v.velocidade > 0 ? 1000 / v.velocidade : null) || '—'), h('td', null, v.fc_media ? String(Math.round(v.fc_media)) : '—')))))));
+      bt.textContent = 'Fechar tiros e voltas';
+    } catch { toast('Não consegui buscar os tiros agora.', true); } finally { bt.disabled = false; }
+  };
+  const btVoltas = (atv.voltas > 1 || ['intervalado', 'tempo', 'prova'].includes(sessao?.tipo)) && h('button', { type: 'button', class: 'link-bt', onclick: (e) => verVoltas(e.currentTarget) }, 'Ver tiros e voltas');
+  const extra = [atv.carga != null && `carga ${Math.round(atv.carga)}`, atv.rpe != null && `esforço ${atv.rpe}/10`, atv.calorias && `${Math.round(atv.calorias)} kcal`].filter(Boolean);
+  return h('div', { class: 'atv-card' },
+    h('div', { class: 'atv-topo' }, icone('activity', 14), h('strong', null, TIPOS_ATV[atv.tipo] || atv.tipo), atv.hora && h('span', { class: 'mudo' }, atv.hora), atv.aparelho && h('span', { class: 'atv-ap' }, atv.aparelho)),
+    h('div', { class: 'atv-nums' },
+      atv.distancia_m ? h('div', null, h('b', null, fmtKm(atv.distancia_m)), h('span', null, 'distância')) : null,
+      atv.tempo_s ? h('div', null, h('b', null, sParaTempo(Math.round(atv.tempo_s))), h('span', null, 'tempo')) : null,
+      ritmo && atv.distancia_m ? h('div', null, h('b', null, ritmo), h('span', null, 'ritmo médio')) : null,
+      atv.subida_m ? h('div', null, h('b', null, `${Math.round(atv.subida_m)} m`), h('span', null, 'subida')) : null),
+    (atv.fc_media || atv.cadencia) && h('div', { class: 'atv-fc' },
+      atv.fc_media && h('span', null, h('span', { class: 'coracao', 'aria-hidden': 'true' }, '♥'), ` ${Math.round(atv.fc_media)} bpm média`, atv.fc_max ? ` · ${Math.round(atv.fc_max)} máx` : ''),
+      atv.cadencia && h('span', null, `${cadenciaPassos(atv.cadencia)} passos/min`)),
+    atv.zonas_fc && barraZonas(atv.zonas_fc),
+    leitura && h('div', { class: 'atv-leitura ' + (leitura.ok ? 'ok' : 'fora') }, leitura.ok ? '✓ ' : '', leitura.texto),
+    !ehDono && extra.length > 0 && h('div', { class: 'mudo', style: 'font-size:12px' }, extra.join(' · ')),
+    h('div', { class: 'linha', style: 'gap:14px;flex-wrap:wrap' }, btVoltas, h('a', { class: 'link-bt', href: `https://intervals.icu/activities/${encodeURIComponent(atv.id)}`, target: '_blank', rel: 'noopener' }, 'Abrir no intervals')),
+    caixaVoltas);
+}
+async function preencheAtividades(card, a, sem, ehDono, sessoes = []) {
   const slots = [...card.querySelectorAll('.atv-slot')];
   if (!slots.length) return;
   let r;
@@ -6276,13 +6379,11 @@ async function preencheAtividades(card, a, sem, ehDono) {
   slots.forEach((slot) => {
     const lista = porDia[slot.dataset.data] || [];
     if (!lista.length) return;
+    const sessao = sessoes.find((x) => x.id === slot.dataset.sessao);
     const ck = slot.closest('.sessao')?.querySelector('.dz-input');
-    poe(limpa(slot), lista.map((x) => h('div', { class: 'atv' },
-      icone('activity', 14),
-      h('span', null, h('strong', null, TIPOS_ATV[x.tipo] || x.tipo), [x.distancia_m ? fmtKm(x.distancia_m) : null, x.tempo_s ? fmtDur(x.tempo_s) : null, x.subida_m ? `${Math.round(x.subida_m)} m D+` : null].filter(Boolean).map((t) => ' · ' + t).join('')),
-      x.aparelho && h('span', { class: 'atv-ap' }, x.aparelho))),
+    poe(limpa(slot), lista.map((x) => cartaoAtividade(x, sessao, a, ehDono)),
       // registrou no relógio e ainda não marcou: sugere, não marca sozinho
-      ehDono && ck && !ck.checked && h('button', { type: 'button', class: 'atv-marcar', onclick: () => { ck.checked = true; ck.dispatchEvent(new Event('change')); } }, 'Marcar como feito'));
+      ehDono && ck && !ck.checked && sessao?.feito == null && h('button', { type: 'button', class: 'atv-marcar', onclick: () => { ck.checked = true; ck.dispatchEvent(new Event('change')); } }, 'Marcar como feito'));
   });
 }
 
@@ -6432,16 +6533,17 @@ async function secaoTreino(a, corpo, idx, focoId) {
   const sessoes = semanas.length ? await q(sb.from('sessoes_treino').select('*').in('semana_id', semanas.map((x) => x.id)).order('data')) : [];
   limpa(corpo);
   const recarregar = (k) => secaoTreino(a, corpo, typeof k === 'number' ? k : idx);
-  poe(corpo, cartaoRelogio(a, ehDono));
-  poe(corpo, await lembreteExercicios(a, ehDono));
-  poe(corpo, await avisoCicloTreino(a));
+  // o treino (com o dia de hoje no topo) vem primeiro; relógio, exercícios e ciclo ficam logo depois
+  const apoio = h('div', { class: 'treino-apoio' });
+  poe(apoio, cartaoRelogio(a, ehDono));
+  poe(apoio, await lembreteExercicios(a, ehDono));
+  poe(apoio, await avisoCicloTreino(a));
   if (!a.treino_origem && papel === 'admin') poe(corpo, h('div', { class: 'card briefing-box' }, 'Defina quem prescreve o treino deste atleta na aba ', h('a', { href: `#/a/${a.id}/equipe`, class: 'acao' }, 'Equipe'), '.'));
   const caixa = h('div', { class: 'card', style: 'display:none' });
   const lancar = podeLancar && h('button', { class: 'criar mini-criar', onclick: () => { caixa.style.display = 'block'; formSemana(a, caixa, null, [], (salvo) => secaoTreino(a, corpo, undefined, salvo?.id)); } }, icone('plus', 16), h('span', { class: 'rot' }, 'Lançar semana'));
   if (!podeLancar && ehDono) poe(corpo, h('p', { class: 'mudo' }, a.treino_origem ? 'A sua planilha é prescrita pelo seu treinador. Marque o que fez e comente: a equipe acompanha por aqui.'
     : 'A forma como o seu treino entra aqui ainda está sendo definida com a Daiane.'));
-  if (semanas.length) poe(corpo, legendaPlanilha());
-  if (!semanas.length) return poe(corpo, h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Planilha de treino'), lancar), caixa, vazio('Nenhuma semana de treino lançada ainda.', { icone: 'activity', titulo: 'Sem treinos lançados' }));
+  if (!semanas.length) return poe(corpo, h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Planilha de treino'), lancar), caixa, apoio, vazio('Nenhuma semana de treino lançada ainda.', { icone: 'activity', titulo: 'Sem treinos lançados' }));
   // semana mostrada: a da data de hoje ou a mais recente que já começou
   if (focoId) idx = semanas.findIndex((x) => x.id === focoId);
   if (idx == null || idx < 0) { idx = semanas.findIndex((x) => x.inicio <= hoje()); if (idx < 0) idx = semanas.length - 1; }
@@ -6451,6 +6553,7 @@ async function secaoTreino(a, corpo, idx, focoId) {
     nav: h('div', { class: 'linha', style: 'gap:16px' },
       semanas.length > 1 && navSemana(idx < semanas.length - 1, idx > 0, () => recarregar(idx + 1), () => recarregar(idx - 1), () => secaoTreino(a, corpo, -1), sem.inicio <= hoje() && hoje() <= somaDias(sem.inicio, 6)),
       botaoImprimir(a, 'Planilha de treino'), lancar) }));
+  poe(corpo, apoio, legendaPlanilha());
   poe(corpo, await recuperacaoDaSemana(a, sem.inicio));
 }
 
@@ -6682,6 +6785,17 @@ function editarDia(a, x, caixa, aoSalvar) {
   caixa.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
 }
 
+// Treino de hoje em primeiro plano (Daiane, 27/12/2026): na semana corrente, o dia de hoje abre a lista; o resto vem depois.
+function listaSemanaHojePrimeiro(sessoes, linha) {
+  const dHoje = sessoes.filter((x) => x.data === hoje());
+  if (!dHoje.length) return h('div', { class: 'lista' }, sessoes.map(linha));
+  const resto = sessoes.filter((x) => x.data !== hoje());
+  return h('div', null,
+    h('div', { class: 'hoje-eyebrow sem-eyebrow' }, 'Hoje'),
+    h('div', { class: 'lista' }, dHoje.map(linha)),
+    resto.length > 0 && h('div', { class: 'hoje-eyebrow sem-eyebrow', style: 'margin-top:20px' }, 'Restante da semana'),
+    resto.length > 0 && h('div', { class: 'lista' }, resto.map(linha)));
+}
 function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) {
   const card = h('div', { class: 'semana' });
   const previstas = sessoes.filter((x) => x.tipo !== 'descanso');
@@ -6695,7 +6809,7 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
           podeLancar && h('button', { type: 'button', class: 'leve mini ver-original', onclick: () => formSemana(a, card, sem, sessoes, recarregar) }, icone('edit', 16), 'Editar semana'))),
       nav || null),
     sem.observacoes && h('div', { class: 'comentario', style: 'margin:0 0 16px' }, sem.observacoes),
-    sessoes.length ? h('div', { class: 'lista' }, sessoes.map((x) => {
+    sessoes.length ? listaSemanaHojePrimeiro(sessoes, (x) => {
       const dt = new Date(x.data + 'T12:00:00');
       // Três desfechos (pedido da Daiane, 06/12/2026): feito, adaptado (o que fez e por quê) e não feito (justificativa).
       const status = x.feito === true && x.adaptado ? (x.adaptacao_ok === true ? ['var(--verde)', 'Adaptado · conta como feito'] : x.adaptacao_ok === false ? ['var(--cinza)', 'Adaptado · não conta'] : ['var(--dourado)', 'Adaptado · a avaliar']) : x.feito === true ? ['var(--verde)', 'Feito'] : x.feito === false ? ['var(--cinza)', 'Não feito'] : ['#E4DED6', 'Não marcado'];
@@ -6778,12 +6892,13 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
             h('span', { class: 'mudo' }, 'A adaptação faz sentido?'),
             h('button', { type: 'button', class: 'link-bt' + (x.adaptacao_ok === true ? ' on' : ''), onclick: async () => { await q(sb.from('sessoes_treino').update({ adaptacao_ok: true }).eq('id', x.id)); toast('Conta como feito.'); recarregar(); } }, x.adaptacao_ok === true ? '✓ Sim, conta como feito' : 'Sim, conta como feito'),
             h('button', { type: 'button', class: 'link-bt' + (x.adaptacao_ok === false ? ' on' : ''), onclick: async () => { await q(sb.from('sessoes_treino').update({ adaptacao_ok: false }).eq('id', x.id)); toast('Não conta como feito.'); recarregar(); } }, x.adaptacao_ok === false ? '✓ Não, não conta' : 'Não, não conta')),
-          intervalsOAuth() && a.intervals_conectado_em && h('div', { class: 'atv-slot', 'data-data': x.data })),
+          relogioLigado(a) && x.tipo !== 'descanso' && h('div', { class: 'atv-slot', 'data-data': x.data, 'data-sessao': x.id })),
         direita);
+      if (x.data === hoje()) linhaDia.classList.add('hoje-dia');
       return cxDia ? h('div', { class: 'sessao-wrap' }, linhaDia, cxDia) : linhaDia;
-    })) : vazio('Semana sem sessões.'));
+    }) : vazio('Semana sem sessões.'));
   ver();
-  if (intervalsOAuth() && a.intervals_conectado_em) preencheAtividades(card, a, sem, ehDono);
+  if (relogioLigado(a)) preencheAtividades(card, a, sem, ehDono, sessoes);
   return card;
 }
 

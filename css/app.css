@@ -1643,6 +1643,40 @@ svg.grafico .g-vazio { fill: #E6DFD6; }
 .atv-marcar { height: auto; padding: 0; background: none; border: 0; color: var(--terra); font-size: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .atv-marcar:hover { background: none; color: var(--terra-2); }
 
+/* Cartão do treino sincronizado (relógio) */
+.atv-slot { flex-direction: column; align-items: stretch; }
+.atv-card { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--linha); border-left: 3px solid var(--verde); border-radius: 10px; background: #fff; font-size: 13px; }
+.atv-topo { display: flex; align-items: center; gap: 8px; color: #24563E; }
+.item-txt .atv-topo strong { display: inline; font-size: 13px; margin: 0; }
+.atv-topo .ic { display: grid; }
+.atv-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px 14px; }
+.atv-nums div { display: grid; }
+.atv-nums b { font-family: 'Fraunces', Georgia, serif; font-size: 18px; font-weight: 600; line-height: 1.15; color: var(--tinta); }
+.atv-nums span { font-size: 11px; color: var(--mudo, #77706A); }
+.atv-fc { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--tinta); }
+.coracao { color: var(--terra); }
+.zonas-barra { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; }
+.zonas-barra i { display: block; min-width: 2px; }
+.zonas-leg { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 4px; font-size: 11px; color: var(--mudo, #77706A); }
+.zonas-leg b { color: var(--tinta); font-weight: 600; }
+.atv-leitura { padding: 6px 10px; border-radius: 6px; font-weight: 600; font-size: 13px; }
+.atv-leitura.ok { background: #E9F2EC; color: #24563E; }
+.atv-leitura.fora { background: #F8EEDB; color: #6B4E10; }
+table.voltas { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+table.voltas th { text-align: left; font-weight: 500; color: var(--cinza); border-bottom: 1px solid var(--linha); }
+table.voltas td { border-bottom: 1px solid var(--linha); }
+table.voltas td, table.voltas th { padding: 5px 6px; white-space: nowrap; }
+@media (max-width: 640px) { table.voltas td, table.voltas th { padding: 5px 4px; font-size: 11px; } }
+table.voltas tr.volta-rec td { color: var(--mudo, #77706A); }
+
+/* Treino de hoje em primeiro plano */
+.hoje-card { padding: 18px 20px; border-radius: 14px; background: #fff; border: 1px solid var(--linha); border-top: 4px solid var(--terra); margin-bottom: 24px; }
+.hoje-card .hoje-eyebrow { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--terra); font-weight: 600; }
+.hoje-card h2 { font-family: 'Fraunces', Georgia, serif; margin: 4px 0 6px; font-size: 24px; }
+.hoje-card .hoje-acoes { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-top: 12px; }
+.hoje-card .hoje-amanha { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--linha); font-size: 13px; }
+.sessao.hoje-dia { background: #FBF6F3; box-shadow: inset 3px 0 0 var(--terra); }
+
 /* Fotos da avaliação física */
 .fotos-av select, .fotos-av input[type=file] { max-width: 100%; }
 .fotos-grade { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; max-width: 760px; }
@@ -2148,3 +2182,6 @@ details.tabela-dados[open] > summary .ic { transform: translateY(1px) rotate(180
 .feito-numeros .feito-num { width: 72px; }
 .feito-numeros .feito-tempo { width: 190px; }
 .feito-resumo { font-size: 13px; margin-top: 4px; }
+.sem-eyebrow { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--terra); font-weight: 600; margin: 4px 0 8px; }
+.atv-slot, .atv-card { min-width: 0; }
+.voltas-rolar { overflow-x: auto; -webkit-overflow-scrolling: touch; }

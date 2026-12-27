@@ -35,10 +35,15 @@ const CORS = {
   'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
 };
 // só o que a tela usa. Atividades que vieram do Strava chegam sem dados (o Strava não libera pela API) e ficam de fora.
+const num = (v: unknown) => (typeof v === 'number' && isFinite(v) ? v : null);
 const resumeAtividades = (lista: unknown) => (Array.isArray(lista) ? lista : []).filter((x) => x?.start_date_local && x?.type).map((x) => ({
-  id: x.id, data: String(x.start_date_local).slice(0, 10), tipo: x.type, nome: x.name || null,
-  distancia_m: x.distance ?? null, tempo_s: x.moving_time ?? x.elapsed_time ?? null,
+  id: x.id, data: String(x.start_date_local).slice(0, 10), hora: String(x.start_date_local).slice(11, 16), tipo: x.type, nome: x.name || null,
+  distancia_m: x.distance ?? null, tempo_s: x.moving_time ?? x.elapsed_time ?? null, total_s: x.elapsed_time ?? null,
   subida_m: x.total_elevation_gain ?? null, aparelho: x.device_name || null,
+  // estatísticas para o cartão do treino (o que o relógio mandou; o que faltar vem nulo)
+  velocidade: num(x.average_speed), fc_media: num(x.average_heartrate), fc_max: num(x.max_heartrate), cadencia: num(x.average_cadence),
+  carga: num(x.icu_training_load), rpe: num(x.icu_rpe), sensacao: num(x.feel), calorias: num(x.calories),
+  zonas_fc: Array.isArray(x.icu_hr_zone_times) ? x.icu_hr_zone_times : null, voltas: num(x.icu_lap_count),
 }));
 const json = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 const admin = createClient(URL_SB, SERVICE, { auth: { persistSession: false } });
@@ -123,6 +128,25 @@ Deno.serve(async (req) => {
     }
     if (!r.ok) return json({ erro: 'intervals', status: r.status }, 502);
     return json({ atividades: resumeAtividades(await r.json()), conectado: true });
+  }
+
+  // tiros e voltas de uma atividade (só se ela for mesmo deste atleta)
+  if (corpo.acao === 'voltas') {
+    const idAtv = String(corpo.atividade_id || '').replace(/[^\w-]/g, '');
+    if (!idAtv) return json({ erro: 'atividade' }, 400);
+    const { data: at } = await admin.from('atletas').select('intervals_id').eq('id', atletaId).maybeSingle();
+    const cab = t ? { Authorization: `Bearer ${t.access_token}` } : (API_KEY ? { Authorization: 'Basic ' + btoa('API_KEY:' + API_KEY) } : null);
+    if (!cab) return json({ voltas: [], erro: 'sem_chave' });
+    const r = await fetch(`${API}/api/v1/activity/${idAtv}?intervals=true`, { headers: cab });
+    if (!r.ok) return json({ voltas: [], erro: 'intervals', status: r.status });
+    const atv = await r.json();
+    const dono = normalizaId(atv?.icu_athlete_id), esperado = normalizaId(t?.intervals_athlete_id || at?.intervals_id);
+    if (!dono || dono !== esperado) return json({ erro: 'sem_acesso' }, 403);
+    const voltas = (Array.isArray(atv.icu_intervals) ? atv.icu_intervals : []).map((v: Record<string, unknown>) => ({
+      tipo: v.type || null, rotulo: v.label || null, distancia_m: num(v.distance), tempo_s: num(v.moving_time) ?? num(v.elapsed_time),
+      velocidade: num(v.average_speed), fc_media: num(v.average_heartrate), fc_max: num(v.max_heartrate), subida_m: num(v.total_elevation_gain),
+    }));
+    return json({ voltas });
   }
 
   if (corpo.acao === 'desconectar') {
