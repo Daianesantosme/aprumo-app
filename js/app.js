@@ -2347,6 +2347,13 @@ const pctFeitos = (lista) => { const l = lista.filter((x) => !adaptacaoAAvaliar(
 async function dadosEvolucao(ativos) {
   if (!ativos.length) return [];
   const ids = ativos.map((a) => a.id), semanas = semanasRecentes(8), desde = semanas[0], d30 = new Date(Date.now() - 30 * 864e5).toISOString();
+  // relógio (Daiane, 27/12/2026): últimos 7 dias de quem tem o intervals ligado, para o alerta de "fez mais / mais forte".
+  // Vem antes dos treinos porque a leitura do relógio também marca como feito o que foi treinado.
+  const d7r = somaDias(hoje(), -6);
+  const relogio = {};
+  await Promise.all(ativos.filter(relogioLigado).map(async (a) => {
+    try { const r = await Promise.race([chamaIntervals({ acao: 'atividades', atleta_id: a.id, de: d7r, ate: hoje() }), new Promise((_, rej) => setTimeout(() => rej(new Error('tempo')), 8000))]); relogio[a.id] = r?.atividades || []; } catch { /* sem relógio agora: o painel segue sem esse sinal */ }
+  }));
   const [chks, sess, provas, rels, recs, ocorrs, pads] = await Promise.all([
     q(sb.from('checkins').select('atleta_id,data,sono,energia,motivacao,dor').in('atleta_id', ids).gte('data', desde)),
     q(sb.from('sessoes_treino').select('atleta_id,data,tipo,feito,adaptado,adaptacao_ok,adaptacao_tipo,volume,intensidade,descricao').in('atleta_id', ids).gte('data', desde).lte('data', hoje())),
@@ -2356,12 +2363,6 @@ async function dadosEvolucao(ativos) {
     q(sb.from('ocorrencias').select('atleta_id,tipo,gravidade').in('atleta_id', ids).is('resolvido_em', null)),
     q(sb.from('perfil_equipe').select('atleta_id,padrao_adesao').in('atleta_id', ids)),
   ]);
-  // relógio (Daiane, 27/12/2026): últimos 7 dias de quem tem o intervals ligado, para o alerta de "fez mais / mais forte"
-  const d7r = somaDias(hoje(), -6);
-  const relogio = {};
-  await Promise.all(ativos.filter(relogioLigado).map(async (a) => {
-    try { const r = await Promise.race([chamaIntervals({ acao: 'atividades', atleta_id: a.id, de: d7r, ate: hoje() }), new Promise((_, rej) => setTimeout(() => rej(new Error('tempo')), 8000))]); relogio[a.id] = r?.atividades || []; } catch { /* sem relógio agora: o painel segue sem esse sinal */ }
-  }));
   return ativos.map((a) => {
     const c = chks.filter((r) => r.atleta_id === a.id), ss = sess.filter((r) => r.atleta_id === a.id && r.tipo !== 'descanso' && (r.data < hoje() || r.feito != null));
     const bem = semanas.map((w) => { const v = c.filter((r) => segunda(r.data) === w).flatMap((r) => [r.sono, r.energia, r.motivacao]).filter((n) => n != null); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; });
@@ -4116,6 +4117,8 @@ function blocoTresSemanas(sess3, ini) {
 }
 async function atletaInicio(a, corpo) {
   const ini = segunda(hoje()), fim = somaDias(ini, 6);
+  // relógio ligado: lê os últimos dias antes (marca como feito o que o relógio registrou); sem resposta em 5 s, segue sem
+  if (relogioLigado(a)) await Promise.race([chamaIntervals({ acao: 'atividades', atleta_id: a.id, de: somaDias(hoje(), -6), ate: hoje() }).catch(() => null), new Promise((ok) => setTimeout(ok, 5000))]);
   let [provas, ultimo, planos, sess, eq] = await Promise.all([
     q(sb.from('provas').select('*').eq('atleta_id', a.id).gte('data', hoje()).order('data').limit(10)),
     q(sb.from('checkins').select('data').eq('atleta_id', a.id).order('data', { ascending: false }).limit(1)),
@@ -6431,7 +6434,7 @@ function cartaoAtividade(atv, sessao, a, ehDono) {
     h('div', { class: 'linha', style: 'gap:14px;flex-wrap:wrap' }, btVoltas, h('a', { class: 'link-bt', href: `https://intervals.icu/activities/${encodeURIComponent(atv.id)}`, target: '_blank', rel: 'noopener' }, 'Abrir no intervals')),
     caixaVoltas);
 }
-async function preencheAtividades(card, a, sem, ehDono, sessoes = []) {
+async function preencheAtividades(card, a, sem, ehDono, sessoes = [], recarregar = null) {
   const slots = [...card.querySelectorAll('.atv-slot')];
   if (!slots.length && !card.querySelector('.resumo-slot')) return;
   let r;
@@ -6439,6 +6442,8 @@ async function preencheAtividades(card, a, sem, ehDono, sessoes = []) {
   // para a equipe: diz por que o relógio não aparece (o atleta não vê esses avisos técnicos)
   const motivo = { sem_chave: 'Leitura do intervals.icu desligada: falta a chave da Daiane no servidor.', sem_permissao: 'O intervals.icu recusou: confira se o atleta adicionou a Daiane como treinadora e se o ID está certo.', sem_id: 'O atleta ainda não informou o ID do intervals.icu.' }[r?.erro];
   if (motivo && !ehDono && !card.querySelector('.atv-aviso')) card.querySelector('h2, h3')?.after(h('div', { class: 'atv-aviso mudo', style: 'font-size:12px;margin:4px 0 8px' }, motivo));
+  // o relógio acabou de marcar treinos como feitos: redesenha a semana com a marcação nova
+  if (r?.marcados > 0 && recarregar) return recarregar();
   const slotResumo = card.querySelector('.resumo-slot');
   if (slotResumo) poe(limpa(slotResumo), resumoSemanaRelogio(sessoes, r?.atividades || [], ehDono));
   const porDia = {};
@@ -6881,7 +6886,7 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
     sessoes.length ? listaSemanaHojePrimeiro(sessoes, (x) => {
       const dt = new Date(x.data + 'T12:00:00');
       // Três desfechos (pedido da Daiane, 06/12/2026): feito, adaptado (o que fez e por quê) e não feito (justificativa).
-      const status = x.feito === true && x.adaptado ? (x.adaptacao_ok === true ? ['var(--verde)', 'Adaptado · conta como feito'] : x.adaptacao_ok === false ? ['var(--cinza)', 'Adaptado · não conta'] : ['var(--dourado)', 'Adaptado · a avaliar']) : x.feito === true ? ['var(--verde)', 'Feito'] : x.feito === false ? ['var(--cinza)', 'Não feito'] : ['#E4DED6', 'Não marcado'];
+      const status = x.feito === true && x.adaptado ? (x.adaptacao_ok === true ? ['var(--verde)', 'Adaptado · conta como feito'] : x.adaptacao_ok === false ? ['var(--cinza)', 'Adaptado · não conta'] : ['var(--dourado)', 'Adaptado · a avaliar']) : x.feito === true ? ['var(--verde)', x.feito_origem === 'relogio' ? 'Feito · pelo relógio' : 'Feito'] : x.feito === false ? ['var(--cinza)', 'Não feito'] : ['#E4DED6', 'Não marcado'];
       let direita;
       if (ehDono) {
         const feito = h('input', { type: 'checkbox', checked: x.feito === true && !x.adaptado, 'aria-label': `Marcar ${TIPOS_TREINO[x.tipo] || 'treino'} como feito` });
@@ -6953,8 +6958,9 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
           x.tipo !== 'descanso' && (x.exercicios || []).some((e) => e.nome) && x.tipo !== 'forca' && h('div', { class: 'forca-tit' }, 'Força'),
           x.tipo !== 'descanso' && listaExerciciosDia(x.exercicios),
           x.tipo !== 'descanso' && botoesExecucao(x.descricao),
+          ehDono && x.feito === true && x.feito_origem === 'relogio' && h('div', { class: 'feito-relogio' }, '✓ Marcado pelo relógio. Se não foi este treino, desfaça ou adapte.'),
           podeLancar && h('button', { type: 'button', class: 'link-bt', style: 'margin-top:6px', onclick: () => editarDia(a, x, cxDia, recarregar) }, 'Editar dia'),
-          !ehDono && x.feito === true && resumoFeito(x) && h('div', { class: 'feito-resumo' }, h('strong', null, 'Registrou: '), resumoFeito(x)),
+          !ehDono && x.feito === true && x.feito_origem !== 'relogio' && resumoFeito(x) && h('div', { class: 'feito-resumo' }, h('strong', null, 'Registrou: '), resumoFeito(x)),
           !ehDono && x.comentario_atleta && h('div', { style: 'font-size:14px;margin-top:6px' }, x.adaptado ? h('strong', null, `${{ mais: 'Fez mais', menos: 'Fez menos', diferente: 'Fez diferente' }[x.adaptacao_tipo] || 'O que fez'}: `) : x.feito === false ? h('strong', null, 'Justificativa: ') : null, x.adaptado || x.feito === false ? x.comentario_atleta : `"${x.comentario_atleta}"`),
           // a equipe avalia a adaptação: faz sentido → conta como feito; não faz → não conta
           !ehDono && podeLancar && x.feito === true && x.adaptado && h('div', { class: 'linha avalia-ad', style: 'gap:12px;margin-top:6px;font-size:13px' },
@@ -6968,7 +6974,7 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
     }) : vazio('Semana sem sessões.'),
     relogioLigado(a) && sessoes.length > 0 && h('div', { class: 'resumo-slot' }));
   ver();
-  if (relogioLigado(a)) preencheAtividades(card, a, sem, ehDono, sessoes);
+  if (relogioLigado(a)) preencheAtividades(card, a, sem, ehDono, sessoes, recarregar);
   return card;
 }
 

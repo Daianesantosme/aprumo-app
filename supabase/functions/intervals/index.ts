@@ -45,6 +45,29 @@ const resumeAtividades = (lista: unknown) => (Array.isArray(lista) ? lista : [])
   carga: num(x.icu_training_load), rpe: num(x.icu_rpe), sensacao: num(x.feel), calorias: num(x.calories),
   zonas_fc: Array.isArray(x.icu_hr_zone_times) ? x.icu_hr_zone_times : null, voltas: num(x.icu_lap_count),
 }));
+// Treino feito pelo relógio (Daiane, 27/12/2026): a corrida sincronizada marca o treino de corrida do dia; a musculação
+// marca o de força. Só marca o que ninguém marcou (feito vazio e sem origem); se o atleta desfez, fica "desmarcado".
+const TREINO_CORRIDA = ['rodagem', 'intervalado', 'tempo', 'longao', 'subida', 'regenerativo', 'prova', 'outro'];
+const ATV_CORRIDA = ['Run', 'TrailRun', 'VirtualRun'];
+async function marcaPeloRelogio(atletaId: string, atividades: Array<Record<string, unknown>>) {
+  const hojeBR = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+  const dias = [...new Set(atividades.map((x) => x.data as string))].filter((d) => d <= hojeBR);
+  if (!dias.length) return 0;
+  const { data: ses } = await admin.from('sessoes_treino').select('id,data,tipo').eq('atleta_id', atletaId).in('data', dias).is('feito', null).is('feito_origem', null);
+  let n = 0;
+  for (const x of ses || []) {
+    const doDia = atividades.filter((a) => a.data === x.data);
+    let dados: Record<string, unknown> | null = null;
+    if (TREINO_CORRIDA.includes(x.tipo)) {
+      const run = doDia.filter((a) => ATV_CORRIDA.includes(a.tipo as string)).sort((p, q) => ((q.distancia_m as number) || 0) - ((p.distancia_m as number) || 0))[0];
+      if (run) dados = { feito_km: run.distancia_m ? Math.round((run.distancia_m as number) / 10) / 100 : null, feito_tempo_s: run.tempo_s ? Math.round(run.tempo_s as number) : null };
+    } else if (x.tipo === 'forca' && doDia.some((a) => a.tipo === 'WeightTraining')) dados = {};
+    if (!dados) continue;
+    const { error } = await admin.from('sessoes_treino').update({ feito: true, adaptado: false, feito_origem: 'relogio', ...dados }).eq('id', x.id).is('feito', null);
+    if (!error) n++;
+  }
+  return n;
+}
 const json = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 const admin = createClient(URL_SB, SERVICE, { auth: { persistSession: false } });
 // o ID do intervals.icu aparece como "i123456" no app; a API às vezes devolve só os números
@@ -116,7 +139,9 @@ Deno.serve(async (req) => {
       // 403/404: o atleta ainda não adicionou a Daiane como treinadora (ou o ID está errado)
       if (rc.status === 401 || rc.status === 403 || rc.status === 404) return json({ atividades: [], conectado: false, erro: 'sem_permissao', status: rc.status });
       if (!rc.ok) return json({ erro: 'intervals', status: rc.status }, 502);
-      return json({ atividades: resumeAtividades(await rc.json()), conectado: true, via: 'treinadora' });
+      const atvs = resumeAtividades(await rc.json());
+      const marcados = await marcaPeloRelogio(atletaId, atvs).catch(() => 0);
+      return json({ atividades: atvs, conectado: true, via: 'treinadora', marcados });
     }
     // "0" = o atleta dono da chave
     const r = await fetch(`${API}/api/v1/athlete/0/activities?oldest=${de}&newest=${ate}T23:59:59`, { headers: { Authorization: `Bearer ${t.access_token}` } });
@@ -127,7 +152,9 @@ Deno.serve(async (req) => {
       return json({ atividades: [], conectado: false });
     }
     if (!r.ok) return json({ erro: 'intervals', status: r.status }, 502);
-    return json({ atividades: resumeAtividades(await r.json()), conectado: true });
+    const atvs = resumeAtividades(await r.json());
+    const marcados = await marcaPeloRelogio(atletaId, atvs).catch(() => 0);
+    return json({ atividades: atvs, conectado: true, marcados });
   }
 
   // tiros e voltas de uma atividade (só se ela for mesmo deste atleta)

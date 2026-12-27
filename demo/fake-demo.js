@@ -283,7 +283,9 @@ const client = {
       const tipo = { rodagem: 'Run', intervalado: 'Run', longao: 'TrailRun', forca: 'WeightTraining' };
       const ses = DB.sessoes_treino.filter((x) => x.atleta_id === at.id && x.data >= body.de && x.data <= body.ate && x.data <= new Date().toISOString().slice(0, 10));
       const atividades = ses.map((x, i) => ({ id: 'act' + i, data: x.data, tipo: tipo[x.tipo] || 'Workout', distancia_m: x.tipo === 'forca' ? null : (parseFloat(x.volume) || 8) * 1000 + 230, tempo_s: x.tipo === 'forca' ? 2760 : (parseFloat(x.volume) || 8) * 330, subida_m: x.tipo === 'longao' ? 480 : null, aparelho: 'Garmin Forerunner 265', hora: '06:12', ...(x.tipo === 'forca' ? { fc_media: 112, fc_max: 141 } : { fc_media: x.tipo === 'intervalado' ? 158 : 146, fc_max: x.tipo === 'intervalado' ? 181 : 164, cadencia: 86, carga: x.tipo === 'longao' ? 128 : 64, rpe: 6, calorias: 640, voltas: x.tipo === 'intervalado' ? 12 : 1, zonas_fc: x.tipo === 'intervalado' ? [300, 600, 420, 900, 480] : i % 2 ? [240, 1500, 900, 300, 0] : [420, 2100, 240, 0, 0] }) }));
-      return { data: { atividades, conectado: true }, error: null };
+      let marcados = 0;
+      ses.forEach((x, i) => { if (x.feito == null && !x.feito_origem && x.tipo !== 'descanso') { x.feito = true; x.adaptado = false; x.feito_origem = 'relogio'; x.feito_km = atividades[i].distancia_m ? Math.round(atividades[i].distancia_m / 10) / 100 : null; x.feito_tempo_s = x.tipo === 'forca' ? null : atividades[i].tempo_s; if (x.tipo === 'forca') x.feito_km = null; marcados++; } });
+      return { data: { atividades, conectado: true, marcados }, error: null };
     }
     if (body?.acao === 'voltas') return { data: { voltas: [{ tipo: 'WARMUP', distancia_m: 2000, tempo_s: 690, velocidade: 2.9, fc_media: 138 }, ...[1, 2, 3, 4, 5].flatMap(() => [{ tipo: 'WORK', distancia_m: 1000, tempo_s: 262, velocidade: 3.82, fc_media: 171 }, { tipo: 'RECOVERY', distancia_m: 300, tempo_s: 120, velocidade: 2.5, fc_media: 150 }]), { tipo: 'COOLDOWN', distancia_m: 1500, tempo_s: 540, velocidade: 2.78, fc_media: 140 }] }, error: null };
     return { data: null, error: { message: 'acao' } };

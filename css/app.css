@@ -2196,3 +2196,4 @@ details.tabela-dados[open] > summary .ic { transform: translateY(1px) rotate(180
 .sem-abas { display: inline-flex; gap: 4px; padding: 3px; border-radius: 999px; background: var(--fundo); }
 .sem-abas button { height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--cinza); font-size: 13px; font-weight: 500; cursor: pointer; }
 .sem-abas button.on { background: #fff; color: var(--tinta); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.feito-relogio { margin-top: 6px; font-size: 12px; color: #24563E; }

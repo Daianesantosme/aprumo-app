@@ -1,5 +1,6 @@
 do $$ begin create role anon nologin; exception when others then null; end $$; do $$ begin create role authenticated nologin; exception when others then null; end $$;
 do $$ begin create role service_role nologin; exception when others then null; end $$;
+alter role service_role bypassrls;
 create schema auth;
 create table auth.users (id uuid primary key, email text);
 create function auth.uid() returns uuid language sql stable as $$
