@@ -197,52 +197,168 @@ const limpa = (el) => { const sk = skDe(el); el.replaceChildren(...(sk ? [sk] : 
 function poe(el, ...kids) {
   const nos = kids.flat(Infinity).filter((k) => k != null && k !== false), sk = skDe(el);
   el.append(...nos);
-  if (sk && nos.some((k) => k !== sk && (!k.nodeType || k.textContent.trim() || k.querySelector?.('input, img, svg')))) sk.remove();
+  const pronto = sk && nos.some((k) => k !== sk && (!k.nodeType || k.textContent.trim() || k.querySelector?.('input, img, svg')));
+  // se o esqueleto chegou a aparecer, o conteúdo entra direto no lugar dele, sem a animação de entrada
+  if (pronto) { sk.remove(); $app.classList.toggle('sem-entra', performance.now() - sk._t > 160); }
   return el;
 }
 
 // ---------------------------------------------------------------------
 // Esqueleto: o desenho da tela enquanto os dados não chegam (nada de página em branco)
 // ---------------------------------------------------------------------
-// Cada tela tem um tipo. Quem desenha a tela limpa a área antes, e o esqueleto sai junto.
-const SK_TIPO = { inicio: 'inicio', visao: 'visao', evolucao: 'graficos', avaliacao: 'graficos', fisio_aval: 'graficos', plano: 'texto', seuperfil: 'texto', historia: 'texto', mural: 'texto',
-  perfil: 'form', checkin: 'form', ficha: 'form', briefings: 'form', diagnostico: 'form', questionarios: 'form', calendario: 'calendario' };
-const skB = (larg, alt, cls = '') => h('i', { class: 'sk-b ' + cls, style: `width:${larg};height:${alt}px` });
-const skLinha = (i, dir = true) => h('div', { class: 'sk-linha' }, skB('40px', 40), h('div', { class: 'sk-txt' }, skB(['40%', '52%', '34%'][i % 3], 14), skB(['68%', '46%', '58%'][i % 3], 12)), dir && skB('96px', 36, 'pil'));
-const skLista = (n, dir) => Array.from({ length: n }, (_, i) => skLinha(i, dir));
-const skTiles = (n, cls = '') => h('div', { class: 'tiles ' + cls }, Array.from({ length: n }, () => h('div', { class: 'tile sk-tile' }, skB('60%', 12), skB('44%', 28))));
-const skColunas = (n) => h('div', { class: 'colunas', style: 'margin-top:40px' }, h('div', { class: 'col-principal' }, skB('140px', 16, 'sk-tit'), skLista(n)), h('aside', null, skB('120px', 16, 'sk-tit'), skLista(3, false)));
+// Cada tela tem o seu desenho, na mesma ordem e com as mesmas medidas da tela pronta. O que já se sabe
+// (título, abas, dias da semana) aparece de verdade; só o que vem do banco vira barra.
+// Quem desenha a tela limpa a área antes, e o esqueleto sai junto.
+const px = (v) => (typeof v === 'number' ? v + 'px' : v);
+const skB = (larg, alt, cls = '') => h('i', { class: 'sk-b ' + cls, style: `width:${px(larg)};height:${px(alt)}` });
+const skP = (larg, alt = 48) => skB(larg, alt, 'pil');   // botão
+const skT = (larg, linha = 21, barra = 12) => h('i', { class: 'sk-t', style: `height:${linha}px;--w:${px(larg)};--b:${barra}px` });   // uma linha de texto
+const skH = (larg, abaixo = 16) => h('div', { style: `margin-bottom:${abaixo}px` }, skT(larg, 22, 14));   // título de seção
+const skD = (...f) => h('div', { class: 'sk-pilha' }, f);
+const skV = (n) => h('div', { style: `height:${n}px` });
+const skX = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+const skFio = () => h('div', { class: 'sk-fio' });
+const skDia = () => h('div', { class: 'sk-dia' }, skT(24, 24, 18), skT(20, 16, 8));   // número do dia e mês
+const skBloco = (...f) => h('div', { class: 'sk-bloco' }, f);
+const skCab = (textos, ...botoes) => h('div', { class: 'sk-cab' }, skD(textos), botoes.length > 0 && h('div', { class: 'sk-bts' }, botoes));   // título à esquerda, botões à direita
+const skSem = (textos, ...botoes) => h('div', { class: 'sk-cab sem' }, skD(textos), h('div', { class: 'sk-bts' }, botoes));   // semana: no celular os botões descem
+const skItem = (icone, textos, ...fim) => h('div', { class: 'sk-linha' }, icone, h('div', { class: 'sk-txt' }, textos), fim);
+const VAR = ['34%', '46%', '28%', '40%'], VAR2 = ['62%', '48%', '56%', '70%'];
+const skTx = (i) => [skT(VAR[i % 4], 22), skT(VAR2[i % 4], 21, 10)];
+const skPessoas = (n, fim) => skX(n, (i) => skItem(skB(36, 36, 'pil'), skTx(i), fim && fim(i)));
+const skDias = (n, fim) => skX(n, (i) => skItem(skDia(), skTx(i), fim && fim(i)));
+const skTiles = (n, cls = '', extra = null) => h('div', { class: 'tiles ' + cls }, skX(n, () => h('div', { class: 'tile' }, skT('56%', 20, 10), skV(12), skT(56, 32, 24), extra && extra())));
+const skNota = () => h('div', { style: 'margin-top:12px' }, skT('44%', 18, 10));
+const skAviso = () => h('div', { class: 'sk-bloco baixo' }, skT('52%', 21));   // faixa de comentário
+const skColunas = (a, b) => h('div', { class: 'colunas', style: 'margin-top:40px' }, h('div', { class: 'col-principal' }, a), h('aside', null, b));
+const skTabela = (cols, n, cel, alt = 61) => h('div', { class: 'sk-tab', style: `--alt:${alt}px;--cols:${cols.map((c) => c + 'fr').join(' ')}` },
+  h('div', { class: 'sk-tr topo' }, cols.map(() => skT('44%', 20, 10))),
+  skX(n, (i) => h('div', { class: 'sk-tr' }, cols.map((_, c) => (c ? skT(['60%', '48%', '66%'][(i + c) % 3], 21) : cel ? h('div', { class: 'sk-quem' }, cel(i), skT(VAR2[i % 4], 21)) : skT(VAR2[i % 4], 21))))));
+const skAv = () => skB(36, 36, 'pil');
+const skCampos = (n, alt = 48, usados = n) => h('div', { class: 'sk-campos', style: `--n:${n}` }, skX(usados, () => skB('100%', alt, 'campo')));
+const skTexto = (...l) => skD(l.map((w) => skT(w, 24)));
+const skGrafico = (barras) => h('div', { class: 'sk-graf' }, barras && h('div', { class: 'sk-barras' }, barras.map((a) => skB('100%', a + '%'))));
+const skMarca = () => skP(240, 48);   // "Deslize para marcar"
+const skNotas = (alt, n = 2) => h('div', { class: 'brief-grade' }, skX(n, () => h('div', { class: 'sk-bloco baixo', style: `min-height:${alt}px` }, skT('28%', 18, 10), skT('72%', 22))));
+const skAtleta = () => S.perfil?.papel === 'atleta';
+const skRels = (n) => skX(n, (i) => h('div', { class: 'sk-linha alto' }, skDia(), h('div', { class: 'sk-txt' }, skT('30%', 21), skT(VAR2[i % 4], 24), skT('18%', 21, 10), skT('24%', 21, 10), skV(4), skT(88, 20, 10))));
+const skDocs = () => skTabela([4, 2, 1.2, 1.4, 1], 4, () => skB(36, 36));
+const skEvolucao = () => [skTiles(4), h('div', { class: 'graficos' },
+  h('section', null, skCab([skT(130, 22, 14), skT(200, 20, 10)], skP(104)), skGrafico()),
+  h('section', null, skCab([skT(110, 22, 14), skT(170, 20, 10)]), skGrafico([18, 34, 26, 52, 40, 68, 46, 80]))), skV(24), skAviso()];
+const skTreinoHoje = () => skBloco(h('div', { class: 'sk-linha solta' }, skDia(), h('div', { class: 'sk-txt' }, skT('18%', 22), skT('74%', 22), skT('12%', 20, 10), skV(4), skT('40%', 22)), h('div', { class: 'sk-duplo' }, skMarca(), h('div', { class: 'sk-bts' }, skP(116, 36), skP(116, 36)))));
+
 const SK_DESENHO = {
-  lista: () => [skB('180px', 16, 'sk-tit'), skLista(6)],
-  inicio: () => [skTiles(3, 'tiles-inicio'), skColunas(5)],
-  painel: () => [skTiles(4), skColunas(5)],
-  visao: () => skColunas(5),
-  graficos: () => [skTiles(4), skB('180px', 16, 'sk-tit sk-longe'), skB('100%', 260, 'bloco-sk'), skB('100%', 180, 'bloco-sk')],
-  form: () => [skB('180px', 16, 'sk-tit'), h('div', { class: 'sk-form' }, Array.from({ length: 8 }, () => skB('100%', 56))), skB('140px', 48, 'pil')],
-  texto: () => [0, 1, 2].map((k) => h('div', { class: 'sk-par' }, skB(['200px', '160px', '220px'][k], 16), skB('100%', 12), skB('94%', 12), skB('72%', 12))),
-  calendario: () => h('div', { class: 'sk-cal' }, Array.from({ length: 35 }, () => h('i', { class: 'sk-b' }))),
+  lista: () => [skH(180), skPessoas(6)],
+  // atleta
+  inicio: () => [
+    skBloco(skH(110, 12), skT('16%', 28, 14), skT('66%', 22), skT('10%', 20, 10), skV(16), h('div', { class: 'sk-bts' }, skP(134, 36), skP(116, 36)), skV(16), skT('24%', 21)),
+    skV(20), h('div', { class: 'sk-bloco sk-chamada' }, skD(skT(190, 22), skT(320, 20, 10)), skP(176)), skV(20), skTiles(3, 'tiles-inicio'),
+    skColunas([skH(180), skDias(4, () => skP(96, 36))], [skH(130), skX(3, () => skItem(skB(40, 40), [skT('72%', 22), skT('52%', 20, 10)]))])],
+  evolucao: () => [!skAtleta() && skH(260), skEvolucao()],
+  treino: () => [skAtleta() && [skT('64%', 22), skV(14)], skSem([skT(230, 24, 14), skT(300, 21, 10)], skP(96), !skAtleta() && skP(167)), skAviso(), skV(24), skT(40, 21), skV(12), skTreinoHoje(), skV(24), skT(130, 21), skDias(3, () => (skAtleta() ? skMarca() : skT(96)))],
+  plano: () => (skAtleta() ? [skH(150), h('div', { class: 'sk-regua' }, skX(5, () => skB(32, 32))), h('div', { class: 'tr-lista' }, skX(5, () => skBloco(skT('52%', 18, 10), skT('80%', 24), skT('88%', 20, 10)))),
+    skFio(), skCab([skT(130, 22, 14)], skT(170, 22)), skBloco(skCab([skT(180, 22)], skT(120, 20, 10)), skB('100%', 4, 'pil')), skV(24), skH(100), skTexto('54%'), skFio(), skH(170), skTexto('88%', '72%')]
+    : [skP(96), skV(26), skH(290), skTabela([3, 1.2, 1.2, 4], 3), skV(24), skH(60), skTabela([3, 1.2, 1.2, 1.6, 1.6, 1.6], 1)]),
+  provas: () => [skAtleta() ? [h('div', { class: 'sk-bloco sk-chamada' }, skD(skT(280, 20, 10), skV(8), skT(110, 32, 24), skV(8), skT(340, 20, 10)), skB(72, 72)), skV(40), skCab([skT(94, 22, 14)], skP(96))] : skCab([skT(130, 22, 14), skT(190, 21, 10)], skP(96), skP(172)),
+    skX(4, (i) => h('div', { class: 'sk-linha sk-prova' }, skB(56, 56), h('div', { class: 'sk-txt' }, skTx(i)), h('div', { class: 'sk-txt some' }, skT('40%', 20), skT('82%', 20, 10), skT('60%', 20, 10)), skT(96, 21)))],
+  calendario: () => skCalendario(),
+  checkin: () => h('div', { class: 'colunas' }, h('div', { class: 'col-principal' }, skT('54%', 22), skV(20),
+    h('div', { class: 'sk-tres' }, skX(3, () => skD(skT(70, 22), skT(130, 18, 10), skV(8), h('div', { class: 'sk-bts' }, skX(4, () => skB(36, 36, 'pil')))))), skV(28),
+    [10, 11].map((n) => [skT(130, 22), skT(180, 18, 10), skV(8), h('div', { class: 'sk-bts rola' }, skX(n, () => skB(36, 36, 'pil'))), skV(28)]), skB('100%', 106, 'campo'), skV(28), skP(154)),
+    h('aside', null, skH(90, 32), skX(2, () => h('div', { class: 'sk-linha' }, h('div', { class: 'sk-txt' }, skT(56, 22), skT('74%', 18, 10), skT('46%', 22), skT('92%', 20, 10), skT('60%', 20, 10)))))),
+  alimentacao: () => [skSem([skT(250, 24, 14), skT(420, 20, 10), h('div', { class: 'so-pc' }, skV(8), skP(126, 36))], skP(216), skB(96, 48, 'pil so-cel'), skP(96)), h('div', { class: 'presc-semana' }, skX(7, () => skB('100%', 52))), skV(24), skH(130, 8),
+    skX(4, (i) => skItem(h('div', { class: 'sk-hora' }, skT(44, 24, 16)), skTx(i), skAtleta() ? skMarca() : skT(96)))],
+  exercicios: () => [skSem([skT(250, 24, 14), skT(440, 20, 10)], skP(216), skP(96)), skAviso(), skV(8), skDias(7, () => (skAtleta() ? skMarca() : skT(96)))],
+  coletivos: () => skX(3, (i) => h('div', { class: 'sk-linha folga' }, h('div', { class: 'sk-txt' }, skT('26%', 22), skT('38%', 21, 10), skT('20%', 22), skT('16%', 20, 10)), skP(183))),
+  avaliacao: () => [skP(96), skV(26), skCab([skT(120, 22, 14), skT(200, 21, 10)], skP(262)), h('div', { class: 'evo-grade' }, skX(6, () => h('div', { class: 'evo-tile' }, skT('60%', 18, 10), skT('50%', 32, 20), skT('78%', 18, 10)))), skGrafico([72, 66]), skV(16), skT('90%', 18, 10), skFio(), skCab([skT(220, 22, 14), skT(200, 20, 10)]), skAviso()],
+  relatorios: () => [skCab([skT(100, 22, 14)], skP(96), skP(169)), skRels(3)],
+  documentos: () => [skAtleta() ? null : skCab([skT(120, 22, 14)], skP(195)), skDocs()],
+  seuperfil: () => h('div', { class: 'sk-leitura' }, skTexto('96%', '100%', '30%'), skV(24), h('div', { class: 'brief-grade' }, [0, 1].map(() => skD(skX(4, (i) => skT(VAR2[i], 26))))), skFio(), skX(2, (k) => [skH(k ? 190 : 150), skTexto('100%', '96%', '88%', '100%', '62%'), skFio()])),
+  perfil: () => (skAtleta() ? [h('div', { class: 'sk-linha solta' }, skB(80, 80, 'pil'), h('div', { class: 'sk-txt' }, skT(100, 22), skT(410, 22, 10), skP(124, 36))), skFio(), skH(110), skT('74%', 22), skV(14), skP(156), skFio(), skH(90), skT('80%', 22), skV(20), skCampos(4), skV(28), skCampos(3), skV(28), skCampos(1), skV(28), skCampos(2)]
+    : [skH(250), skT('26%', 22), skV(8), skT('22%', 20, 10), skT('14%', 20, 10), skV(12), skT('30%', 22), skFio(), skH(180), skT('56%', 22), skT('36%', 22), skT('30%', 22), skV(20), h('div', { class: 'sk-bts' }, skP(224, 36), skP(156, 36)), skFio(), skH(230), skTexto('98%', '46%')]),
+  questionarios: () => h('div', { class: 'sk-perguntas' }, skT(38, 20), skV(16), h('div', { class: 'cabeca', style: 'margin-bottom:12px' }, h('h1', null, 'Questionários de perfil')), skTexto('98%', '38%'), skV(24), h('div', { class: 'brief-grade' }, skB('100%', 48), skB('100%', 48)), skV(32), skTexto('100%', '18%'), skV(20), skT(90, 18, 10), skT(400, 24, 14), skV(12), h('div', { class: 'sk-opcoes' }, skX(9, () => skB('100%', 48, 'campo')))),
+  // ficha do atleta (equipe)
+  visao: () => (S.perfil?.papel === 'admin' ? h('div', { class: 'colunas visao' },
+    h('div', { class: 'col-principal' }, skCab([skT(120, 22, 14)], skT(150, 22)), skX(5, () => h('div', { class: 'sk-escala' }, skT('70%', 22), skB('100%', 4, 'pil'), skT(28, 22))), skV(12), skAviso(), skV(12), skT('34%', 18, 10), skFio(), skH(160), skDias(3)),
+    h('aside', null, skH(130), skB('100%', 4, 'pil'), skV(10), skT('48%', 20, 10), skFio(), skH(120), skX(5, () => skItem(skB(40, 40), [skT('72%', 22), skT('50%', 20, 10)]))))
+    : [skBloco(skT(110, 21), skT('94%', 21), skT('36%', 21), skV(14), skP(174, 36)), skV(32), skT(110, 22, 14), skT(224, 21, 10), skV(10), skP(181, 33), skV(10), skAviso(), skV(12), skNotas(69), skFio(), skH(260), skT('40%', 22), skV(12), skB('100%', 85, 'campo')]),
+  checkins: () => [skCab([skT(250, 22, 14)], skT(80)), skTabela([1.4, 1, 1, 1.2, 1, 1, 8], 4)],
+  ficha: () => [skCab([skT(120, 22, 14)], skT(220, 20, 10)), h('div', { class: 'sk-bloco', style: 'padding:14px 20px' }, skT(110, 20, 10), skT('52%', 24)), skV(28), skH(130), skCampos(3), skV(76), skCampos(3, 48, 1), skFio(), skH(150, 4), skT(250, 20, 10), skV(16), skCampos(3), skV(28), skCampos(3)],
+  fisio_aval: () => [skCab([skT(200, 22, 14)], skP(168)), skT(220, 22, 14), skT(224, 21, 10), skV(10), skP(181, 33), skV(10), skAviso(), skV(12), skNotas(69), skV(24), skNotas(69, 5)],
+  recuperacao: () => [skCab([skT(110, 22, 14), skT(270, 21, 10)], skP(177)), skDias(4, () => skP(132, 28))],
+  servicos: () => [skH(200), h('div', { class: 'sk-bts quebra' }, [92, 134, 56, 90, 118].map((w) => skP(w, 28))), skV(10), skT('88%', 22), skFio(), skH(140), skCampos(4), skV(24), skP(114), skFio(), skH(80), skTabela([3, 4, 2.4, 1.6, 1.2], 3)],
+  equipe: () => [skCab([skT(320, 22)], skT(420, 20, 10)), skX(3, () => [skFio(), skCab([skT(340, 24)], skP(86, 36)), h('div', { class: 'sk-bts quebra' }, skB(258, 48, 'campo'), skB(258, 48, 'campo'), skP(92))])],
+  mural: () => [skCab([skT(130, 22, 14)], skT(56, 20, 10)), skB('100%', 106, 'campo'), skV(20), skP(167), skFio(), skCab([skT(120, 22, 14)], skT(80, 20, 10)), skX(4, (i) => skItem(skB(36, 36), skTx(i), skT(80, 20, 10)))],
+  historia: () => [skH(150), skTexto('94%', '66%'), skV(12), skB('100%', 150, 'campo'), skV(28), skB('100%', 106, 'campo'), skV(28), skP(145), skFio(), skH(50), skTexto('60%', '48%')],
+  briefings: () => [skT(140, 22, 14), skT(390, 21, 10), skT(200, 21, 10), skV(12), h('div', { style: 'max-width:640px' }, skB('100%', 72, 'campo')), skFio(), skH(160), skTexto('98%', '12%'), skV(12), skB('100%', 104, 'campo'), skV(12), skT('30%', 18, 10), skV(20), skB('100%', 104, 'campo')],
+  laudos: () => [skCab([skT(120, 22, 14)], skP(174)), skT(50, 22, 14), skT(300, 20, 10), skV(12), skNotas(115), skV(20), skT('40%', 22), skV(12), h('div', { class: 'evo-grade' }, skX(4, () => h('div', { class: 'evo-tile' }, skT('70%', 18, 10), skT('50%', 32, 20), skT('60%', 18, 10)))), h('div', { class: 'brief-grade tres' }, skX(3, () => skB('100%', 140, 'campo')))],
+  // telas da equipe
+  painel: () => [skTiles(4), skNota(), skColunas([skH(180), skPessoas(6, (i) => (i ? skT(60) : skP(80, 36)))], [skCab([skT(72, 22, 14)], skT(66)), skDias(5)])],
+  parceiro: () => [skTiles(4), skNota(), skColunas([skH(110), skPessoas(3, () => skP(126, 36))], [skH(130), skDias(5, () => skB(40, 40))])],
+  meus: () => [skTiles(5, 'tiles5'), skV(24), skH(130), skTabela([6, 1.2, 1, 0.8, 1.5], 2, skAv, 88), skV(32), skH(170), skTabela([5, 1.2, 1.2, 1, 0.8, 1.5], 4, skAv, 88)],
+  geral: () => [skTiles(4), skNota(), skV(32), skTabela([6, 1, 1, 0.7, 0.8, 2], 5, skAv, 84)],
+  atletas: () => [h('div', { class: 'filtros' }, skB(360, 44, 'campo'), skP(416)), skTabela([2.4, 2.6, 1.3, 1.5, 2.8], 7, skAv)],
+  eventos: () => [h('div', { class: 'sk-bloco sk-chamada inicio' }, skB(72, 76), skD(skT(160, 20, 10), skT(250, 35, 22), skT(220, 21, 10), skT(120, 20, 10)), skT(96)), skV(42), skH(60), skX(1, () => skItem(skB(52, 56), [skT('26%', 22), skT('34%', 21, 10), skT('30%', 21, 10)], h('div', { class: 'so-pc' }, skT(120)))), skFio(), skH(90), skX(3, (i) => skItem(skB(52, 56), skTx(i), skT(80)))],
+  evento: () => [skTiles(4, '', () => skT('40%', 18, 10)), skColunas([skCab([skT(70, 22, 14)], skT(88, 20, 10)), skPessoas(4, () => skP(176, 40))], [skH(60), h('div', { class: 'sk-linha solta' }, skB(36, 36, 'pil'), skT(120)), skFio(), skH(50), skT('56%', 22), skFio(), skH(90), skTexto('96%', '60%')])],
+  produtos: () => [skH(70), h('div', { class: 'prod-grade pacote' }, skX(2, () => skProduto(3))), skFio(), skH(60), h('div', { class: 'prod-grade avulso' }, skX(3, () => skProduto(1)))],
+  pessoas: () => [skH(280), skPessoas(1, () => skP(138, 36)), skFio(), skH(150), skPessoas(6, () => skB(20, 20))],
+  avisos: () => [skT('60%', 22), skV(12), skX(5, (i) => [h('div', { class: 'sk-bloco baixo' }, skCab([skT(260, 22)], skT(104, 20, 10)), skT(VAR2[i % 4], 21, 10)), skV(8)])],
+  catalogo: () => [h('div', { class: 'filtros' }, skP(310)), skX(6, (i) => skItem(skB(48, 48), skTx(i), skT(64, 20, 10), skB(20, 20)))],
+  parc: () => skColunas([skH(150), skB('100%', 82, 'campo'), skV(36), skH(140, 8), skT(120, 20, 10), skV(4), skB(520, 56, 'campo'), skV(20), skB('100%', 128, 'campo'), skV(32), skB('100%', 48, 'campo'), skV(24), skP(174)], [skH(120), skDias(5, () => skB(40, 40))]),
 };
-function esqueleto(tipo, { cabeca = false, abas: comAbas = false } = {}) {
+const skProduto = (linhas) => h('div', { class: 'sk-bloco', style: `min-height:${linhas > 1 ? 245 : 190}px` }, skT('38%', 24, 14), skV(12), skT('72%', 22), skV(20), skT(44, 18, 10), skV(6), skX(linhas, (i) => h('div', { class: 'sk-bts', style: 'margin-bottom:6px' }, [88, 72, 110].slice(0, linhas > 1 ? 3 - (i % 2) : 1).map((w) => skP(w, 26)))));
+function skCalendario() {
+  const d0 = segunda(hoje().slice(0, 8) + '01');
+  return [h('div', { class: 'sk-legenda' }, skT(92, 21, 10), skT(104, 21, 10), skT(80, 21, 10)), h('div', { class: 'cal' }, h('div', { class: 'cal-sem' }, ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map((d) => h('span', null, d))),
+    skX(6, (s) => h('div', { class: 'sk-semana' }, skX(7, (k) => { const d = somaDias(d0, s * 7 + k); return h('div', { class: 'cal-dia' + (d.slice(0, 7) !== hoje().slice(0, 7) ? ' fora' : '') }, h('span', { class: 'cal-num' }, String(+d.slice(8))), (s * 7 + k) % 5 === 2 && skB('88%', 20)); }))))];
+}
+
+// Cabeçalho das telas inteiras: título de verdade quando ele já é conhecido
+const skCabeca = (titulo, { linha, sub, caminho, quadro, avatar, botoes = [] } = {}) => [
+  caminho && h('nav', { class: 'crumbs' }, h('a', { href: caminho[1], class: 'acao' }, caminho[0]), h('span', null, '/'), skT(120, 20)),
+  h('div', { class: 'cabeca' }, avatar && skB(44, 44, 'pil'), h('div', { class: 'sk-tit' }, linha && h('div', { class: 'mudo eyebrow' }, typeof linha === 'string' ? linha : skT(linha, 21, 10)), quadro ? h('div', { class: 'linha', style: 'gap:20px;flex-wrap:nowrap' }, skB(72, 76), h('h1', null, skB(300, 32))) : h('h1', null, titulo || skB(250, 32)), sub && h('p', { class: 'mudo', style: 'margin:8px 0 0' }, skT(sub, 22, 10), sub > 400 && h('span', { class: 'so-cel' }, skT('92%', 22, 10), skT('40%', 22, 10)))),
+    botoes.length > 0 && h('div', { class: 'linha cabeca-acoes' }, botoes.map((w) => skP(w))))];
+const skMes = () => MESES[+hoje().slice(5, 7) - 1].replace(/^./, (c) => c.toUpperCase()) + ' ' + hoje().slice(0, 4);
+const skOla = () => (S.perfil?.nome ? `${saudacao()}, ${S.perfil.nome.split(' ')[0]}` : null);
+
+function esqueleto(tipo, topo) {
   // trocando um esqueleto por outro: já aparece aceso, sem piscar
-  const seguido = !!$app.querySelector('.sk');
-  return h('div', { class: 'sk' + (seguido ? ' seguido' : '') }, h('span', { class: 'sk-aviso', role: 'status' }, 'Carregando…'),
-    h('div', { class: 'sk-pulsa', 'aria-hidden': 'true' },
-      cabeca && h('div', { class: 'sk-cabeca' }, skB('140px', 12), skB('260px', 32)),
-      comAbas && h('div', { class: 'sk-abas' }, [88, 72, 96, 80, 64].map((w) => skB(w + 'px', 36, 'pil'))),
-      (SK_DESENHO[tipo] || SK_DESENHO.lista)()));
+  const antes = $app.querySelector('.sk');
+  const sk = h('div', { class: 'sk' + (antes ? ' seguido' : '') }, h('span', { class: 'sk-aviso', role: 'status' }, 'Carregando…'), topo,
+    h('div', { class: 'sk-corpo', 'aria-hidden': 'true' }, h('div', { class: 'sk-pulsa' }, (SK_DESENHO[tipo] || SK_DESENHO.lista)())));
+  sk._t = antes?._t || performance.now();
+  return sk;
 }
 // Telas que só se desenham depois de buscar os dados: o esqueleto entra na hora do clique.
 function esqueletoDaRota(papel) {
   const [r0, r1, r2] = rota();
   if (r0 === 'conta') return;
+  const mostra = (tipo, topo) => { const sk = esqueleto(tipo, topo); $app.replaceChildren(sk); };
+  if (papel === 'parceiro') return r0 === 'a' && r1 ? mostra('parc', skCabeca(null, { caminho: ['Meus atletas', '#/'], sub: 220, avatar: true })) : mostra('parceiro', skCabeca(skOla(), { linha: dataLonga() }));
   if (r0 === 'a' && r1) {
-    const tipo = SK_TIPO[r2 || 'visao'], area = S.ultimaFicha === r1 && $app.querySelector(':scope > .entra-filhos');
-    if (area) { const sk = esqueleto(tipo); poe(limpa(area), sk); return; }   // mesma ficha: cabeçalho e abas ficam
-    const sk = esqueleto(tipo, { cabeca: true, abas: true }); poe(limpa($app), sk); return;
+    const aba = r2 || 'visao', area = S.ultimaFicha === r1 && $app.querySelector(':scope > .entra-filhos');
+    const adm = papel === 'admin';
+    const barra = () => (adm ? abasComMais(ABAS_FICHA, ABAS_FICHA_MAIS, aba, `#/a/${r1}`) : S.perfil && abas(abasProfissional(), aba, `#/a/${r1}`));
+    if (area) {   // mesma ficha: o cabeçalho fica, a aba clicada já acende e só o conteúdo carrega
+      const sk = esqueleto(aba), b = barra(), atual = $app.querySelector(':scope > .abas-linha, :scope > .abas');
+      if (b && atual) { b.classList.add('sem-entrada'); atual.replaceWith(b); }
+      area.replaceChildren(sk); return;
+    }
+    return mostra(aba, [skCabeca(null, { caminho: adm ? ['Atletas', '#/atletas'] : ['Meus atletas', '#/'], botoes: adm ? [167] : [] }), adm && h('div', { style: 'margin:-24px 0 32px' }, skT(340, 21, 10)),
+      barra()]);
   }
-  const tipo = papel === 'atleta' ? SK_TIPO[r1 || 'inicio'] : r0 === 'calendario' && !r1 ? 'calendario' : r0 === 'evolucao' ? 'graficos' : r0 === 'ev' ? 'texto' : !r0 && papel === 'admin' ? 'painel' : 'lista';
-  const sk = esqueleto(tipo, { cabeca: true });
-  poe(limpa($app), sk);
+  if (papel === 'atleta') return r1 === 'questionarios' ? mostra('questionarios') : r1 === 'calendario' ? mostra('calendario', skCabeca(skMes(), { botoes: [157, 211] })) : mostra(r1 || 'inicio', skCabeca(null, { linha: 180 }));
+  if (r0 === 'calendario') return r1 === 'catalogo' ? mostra('catalogo', skCabeca('Catálogo de provas', { linha: 140, caminho: ['Calendário', '#/calendario'], botoes: [179] })) : mostra('calendario', skCabeca(skMes(), { botoes: [157, 173] }));
+  if (r0 === 'coletivos') return mostra('eventos', skCabeca('Treinos coletivos', { linha: 160, botoes: papel === 'admin' ? [165] : [] }));
+  if (r0 === 'ev') return mostra('evento', [skCabeca(null, { caminho: ['Coletivos', '#/coletivos'], quadro: true }), h('div', { style: 'margin:-24px 0 32px' }, skT(250, 21, 10))]);
+  if (r0 === 'avisos') return mostra('avisos', skCabeca('Avisos', { botoes: [174] }));
+  if (papel !== 'admin') return mostra('meus', skCabeca('Meus atletas', { linha: 60, sub: 560 }));
+  if (r0 === 'atletas') return mostra('atletas', skCabeca('Atletas', { linha: 120, botoes: [175] }));
+  if (r0 === 'evolucao') return mostra('geral', skCabeca('Evolução dos atletas', { linha: 'Últimas 4 semanas', sub: 620 }));
+  if (r0 === 'produtos') return mostra('produtos', skCabeca('Produtos', { linha: 140, botoes: [164] }));
+  if (r0 === 'equipe') return mostra('pessoas', skCabeca('Equipe', { linha: 200, botoes: [133] }));
+  return mostra('painel', skCabeca(skOla(), { linha: dataLonga(), botoes: [175] }));
 }
 
 function toast(msg, erro = false) {
@@ -890,7 +1006,7 @@ function abas(lista, atual, base) {
 // ---------------------------------------------------------------------
 const rota = () => (location.hash.replace(/^#\/?/, '') || '').split('/').filter(Boolean);
 let navegou = true;   // só ao trocar de tela (não ao redesenhar depois de salvar)
-window.addEventListener('hashchange', () => { $app.scrollTo?.(0, 0); navegou = true; render(); });
+window.addEventListener('hashchange', () => { $app.scrollTo?.(0, 0); navegou = true; $app.classList.remove('sem-entra'); render(); });
 
 async function iniciar() {
   if (SUPABASE_URL.startsWith('COLE_') || SUPABASE_ANON_KEY.startsWith('COLE_')) {
@@ -947,7 +1063,7 @@ async function render() {
     navegou = false; naTela = true;
     const rotas = { admin: rotasAdmin, profissional: rotasProfissional, atleta: rotasAtleta, parceiro: rotasParceiro }[p.papel];
     await rotas?.();
-    if (vez === vezRender) $app.querySelectorAll('.sk').forEach((x) => x.remove());
+    if (vez === vezRender) $app.querySelectorAll('.sk, .cabeca .sk-t, .cabeca .sk-b').forEach((x) => x.remove());
     // saiu desta tela antes de ela terminar: se ela se desenhou por cima da atual, redesenha a atual
     if (vez !== vezRender && location.hash !== hash0 && espera && !hash0.startsWith('#/a/')) render();
   } catch (e) {
@@ -1579,7 +1695,7 @@ async function adminAtleta(id, aba) {
   const statusCor = { ativo: 'var(--verde)', em_analise: 'var(--dourado)', pre_cadastro: 'var(--dourado)', pausado: 'var(--cinza)', encerrado: 'var(--cinza)' }[a.status];
   const resumo = [STATUS[a.status], categoriaCBAT(a.nascimento, a.sexo)?.cat, MODALIDADES[a.modalidade], PLANOS[a.plano], CONDICOES[a.condicao]].filter(Boolean).join(' · ');
   const barraAbas = abasComMais(ABAS_FICHA, ABAS_FICHA_MAIS, aba, `#/a/${id}`);
-  poe(corpo, esqueleto(SK_TIPO[aba]));
+  poe(corpo, esqueleto(aba));
   poe(limpa($app),
     h('nav', { class: 'crumbs' }, h('a', { href: '#/atletas', class: 'acao' }, 'Atletas'), h('span', null, '/'), h('span', { class: 'crumb-atual' }, a.nome),
       h('a', { href: `#/a/${id}/ficha`, class: 'acao so-celular crumb-editar' }, 'Editar ficha')),
@@ -3934,7 +4050,7 @@ async function profAtleta(id, aba) {
   const mesmo = S.ultimaFicha === id; S.ultimaFicha = id;
   // as abas nascem antes de limpar a tela: assim o marcador novo continua de onde o velho está (desliza)
   const barraAbas = abas(abasProfissional(), aba, `#/a/${id}`);
-  poe(corpo, esqueleto(SK_TIPO[aba]));
+  poe(corpo, esqueleto(aba));
   poe(limpa($app), h('nav', { class: 'crumbs' }, h('a', { href: '#/', class: 'acao' }, 'Meus atletas'), h('span', null, '/'), h('span', { class: 'crumb-atual' }, a.nome)), h('h1', null, a.nome),
     barraAbas, corpo);
   // mesma ficha, outra aba: só o conteúdo entra; cabeçalho e abas ficam (o marcador desliza)
@@ -4055,7 +4171,11 @@ async function rotasAtleta() {
   const eyebrow = h('div', { class: 'mudo eyebrow' }, atual === 'inicio' ? dataLonga() : atual === 'evolucao' ? 'Últimas 12 semanas' : '');
   const acao = h('div', { class: 'linha cabeca-acoes' });
   S.cabAtleta = { eyebrow, acao };
-  if (!['relatorios', 'documentos'].includes(atual)) poe(corpo, esqueleto(SK_TIPO[atual]));
+  if (!['relatorios', 'documentos'].includes(atual)) poe(corpo, esqueleto(atual));
+  // o que entra no cabeçalho depois (data, contagem, botão) já reserva o lugar
+  const [largLinha, largBotao] = { plano: [150, 96], provas: [200, 0], checkin: [190, 0], relatorios: [100, 195], documentos: [100, 195] }[atual] || [];
+  if (largLinha) poe(eyebrow, skT(largLinha, 21, 10));
+  if (largBotao) poe(acao, skP(largBotao));
   poe(limpa($app), h('div', { class: 'cabeca' }, h('div', null, eyebrow, h('h1', null, TITULOS[atual] || TITULOS.inicio)), acao), corpo);
   corpo.classList.add('entra-filhos');
   if (atual === 'avaliacao') return secaoAvaliacoes(a, corpo, false);
@@ -4073,7 +4193,7 @@ async function rotasAtleta() {
   if (atual === 'checkin') return secaoCheckins(a, corpo, true);
   if (atual === 'relatorios' || atual === 'documentos') {
     // Relatórios e documentos num lugar só para o atleta: tudo é documento.
-    const cRel = h('div', null, esqueleto('lista')), cDoc = h('div', null, esqueleto('lista'));
+    const cRel = h('div', null, esqueleto('relatorios')), cDoc = h('div', null, esqueleto('documentos'));
     poe(corpo, h('h2', { class: 'secao-tit' }, 'Relatórios da equipe'), cRel, h('h2', { class: 'secao-tit', style: 'margin-top:28px' }, 'Documentos e arquivos'), cDoc);
     return Promise.all([secaoRelatorios(a, cRel, { podeEscrever: false, areas: [], admin: false }), secaoDocumentos(a, cDoc, { podeEnviar: true, admin: false })]);
   }
