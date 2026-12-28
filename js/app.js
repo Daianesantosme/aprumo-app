@@ -4080,18 +4080,17 @@ async function cartaoTreinoHoje(a, sessSemana) {
   const deAmanha = prox ? sess.filter((x) => x.data === prox.data && x.tipo !== 'descanso') : [];
   const titulo = (x) => (TIPOS_TREINO[x.tipo] || x.tipo || 'Treino') + (x.tipo && x.tipo !== 'forca' && (x.exercicios || []).some((e) => e.nome) ? ' + Força' : '');
   const status = (x) => x.feito === true ? pontoTexto(['var(--verde)', x.adaptado ? 'Adaptado' : 'Feito']) : x.feito === false ? pontoTexto(['var(--cinza)', 'Não feito']) : null;
-  const dia = new Date(hj + 'T12:00:00');
-  const eyebrow = `Treino de hoje · ${DIAS[(dia.getDay() + 6) % 7]} ${String(dia.getDate()).padStart(2, '0')}`;
+  const topo = h('h2', null, 'Treino de hoje');
   const rotProx = prox && (prox.data === somaDias(hj, 1) ? 'Amanhã' : (() => { const d2 = new Date(prox.data + 'T12:00:00'); return `Próximo · ${DIAS[(d2.getDay() + 6) % 7].toLowerCase()} ${String(d2.getDate()).padStart(2, '0')}`; })());
   const amanha = deAmanha.length > 0 && h('div', { class: 'hoje-amanha mudo' }, h('strong', null, rotProx + ': '), deAmanha.map((x) => [titulo(x), x.volume].filter(Boolean).join(' · ')).join(' + '));
   const treinos = deHoje.filter((x) => x.tipo !== 'descanso');
-  if (!deHoje.length) return h('section', { class: 'hoje-card' }, h('div', { class: 'hoje-eyebrow' }, eyebrow), h('h2', null, 'Sem treino lançado para hoje'), amanha,
-    h('div', { class: 'hoje-acoes' }, h('a', { class: 'link-bt', href: '#/eu/treino' }, 'Ver a semana')));
-  if (!treinos.length) return h('section', { class: 'hoje-card' }, h('div', { class: 'hoje-eyebrow' }, eyebrow), h('h2', null, 'Descanso'), deHoje[0].descricao && h('div', { class: 'mudo' }, deHoje[0].descricao), amanha);
-  return h('section', { class: 'hoje-card' }, h('div', { class: 'hoje-eyebrow' }, eyebrow),
-    treinos.map((x) => h('div', { class: 'item-txt' }, h('div', { class: 'linha entre', style: 'gap:12px;align-items:baseline' }, h('h2', null, titulo(x)), status(x)),
+  if (!deHoje.length) return h('section', { class: 'hoje-card' }, topo, h('strong', { class: 'hoje-tit' }, 'Sem treino lançado para hoje'), amanha,
+    h('div', { class: 'hoje-acoes' }, h('a', { class: 'botao leve mini', href: '#/eu/treino' }, 'Ver a semana')));
+  if (!treinos.length) return h('section', { class: 'hoje-card' }, topo, h('strong', { class: 'hoje-tit' }, 'Descanso'), deHoje[0].descricao && h('div', { class: 'mudo' }, deHoje[0].descricao), amanha);
+  return h('section', { class: 'hoje-card' }, topo,
+    treinos.map((x) => h('div', { class: 'item-txt' }, h('div', { class: 'linha entre', style: 'gap:12px;align-items:baseline' }, h('strong', { class: 'hoje-tit' }, titulo(x)), status(x)),
       blocoTreino(x), x.tipo !== 'forca' && (x.exercicios || []).some((e) => e.nome) && h('div', { class: 'forca-tit' }, 'Força'), listaExerciciosDia(x.exercicios))),
-    h('div', { class: 'hoje-acoes' }, h('a', { class: 'botao mini', href: '#/eu/treino' }, treinos.every((x) => x.feito != null) ? 'Ver no treino' : 'Marcar como foi'), h('a', { class: 'link-bt', href: '#/eu/treino' }, 'Ver a semana')),
+    h('div', { class: 'hoje-acoes' }, h('a', { class: 'botao mini', href: '#/eu/treino' }, treinos.every((x) => x.feito != null) ? 'Ver no treino' : 'Marcar como foi'), h('a', { class: 'botao leve mini', href: '#/eu/treino' }, 'Ver a semana')),
     amanha);
 }
 // Início do atleta: semana anterior · esta semana · próxima semana (abre na atual)
@@ -6760,7 +6759,7 @@ function listaExerciciosDia(lista) {
           : yt ? h('button', { type: 'button', class: 'exec-bt', onclick: () => verExecucao({ nome: e.nome, yt }), title: 'Ver a execução' }, icone('play', 10), e.nome)
           : e.video && seguroHttps(e.video) ? h('a', { class: 'exec-bt', href: seguroHttps(e.video), target: '_blank', rel: 'noopener' }, icone('play', 10), e.nome) : h('strong', { style: 'font-size:14px' }, e.nome),
         h('span', { class: 'mudo', style: 'font-size:13px' }, [dose, e.carga].filter(Boolean).join(' · ')),
-        !bib && !yt && !(e.video && seguroHttps(e.video)) && h('a', { class: 'link-bt', style: 'font-size:13px', href: `https://www.youtube.com/results?search_query=${encodeURIComponent(e.nome + ' exercício como fazer')}`, target: '_blank', rel: 'noopener' }, 'Buscar vídeo')),
+        !bib && !yt && !(e.video && seguroHttps(e.video)) && h('a', { class: 'exec-bt so-texto', href: `https://www.youtube.com/results?search_query=${encodeURIComponent(e.nome + ' exercício como fazer')}`, target: '_blank', rel: 'noopener' }, 'Buscar vídeo')),
       (e.como_fazer || e.obs || EXERCICIOS.find((b) => b.nome === e.nome)?.como) && h('div', { class: 'ex-como' }, h('strong', null, 'Como fazer: '), e.como_fazer || e.obs || EXERCICIOS.find((b) => b.nome === e.nome).como),
       e.adaptacao && h('div', { class: 'ex-como' }, h('strong', null, 'Adaptação: '), e.adaptacao));
   }));
@@ -6865,9 +6864,9 @@ function listaSemanaHojePrimeiro(sessoes, linha) {
   if (!dHoje.length) return h('div', { class: 'lista' }, sessoes.map(linha));
   const resto = sessoes.filter((x) => x.data !== hoje());
   return h('div', null,
-    h('div', { class: 'hoje-eyebrow sem-eyebrow' }, 'Hoje'),
+    h('div', { class: 'sem-eyebrow' }, 'Hoje'),
     h('div', { class: 'lista' }, dHoje.map(linha)),
-    resto.length > 0 && h('div', { class: 'hoje-eyebrow sem-eyebrow', style: 'margin-top:20px' }, 'Restante da semana'),
+    resto.length > 0 && h('div', { class: 'sem-eyebrow', style: 'margin-top:24px' }, 'Restante da semana'),
     resto.length > 0 && h('div', { class: 'lista' }, resto.map(linha)));
 }
 function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) {
@@ -6938,10 +6937,10 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
           const marcado = x.feito === false || (x.feito === true && x.adaptado);
           poe(limpa(outro),
             marcado && h('div', { class: 'sessao-justif' }, h('strong', null, x.adaptado ? `Adaptado${x.adaptacao_ok === true ? ' · conta como feito' : x.adaptacao_ok === false ? ' · a equipe não contou como feito' : ' · a equipe vai avaliar'}: ` : 'Não feito: '), x.comentario_atleta || ''),
-            h('div', { class: 'linha sessao-alt', style: 'gap:12px' },
-              h('button', { type: 'button', class: 'link-bt', onclick: () => abre('adaptado') }, x.adaptado ? 'Editar adaptação' : 'Adaptei'),
-              h('button', { type: 'button', class: 'link-bt', onclick: () => abre('nao') }, x.feito === false ? 'Editar justificativa' : 'Não fiz'),
-              marcado && h('button', { type: 'button', class: 'link-bt mudo', onclick: async () => { await grava({ feito: null, adaptado: false, adaptacao_tipo: null, comentario_atleta: null }, 'Marcação desfeita.'); desenhaOutro(); } }, 'Desfazer')));
+            h('div', { class: 'linha sessao-alt' },
+              h('button', { type: 'button', class: 'leve mini', onclick: () => abre('adaptado') }, x.adaptado ? 'Editar adaptação' : 'Adaptei'),
+              h('button', { type: 'button', class: 'leve mini', onclick: () => abre('nao') }, x.feito === false ? 'Editar justificativa' : 'Não fiz'),
+              marcado && h('button', { type: 'button', class: 'leve mini', onclick: async () => { await grava({ feito: null, adaptado: false, adaptacao_tipo: null, comentario_atleta: null }, 'Marcação desfeita.'); desenhaOutro(); } }, 'Desfazer')));
         };
         // o deslize não acompanha mudança feita por código: quando vira adaptado ou não feito, refaz o controle
         const slotDeslize = h('div');
