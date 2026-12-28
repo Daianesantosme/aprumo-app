@@ -322,8 +322,8 @@ button, .botao {
 button:hover, .botao:hover { background: var(--terra-2); }
 button.sec, .botao.sec { background: var(--terra-claro); color: var(--terra); border: 0; }
 button.sec:hover { background: #EBD6CE; }
-button.leve { background: var(--fundo); color: var(--texto-2); border: 0; }
-button.leve:hover { background: #EEE8DF; }
+button.leve, .botao.leve { background: var(--fundo); color: var(--texto-2); border: 0; }
+button.leve:hover, .botao.leve:hover { background: #EEE8DF; }
 button.perigo { background: #FBEDEC; color: var(--alerta); border: 0; }
 button.perigo:hover { background: #F7DFDD; }
 button.mini, .botao.mini { height: 36px; padding: 0 16px; font-size: 13px; }
@@ -1639,27 +1639,32 @@ svg.grafico .g-vazio { fill: #E6DFD6; }
 .item-txt .atv strong, .atv strong { display: inline; font-size: 12px; font-weight: 600; margin: 0; }
 .atv .ic { display: grid; }
 .atv-ap { color: #4F7A64; }
-.atv-ap::before { content: '·'; margin-right: 6px; }
-.atv-marcar { height: auto; padding: 0; background: none; border: 0; color: var(--terra); font-size: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.atv-marcar:hover { background: none; color: var(--terra-2); }
+.atv-ap::before { content: none; }
+.atv-marcar { align-self: flex-start; }
 
 /* Cartão do treino sincronizado (relógio) */
-.atv-slot { flex-direction: column; align-items: stretch; }
-.atv-card { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--linha); border-left: 3px solid var(--verde); border-radius: 10px; background: #fff; font-size: 13px; }
+.atv-slot { flex-direction: column; align-items: stretch; gap: 8px; margin-top: 12px; }
+.atv-card { display: grid; gap: 12px; padding: 16px; border-radius: 12px; background: var(--fundo); font-size: 13px; }
+.sessao.hoje-dia .atv-card { background: #fff; }
+.atv-bts { gap: 8px; flex-wrap: wrap; }
+.atv-card > div:empty { display: none; }
+.atv-card .leve.mini { background: #fff; color: var(--texto-2); }
+.atv-card .leve.mini:hover { background: #EEE8DF; }
+.sessao.hoje-dia .atv-card .leve.mini { background: var(--fundo); }
+.sessao.hoje-dia .atv-card .leve.mini:hover { background: #EEE8DF; }
 .atv-topo { display: flex; align-items: center; gap: 8px; color: #24563E; }
-.item-txt .atv-topo strong { display: inline; font-size: 13px; margin: 0; }
+.item-txt .atv-topo strong { display: inline; font-size: 14px; margin: 0; }
 .atv-topo .ic { display: grid; }
 .atv-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px 14px; }
 .atv-nums div { display: grid; }
 .atv-nums b { font-family: 'Fraunces', Georgia, serif; font-size: 18px; font-weight: 600; line-height: 1.15; color: var(--tinta); }
-.atv-nums span { font-size: 11px; color: var(--mudo, #77706A); }
+.atv-nums span { font-size: 13px; color: var(--mudo, #77706A); }
 .atv-fc { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--tinta); }
-.coracao { color: var(--terra); }
 .zonas-barra { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; }
 .zonas-barra i { display: block; min-width: 2px; }
-.zonas-leg { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 4px; font-size: 11px; color: var(--mudo, #77706A); }
+.zonas-leg { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 6px; font-size: 12px; color: var(--mudo, #77706A); }
 .zonas-leg b { color: var(--tinta); font-weight: 600; }
-.atv-leitura { padding: 6px 10px; border-radius: 6px; font-weight: 600; font-size: 13px; }
+.atv-leitura { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 12px; font-weight: 600; font-size: 13px; }
 .atv-leitura.ok { background: #E9F2EC; color: #24563E; }
 .atv-leitura.fora { background: #F8EEDB; color: #6B4E10; }
 table.voltas { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -2052,9 +2057,12 @@ main#app:has(> div > .vazio-tela):not(:has(> div > .vazio-tela ~ :not(:empty), >
 .ciclo-tile.alerta { background: #F8E9E6; }
 .ciclo-rot, .ciclo-aviso-rot { font-size: 12px; font-weight: 600; color: var(--terra); margin-bottom: 4px; }
 .ciclo-val { font-family: Fraunces, serif; font-size: 22px; line-height: 1.2; margin-bottom: 2px; }
-.ciclo-aviso { background: #F6F1EA; border-left: 4px solid var(--verde); display: flex; flex-direction: column; gap: 6px; }
-.ciclo-aviso.forte { background: #F8E9E6; border-left-color: var(--terra); }
-.card.ciclo-aviso { padding: 14px 18px; }
+.ciclo-aviso, .com-casca .card.ciclo-aviso { display: flex; flex-direction: column; gap: 6px; padding: 20px 24px; border: 0; border-radius: 16px; background: var(--fundo); font-size: 14px; }
+.com-casca .card.ciclo-aviso { margin-bottom: 32px; }
+.ciclo-aviso .ciclo-aviso-rot { margin: 0; font-size: 14px; color: var(--tinta); }
+.ciclo-aviso.forte .ciclo-aviso-rot { color: var(--terra); }
+.ciclo-aviso .botao.leve { align-self: flex-start; margin-top: 8px; background: #fff; color: var(--texto-2); }
+.ciclo-aviso .botao.leve:hover { background: #EEE8DF; }
 .ciclo-form { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; padding: 16px; background: #FBF8F4; border-radius: 14px; }
 .ciclo-campo { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; }
 .ciclo-campo input[type=range] { width: 100%; accent-color: var(--terra); }
@@ -2192,17 +2200,20 @@ details.tabela-dados[open] > summary .ic { transform: translateY(1px) rotate(180
 .atv-slot, .atv-card { min-width: 0; }
 .voltas-rolar { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 /* Resumo da semana (relógio) */
-.resumo-sem { display: grid; gap: 10px; margin: 20px 0 28px; padding: 16px 18px; border: 1px solid var(--linha); border-radius: 12px; background: #fff; }
+.resumo-sem { display: grid; gap: 10px; margin: 24px 0 32px; padding: 20px 24px; border-radius: 16px; background: var(--fundo); }
 .resumo-sem .sem-eyebrow { margin: 0; }
-.resumo-barra { display: flex; height: 8px; border-radius: 4px; background: #EFE8DF; overflow: hidden; }
+.resumo-barra { display: flex; height: 8px; border-radius: 4px; background: #E4DBCF; overflow: hidden; }
 .resumo-barra i { display: block; background: var(--verde); }
 .resumo-barra i.excesso { background: var(--dourado); }
 .resumo-fora { margin: 0; padding-left: 18px; font-size: 13px; display: grid; gap: 4px; }
 /* semanas no Início do atleta */
-.sem-abas { display: inline-flex; gap: 4px; padding: 3px; border-radius: 999px; background: var(--fundo); }
-.sem-abas button { height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--cinza); font-size: 13px; font-weight: 500; cursor: pointer; }
-.sem-abas button.on { background: #fff; color: var(--tinta); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
-.feito-relogio { margin-top: 6px; font-size: 12px; color: #24563E; }
+.sem-cab { flex-wrap: wrap; gap: 12px; }
+.sem-ctrl { gap: 8px; }
+.sem-ctrl .ver-mais { height: 48px; padding: 0 16px 0 20px; }
+.sem-abas { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--fundo); }
+.sem-abas button { height: 40px; padding: 0 16px; white-space: nowrap; border: 0; border-radius: 999px; background: none; color: var(--cinza); font-size: 14px; font-weight: 500; cursor: pointer; }
+.sem-abas button.on { background: #fff; color: var(--tinta); }
+.feito-relogio { display: flex; gap: 6px; margin-top: 8px; font-size: 13px; color: #24563E; }
 
 .exec-bt.so-texto { padding: 0 12px; text-decoration: none; }
 /* Adaptei / Não fiz: pílulas na largura do deslizar, dividindo a linha por igual */
@@ -2235,4 +2246,26 @@ button.chip-sel { height: 36px; padding: 0 14px; font-size: 14px; }
   .sessao-outro:has(.sessao-outro-form) { width: 100%; }
   .sessao-dono:has(.sessao-outro-form) { padding-left: 0; }
   .sessao-outro-form textarea { font-size: 16px; }   /* menos que isso o iPhone dá zoom ao tocar */
+}
+
+/* equipe: editar o dia e avaliar a adaptação, em pílulas */
+.editar-dia { margin-top: 12px; gap: 6px; }
+.sessao.hoje-dia .editar-dia, .sessao.hoje-dia .avalia-ad .leve { background: #fff; }
+.avalia-ad { flex-wrap: wrap; gap: 8px; margin-top: 12px; font-size: 13px; }
+.avalia-ad > .mudo { width: 100%; }
+.avalia-ad .leve { gap: 6px; }
+.avalia-ad .leve.on, .sessao.hoje-dia .avalia-ad .leve.on { background: var(--terra); color: #fff; }
+@media (max-width: 640px) {
+  .sem-ctrl { width: 100%; flex-wrap: wrap; }
+  .sem-abas { display: flex; width: 100%; }
+  .sem-abas button { flex: 1 1 auto; padding: 0 8px; }
+  .sem-ctrl .ver-mais { width: 100%; justify-content: center; }
+  .resumo-sem, .ciclo-aviso, .com-casca .card.ciclo-aviso { padding: 16px; }
+  .atv-bts > * { flex: 1 1 auto; }
+}
+.atv-topo { flex-wrap: wrap; gap: 4px 8px; }
+@media (max-width: 640px) {
+  /* equipe: o status desce para baixo do treino, em vez de espremer o conteúdo */
+  .item.rel-item.sessao:has(> .sessao-status) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  .item.rel-item.sessao > .sessao-status { grid-column: 2; justify-self: start; }
 }

@@ -4101,7 +4101,7 @@ function blocoTresSemanas(sess3, ini) {
   const desenha = (k) => {
     const [rot, iniW] = abas[k];
     tit.textContent = k === 1 ? 'Esta semana' : `${k === 0 ? 'Semana anterior' : 'Próxima semana'} · ${fmtSemana(iniW)}`;
-    barra.querySelectorAll('button').forEach((b, n) => b.classList.toggle('on', n === k));
+    barra.querySelectorAll('button').forEach((b, n) => { b.classList.toggle('on', n === k); b.setAttribute('aria-selected', String(n === k)); });
     const lista = sess3.filter((x) => x.data >= iniW && x.data <= somaDias(iniW, 6) && x.tipo !== 'descanso');
     poe(limpa(corpo), lista.length ? h('div', { class: 'lista' }, lista.map((x) => { const dt = new Date(x.data + 'T12:00:00'); return h('a', { class: 'item prox' + (x.data === hoje() ? ' hoje-dia' : ''), href: '#/eu/treino' },
       h('span', { class: 'data' }, h('b', null, String(dt.getDate()).padStart(2, '0')), DIAS[(dt.getDay() + 6) % 7].toLowerCase()),
@@ -4109,8 +4109,8 @@ function blocoTresSemanas(sess3, ini) {
       x.feito === true ? pontoTexto(['var(--verde)', 'Feito']) : x.feito === false ? pontoTexto(['var(--cinza)', 'Não feito']) : null); }))
       : vazio(k === 2 ? 'A próxima semana ainda não foi lançada.' : `Nenhum treino lançado ${k === 1 ? 'nesta semana' : 'na semana anterior'}.`));
   };
-  const barra = h('div', { class: 'sem-abas', role: 'tablist' }, abas.map(([rot], k) => h('button', { type: 'button', onclick: () => desenha(k) }, rot)));
-  const sec = h('section', { class: 'bloco' }, h('div', { class: 'linha entre bloco-tit', style: 'flex-wrap:wrap;gap:10px' }, tit, h('div', { class: 'linha', style: 'gap:10px' }, barra, h('a', { class: 'botao leve mini ver-mais', href: '#/eu/treino' }, 'Meu treino', icone('chevron', 14)))), corpo);
+  const barra = h('div', { class: 'sem-abas', role: 'tablist' }, abas.map(([rot], k) => h('button', { type: 'button', role: 'tab', onclick: () => desenha(k) }, rot)));
+  const sec = h('section', { class: 'bloco' }, h('div', { class: 'linha entre bloco-tit sem-cab' }, tit, h('div', { class: 'linha sem-ctrl' }, barra, h('a', { class: 'botao leve mini ver-mais', href: '#/eu/treino' }, 'Meu treino', icone('chevron-right', 14)))), corpo);
   desenha(1);
   return sec;
 }
@@ -5935,7 +5935,7 @@ async function avisoCicloTreino(a) {
   return h('div', { class: 'card ciclo-aviso' + (pesoCiclo(c) ? ' forte' : '') },
     h('div', { class: 'ciclo-aviso-rot' }, ehDono ? 'Seu ciclo' : 'Ciclo menstrual'),
     h('div', null, ehDono ? txt.replace('Menstruada agora', 'Você está menstruada').replace(' Sem sessão de alta intensidade nestes dias; confirme com ela como está antes de treino-chave.', ' Seu treinador vê este aviso para ajustar a intensidade.').replace(' Planeje esses dias com intensidade menor e sem treino-chave ou teste.', ' Seu treinador vê este aviso para planejar esses dias.') : txt),
-    h('a', { href: ehDono ? '#/eu/avaliacao' : `#/a/${a.id}/avaliacao`, class: 'acao', style: 'font-size:13px' }, ehDono ? 'Registrar ou ver o ciclo' : 'Ver o histórico do ciclo'));
+    h('a', { href: ehDono ? '#/eu/avaliacao' : `#/a/${a.id}/avaliacao`, class: 'botao leve mini' }, ehDono ? 'Registrar ou ver o ciclo' : 'Ver o histórico do ciclo'));
 }
 
 // Lembrete na tela inicial da atleta: TPM e início previsto, para ela confirmar; fim, quando passar da duração habitual.
@@ -6415,7 +6415,7 @@ function cartaoAtividade(atv, sessao, a, ehDono) {
       bt.textContent = 'Fechar tiros e voltas';
     } catch { toast('Não consegui buscar os tiros agora.', true); } finally { bt.disabled = false; }
   };
-  const btVoltas = (atv.voltas > 1 || ['intervalado', 'tempo', 'prova'].includes(sessao?.tipo)) && h('button', { type: 'button', class: 'link-bt', onclick: (e) => verVoltas(e.currentTarget) }, 'Ver tiros e voltas');
+  const btVoltas = (atv.voltas > 1 || ['intervalado', 'tempo', 'prova'].includes(sessao?.tipo)) && h('button', { type: 'button', class: 'leve mini', onclick: (e) => verVoltas(e.currentTarget) }, 'Ver tiros e voltas');
   const extra = [atv.carga != null && `carga ${Math.round(atv.carga)}`, atv.rpe != null && `esforço ${atv.rpe}/10`, atv.calorias && `${Math.round(atv.calorias)} kcal`].filter(Boolean);
   return h('div', { class: 'atv-card' },
     h('div', { class: 'atv-topo' }, icone('activity', 14), h('strong', null, TIPOS_ATV[atv.tipo] || atv.tipo), atv.hora && h('span', { class: 'mudo' }, atv.hora), atv.aparelho && h('span', { class: 'atv-ap' }, atv.aparelho)),
@@ -6425,12 +6425,12 @@ function cartaoAtividade(atv, sessao, a, ehDono) {
       ritmo && atv.distancia_m ? h('div', null, h('b', null, ritmo), h('span', null, 'ritmo médio')) : null,
       atv.subida_m ? h('div', null, h('b', null, `${Math.round(atv.subida_m)} m`), h('span', null, 'subida')) : null),
     (atv.fc_media || atv.cadencia) && h('div', { class: 'atv-fc' },
-      atv.fc_media && h('span', null, h('span', { class: 'coracao', 'aria-hidden': 'true' }, '♥'), ` ${Math.round(atv.fc_media)} bpm média`, atv.fc_max ? ` · ${Math.round(atv.fc_max)} máx` : ''),
+      atv.fc_media && h('span', null, `${Math.round(atv.fc_media)} bpm média`, atv.fc_max ? ` · ${Math.round(atv.fc_max)} máx` : ''),
       atv.cadencia && h('span', null, `${cadenciaPassos(atv.cadencia)} passos/min`)),
     atv.zonas_fc && barraZonas(atv.zonas_fc),
-    leitura && h('div', { class: 'atv-leitura ' + (leitura.ok ? 'ok' : 'fora') }, leitura.ok ? '✓ ' : '', leitura.texto),
+    leitura && h('div', { class: 'atv-leitura ' + (leitura.ok ? 'ok' : 'fora') }, leitura.ok && icone('ok', 14), h('span', null, leitura.texto)),
     !ehDono && extra.length > 0 && h('div', { class: 'mudo', style: 'font-size:12px' }, extra.join(' · ')),
-    h('div', { class: 'linha', style: 'gap:14px;flex-wrap:wrap' }, btVoltas, h('a', { class: 'link-bt', href: `https://intervals.icu/activities/${encodeURIComponent(atv.id)}`, target: '_blank', rel: 'noopener' }, 'Abrir no intervals')),
+    h('div', { class: 'linha atv-bts' }, btVoltas, h('a', { class: 'botao leve mini', href: `https://intervals.icu/activities/${encodeURIComponent(atv.id)}`, target: '_blank', rel: 'noopener' }, 'Abrir no intervals')),
     caixaVoltas);
 }
 async function preencheAtividades(card, a, sem, ehDono, sessoes = [], recarregar = null) {
@@ -6456,7 +6456,7 @@ async function preencheAtividades(card, a, sem, ehDono, sessoes = [], recarregar
     const principal = lista.filter((x) => ATV_CORRIDA.includes(x.tipo)).sort((p1, p2) => (p2.distancia_m || 0) - (p1.distancia_m || 0))[0];
     poe(limpa(slot), lista.map((x) => cartaoAtividade(x, x === principal ? sessao : null, a, ehDono)),
       // registrou no relógio e ainda não marcou: sugere, não marca sozinho
-      ehDono && ck && !ck.checked && sessao?.feito == null && h('button', { type: 'button', class: 'atv-marcar', onclick: () => { ck.checked = true; ck.dispatchEvent(new Event('change')); } }, 'Marcar como feito'));
+      ehDono && ck && !ck.checked && sessao?.feito == null && h('button', { type: 'button', class: 'leve mini atv-marcar', onclick: () => { ck.checked = true; ck.dispatchEvent(new Event('change')); } }, 'Marcar como feito'));
   });
 }
 
@@ -6737,8 +6737,9 @@ function videoDoExercicio(x) {
   if (id) return h('button', { type: 'button', class: 'exec-bt', onclick: () => verExecucao({ nome: x.nome, yt: id, canal: ex && ex.yt === id ? ex.canal : null }) }, icone('play', 10), 'Ver execução');
   return x.video && seguroHttps(x.video) ? h('a', { href: seguroHttps(x.video), target: '_blank', rel: 'noopener', class: 'botao leve mini ver-original' }, icone('abrir', 14), 'Ver vídeo') : null;
 }
-const botoesExecucao = (texto) => {
-  const lista = exerciciosNoTexto(texto);
+// só os exercícios do texto que ainda não estão na lista do dia (lá o nome já abre o vídeo)
+const botoesExecucao = (texto, doDia = []) => {
+  const lista = exerciciosNoTexto(texto).filter((ex) => !(doDia || []).some((e) => e.nome && (e.nome === ex.nome || idYoutube(e.video) === ex.yt)));
   return lista.length ? h('div', { class: 'exec-lista' }, lista.map((ex) =>
     h('button', { type: 'button', class: 'exec-bt', onclick: () => verExecucao(ex), title: 'Ver a execução' }, icone('play', 10), ex.nome))) : null;
 };
@@ -6938,8 +6939,10 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
           poe(limpa(outro),
             marcado && h('div', { class: 'sessao-justif' }, h('strong', null, x.adaptado ? `Adaptado${x.adaptacao_ok === true ? ' · conta como feito' : x.adaptacao_ok === false ? ' · a equipe não contou como feito' : ' · a equipe vai avaliar'}: ` : 'Não feito: '), x.comentario_atleta || ''),
             h('div', { class: 'linha sessao-alt' },
-              h('button', { type: 'button', class: 'leve mini', onclick: () => abre('adaptado') }, x.adaptado ? 'Editar adaptação' : 'Adaptei'),
-              h('button', { type: 'button', class: 'leve mini', onclick: () => abre('nao') }, x.feito === false ? 'Editar justificativa' : 'Não fiz'),
+              // depois de marcar, só editar ou desfazer; para trocar de opção, desfaz primeiro
+              marcado ? h('button', { type: 'button', class: 'leve mini', onclick: () => abre(x.adaptado ? 'adaptado' : 'nao') }, 'Editar')
+                : [h('button', { type: 'button', class: 'leve mini', onclick: () => abre('adaptado') }, 'Adaptei'),
+                  h('button', { type: 'button', class: 'leve mini', onclick: () => abre('nao') }, 'Não fiz')],
               marcado && h('button', { type: 'button', class: 'leve mini', onclick: async () => { await grava({ feito: null, adaptado: false, adaptacao_tipo: null, comentario_atleta: null }, 'Marcação desfeita.'); desenhaOutro(); } }, 'Desfazer')));
         };
         // o deslize não acompanha mudança feita por código: quando vira adaptado ou não feito, refaz o controle
@@ -6956,16 +6959,16 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
           blocoTreino(x),
           x.tipo !== 'descanso' && (x.exercicios || []).some((e) => e.nome) && x.tipo !== 'forca' && h('div', { class: 'forca-tit' }, 'Força'),
           x.tipo !== 'descanso' && listaExerciciosDia(x.exercicios),
-          x.tipo !== 'descanso' && botoesExecucao(x.descricao),
-          ehDono && x.feito === true && x.feito_origem === 'relogio' && h('div', { class: 'feito-relogio' }, '✓ Marcado pelo relógio. Se não foi este treino, desfaça ou adapte.'),
-          podeLancar && h('button', { type: 'button', class: 'link-bt', style: 'margin-top:6px', onclick: () => editarDia(a, x, cxDia, recarregar) }, 'Editar dia'),
+          x.tipo !== 'descanso' && botoesExecucao(x.descricao, x.exercicios),
+          ehDono && x.feito === true && x.feito_origem === 'relogio' && h('div', { class: 'feito-relogio' }, icone('ok', 14), h('span', null, 'Marcado pelo relógio. Se não foi este treino, desfaça ou adapte.')),
+          podeLancar && h('button', { type: 'button', class: 'leve mini editar-dia', onclick: () => editarDia(a, x, cxDia, recarregar) }, icone('edit', 14), 'Editar dia'),
           !ehDono && x.feito === true && x.feito_origem !== 'relogio' && resumoFeito(x) && h('div', { class: 'feito-resumo' }, h('strong', null, 'Registrou: '), resumoFeito(x)),
           !ehDono && x.comentario_atleta && h('div', { style: 'font-size:14px;margin-top:6px' }, x.adaptado ? h('strong', null, `${{ mais: 'Fez mais', menos: 'Fez menos', diferente: 'Fez diferente' }[x.adaptacao_tipo] || 'O que fez'}: `) : x.feito === false ? h('strong', null, 'Justificativa: ') : null, x.adaptado || x.feito === false ? x.comentario_atleta : `"${x.comentario_atleta}"`),
           // a equipe avalia a adaptação: faz sentido → conta como feito; não faz → não conta
-          !ehDono && podeLancar && x.feito === true && x.adaptado && h('div', { class: 'linha avalia-ad', style: 'gap:12px;margin-top:6px;font-size:13px' },
+          !ehDono && podeLancar && x.feito === true && x.adaptado && h('div', { class: 'linha avalia-ad' },
             h('span', { class: 'mudo' }, 'A adaptação faz sentido?'),
-            h('button', { type: 'button', class: 'link-bt' + (x.adaptacao_ok === true ? ' on' : ''), onclick: async () => { await q(sb.from('sessoes_treino').update({ adaptacao_ok: true }).eq('id', x.id)); toast('Conta como feito.'); recarregar(); } }, x.adaptacao_ok === true ? '✓ Sim, conta como feito' : 'Sim, conta como feito'),
-            h('button', { type: 'button', class: 'link-bt' + (x.adaptacao_ok === false ? ' on' : ''), onclick: async () => { await q(sb.from('sessoes_treino').update({ adaptacao_ok: false }).eq('id', x.id)); toast('Não conta como feito.'); recarregar(); } }, x.adaptacao_ok === false ? '✓ Não, não conta' : 'Não, não conta')),
+            h('button', { type: 'button', class: 'leve mini' + (x.adaptacao_ok === true ? ' on' : ''), 'aria-pressed': String(x.adaptacao_ok === true), onclick: async () => { await q(sb.from('sessoes_treino').update({ adaptacao_ok: true }).eq('id', x.id)); toast('Conta como feito.'); recarregar(); } }, x.adaptacao_ok === true && icone('ok', 14), 'Sim, conta como feito'),
+            h('button', { type: 'button', class: 'leve mini' + (x.adaptacao_ok === false ? ' on' : ''), 'aria-pressed': String(x.adaptacao_ok === false), onclick: async () => { await q(sb.from('sessoes_treino').update({ adaptacao_ok: false }).eq('id', x.id)); toast('Não conta como feito.'); recarregar(); } }, x.adaptacao_ok === false && icone('ok', 14), 'Não, não conta')),
           relogioLigado(a) && x.tipo !== 'descanso' && h('div', { class: 'atv-slot', 'data-data': x.data, 'data-sessao': x.id })),
         direita);
       if (x.data === hoje()) linhaDia.classList.add('hoje-dia');
