@@ -2258,7 +2258,6 @@ button.chip-sel { height: 36px; padding: 0 14px; font-size: 14px; }
 .sk-aviso { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .sk-b { display: block; flex: none; max-width: 100%; border-radius: 12px; background: #F0EAE1; }
 .sk-b.pil { border-radius: 999px; }
-.sk-b.campo { background: var(--fundo); }
 .sk-t { display: flex; align-items: center; width: 100%; }
 .sk-t::before { content: ''; width: var(--w); max-width: 100%; height: var(--b); border-radius: 6px; background: #F0EAE1; }
 .sk-pilha { min-width: 0; }
@@ -2273,7 +2272,9 @@ button.chip-sel { height: 36px; padding: 0 14px; font-size: 14px; }
 .sk-bloco { padding: 24px; border-radius: 16px; background: var(--fundo); }
 .sk-bloco.baixo { padding: 12px 16px; border-radius: 12px; }
 .sk-bloco.baixo .sk-cab { margin: 0; }
-.sk-bloco .sk-b, .sk-bloco .sk-t::before, .sk-pulsa .tile .sk-t::before, .sk-pulsa .evo-tile .sk-t::before { background: #E8E0D4; }
+/* bloco é uma forma lisa: o miolo só segura a altura, nunca um esqueleto dentro do outro */
+.sk-pulsa .sk-bloco, .sk-pulsa .tile, .sk-pulsa .evo-tile { background: #F0EAE1; }
+.sk-pulsa .sk-bloco > *, .sk-pulsa .tile > *, .sk-pulsa .evo-tile > * { visibility: hidden; }
 .sk-linha { display: flex; align-items: center; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--linha); }
 .sk-linha:last-child, .sk-linha:has(+ :not(.sk-linha)) { border-bottom: 0; }
 .sk-linha.solta { padding: 0; border: 0; }
