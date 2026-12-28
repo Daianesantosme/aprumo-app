@@ -2216,3 +2216,23 @@ details.tabela-dados[open] > summary .ic { transform: translateY(1px) rotate(180
   .lista .item.sessao.hoje-dia { padding: 16px; }
   .hoje-card .hoje-acoes > * { flex: 1 1 0; }
 }
+
+/* opções em pílula: 36px, não a altura dos botões grandes */
+button.chip-sel { height: 36px; padding: 0 14px; font-size: 14px; }
+/* Adaptei / Não fiz aberto: ocupa o lugar do deslizar, em bloco baixo e mais largo */
+.sessao-dono:has(.sessao-outro-form) > :not(.sessao-outro) { display: none; }
+.sessao-outro:has(.sessao-outro-form) { width: 360px; }
+.sessao-outro-form { gap: 8px; max-width: none; }
+.chips-ad { gap: 8px; }
+.chips-ad .chip-sel { flex: 1 1 auto; padding: 0 12px; border: 0; background: var(--fundo); white-space: nowrap; }
+.chips-ad .chip-sel:hover { background: #EEE8DF; }
+.sessao.hoje-dia .chips-ad .chip-sel { background: #fff; }
+.sessao.hoje-dia .chips-ad .chip-sel:hover { background: #EEE8DF; }
+.chips-ad .chip-sel.on, .sessao.hoje-dia .chips-ad .chip-sel.on { background: var(--terra); color: #fff; }
+.sessao-outro-form textarea { min-height: 64px; padding: 10px 14px; font-size: 14px; border-radius: 12px; }
+.sessao-form-bts { gap: 8px; }
+@media (max-width: 640px) {
+  .sessao-outro:has(.sessao-outro-form) { width: 100%; }
+  .sessao-dono:has(.sessao-outro-form) { padding-left: 0; }
+  .sessao-outro-form textarea { font-size: 16px; }   /* menos que isso o iPhone dá zoom ao tocar */
+}

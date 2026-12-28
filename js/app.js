@@ -6917,11 +6917,11 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
         const outro = h('div', { class: 'sessao-outro' });
         const abre = (modo) => {
           const ehAd = modo === 'adaptado';
-          const ta = h('textarea', { rows: 2, placeholder: ehAd ? 'O que você fez no lugar e por quê? Ex.: troquei o intervalado por 40 min leves, acordei com a panturrilha travada.' : 'Por que não fez? Ex.: dor no joelho, trabalho até tarde, chuva forte.' });
+          const ta = h('textarea', { rows: 2, placeholder: ehAd ? 'O que você fez e por quê?' : 'Por que não fez?', 'aria-label': ehAd ? 'O que você fez e por quê' : 'Por que não fez' });
           if ((ehAd && x.adaptado) || (!ehAd && x.feito === false)) ta.value = x.comentario_atleta || '';
           // adaptado: fez mais, menos ou diferente do previsto (fazer mais avisa a equipe)
           let tipoAd = x.adaptado ? x.adaptacao_tipo : null;
-          const chipsAd = ehAd && h('div', { class: 'linha chips-ad', style: 'gap:6px;flex-wrap:wrap' }, [['mais', 'Fiz mais'], ['menos', 'Fiz menos'], ['diferente', 'Fiz diferente']].map(([v, l]) => {
+          const chipsAd = ehAd && h('div', { class: 'linha chips-ad' }, [['mais', 'Fiz mais'], ['menos', 'Fiz menos'], ['diferente', 'Fiz diferente']].map(([v, l]) => {
             const b = h('button', { type: 'button', class: 'chip-sel' + (tipoAd === v ? ' on' : ''), onclick: () => { tipoAd = v; chipsAd.querySelectorAll('button').forEach((y) => y.classList.toggle('on', y === b)); } }, l); return b; }));
           const ok = h('button', { type: 'button', class: 'mini', onclick: async () => {
             if (ehAd && !tipoAd) return toast('Diga se fez mais, menos ou diferente do previsto.', true);
@@ -6930,7 +6930,7 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
             feito.checked = false; comentBox.hidden = true; novoDeslize(); desenhaOutro();
           } }, 'Salvar');
           poe(limpa(outro), h('div', { class: 'sessao-outro-form' }, h('label', { class: 'mudo', style: 'font-size:13px' }, ehAd ? 'Adaptei o treino' : 'Não fiz o treino'), chipsAd, ta,
-            h('div', { class: 'linha', style: 'gap:8px' }, ok, h('button', { type: 'button', class: 'leve mini', onclick: desenhaOutro }, 'Cancelar'))));
+            h('div', { class: 'linha sessao-form-bts' }, ok, h('button', { type: 'button', class: 'leve mini', onclick: desenhaOutro }, 'Cancelar'))));
           ta.focus();
         };
         const desenhaOutro = () => {
