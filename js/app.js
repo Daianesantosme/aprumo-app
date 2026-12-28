@@ -428,6 +428,24 @@ const vazio = (txt, o) => o ? h('div', { class: 'vazio-tela' }, h('span', { clas
 const opcoes = (obj) => Object.entries(obj);
 const seguroHttps = (u) => (typeof u === 'string' && u.startsWith('https://') ? u : null);
 
+// esportes do relógio: Phosphor Icons (phosphoricons.com), licença MIT, Copyright (c) 2023 Phosphor Icons
+const ICONES_ESPORTE = {
+  corrida: 'M231.16,166.63l-28.63-14.31A47.74,47.74,0,0,1,176,109.39V80a8,8,0,0,0-8-8,48.05,48.05,0,0,1-48-48,8,8,0,0,0-12.83-6.37L30.13,76l-.2.16a16,16,0,0,0-1.24,23.75L142.4,213.66a8,8,0,0,0,5.66,2.34H224a16,16,0,0,0,16-16V180.94A15.92,15.92,0,0,0,231.16,166.63ZM224,200H151.37L40,88.63l12.87-9.76,38.79,38.79A8,8,0,0,0,103,106.34L65.74,69.11l40-30.31A64.15,64.15,0,0,0,160,87.5v21.89a63.65,63.65,0,0,0,35.38,57.24L224,180.94ZM70.8,184H32a8,8,0,0,1,0-16H70.8a8,8,0,1,1,0,16Zm40,24a8,8,0,0,1-8,8H48a8,8,0,0,1,0-16h54.8A8,8,0,0,1,110.8,208Z',
+  trail: 'M164,80a28,28,0,1,0-28-28A28,28,0,0,0,164,80Zm0-40a12,12,0,1,1-12,12A12,12,0,0,1,164,40Zm90.88,155.92-54.56-92.08A15.87,15.87,0,0,0,186.55,96h0a15.85,15.85,0,0,0-13.76,7.84L146.63,148l-44.84-76.1a16,16,0,0,0-27.58,0L1.11,195.94A8,8,0,0,0,8,208H248a8,8,0,0,0,6.88-12.08ZM88,80l23.57,40H64.43ZM22,192l33-56h66l18.74,31.8,0,0L154,192Zm150.57,0-16.66-28.28L186.55,112,234,192Z',
+  caminhada: 'M152,80a32,32,0,1,0-32-32A32,32,0,0,0,152,80Zm0-48a16,16,0,1,1-16,16A16,16,0,0,1,152,32Zm64,112a8,8,0,0,1-8,8c-35.31,0-52.95-17.81-67.12-32.12-2.74-2.77-5.36-5.4-8-7.84l-13.43,30.88,37.2,26.57A8,8,0,0,1,160,176v56a8,8,0,0,1-16,0V180.12l-31.07-22.2L79.34,235.19A8,8,0,0,1,72,240a7.84,7.84,0,0,1-3.19-.67,8,8,0,0,1-4.15-10.52l54.08-124.37c-9.31-1.65-20.92,1.2-34.7,8.58a163.88,163.88,0,0,0-30.57,21.77,8,8,0,0,1-10.95-11.66c2.5-2.35,61.69-57.23,98.72-25.08,3.83,3.32,7.48,7,11,10.57C166.19,122.7,179.36,136,208,136A8,8,0,0,1,216,144Z',
+  trilha: 'M192,112H160V56a16,16,0,0,0-16-16H32a8,8,0,0,0-7.47,10.86c11.06,28.84,8.76,83.71-.22,114.93A8.25,8.25,0,0,0,24,168v32a16,16,0,0,0,16,16H66.11a16,16,0,0,0,7.16-1.69L85.89,208h16.22l12.62,6.31a16,16,0,0,0,7.16,1.69h28.22a16,16,0,0,0,7.16-1.69L169.89,208h16.22l12.62,6.31a16,16,0,0,0,7.16,1.69H232a16,16,0,0,0,16-16V168A56.06,56.06,0,0,0,192,112ZM42.86,56H144V80H112a8,8,0,0,0,0,16h32v16H112a8,8,0,0,0,0,16h80a40.07,40.07,0,0,1,39.2,32H42.25C49,129.16,50.41,85.83,42.86,56ZM232,200H205.89l-12.62-6.31a16,16,0,0,0-7.16-1.69H169.89a16,16,0,0,0-7.16,1.69L150.11,200H121.89l-12.62-6.31a16,16,0,0,0-7.16-1.69H85.89a16,16,0,0,0-7.16,1.69L66.11,200H40V176H232Z',
+  pedal: 'M208,112a47.81,47.81,0,0,0-16.93,3.09L165.93,72H192a8,8,0,0,1,8,8,8,8,0,0,0,16,0,24,24,0,0,0-24-24H152a8,8,0,0,0-6.91,12l11.65,20H99.26L82.91,60A8,8,0,0,0,76,56H48a8,8,0,0,0,0,16H71.41L85.12,95.51,69.41,117.06a48.13,48.13,0,1,0,12.92,9.44l11.59-15.9L125.09,164A8,8,0,1,0,138.91,156l-30.32-52h57.48l11.19,19.17A48,48,0,1,0,208,112ZM80,160a32,32,0,1,1-20.21-29.74l-18.25,25a8,8,0,1,0,12.92,9.42l18.25-25A31.88,31.88,0,0,1,80,160Zm128,32a32,32,0,0,1-22.51-54.72L201.09,164A8,8,0,1,0,214.91,156L199.3,129.21A32,32,0,1,1,208,192Z',
+  natacao: 'M176,104a32,32,0,1,0-32-32A32,32,0,0,0,176,104Zm0-48a16,16,0,1,1-16,16A16,16,0,0,1,176,56Zm46.16,129.24a8,8,0,0,1-1,11.26c-17.36,14.39-32.86,19.5-47,19.5-18.58,0-34.82-8.82-49.93-17-25.35-13.76-47.24-25.65-79.07.74a8,8,0,1,1-10.22-12.31c40.17-33.29,70.32-16.93,96.93-2.49,25.35,13.77,47.24,25.65,79.07-.74A8,8,0,0,1,222.16,185.24ZM34.89,147.42a8,8,0,1,0,10.22,12.31c31.83-26.38,53.72-14.5,79.07-.74,15.11,8.2,31.35,17,49.93,17,14.14,0,29.64-5.11,47-19.5a8,8,0,1,0-10.22-12.31,75.79,75.79,0,0,1-19.28,12.06l-53.84-53.82A103.34,103.34,0,0,0,64.24,72H40a8,8,0,0,0,0,16H64.24a87.66,87.66,0,0,1,41.88,10.56L76.49,128.17C63.82,129.35,50.07,134.84,34.89,147.42Zm91.57-33.67,46.13,46.12c-14-.43-26.88-7.39-40.77-14.93-10.75-5.84-22.09-12-34.42-15.05l22.26-22.26A87.14,87.14,0,0,1,126.46,113.75Z',
+  musculacao: 'M248,120h-8V88a16,16,0,0,0-16-16H208V64a16,16,0,0,0-16-16H168a16,16,0,0,0-16,16v56H104V64A16,16,0,0,0,88,48H64A16,16,0,0,0,48,64v8H32A16,16,0,0,0,16,88v32H8a8,8,0,0,0,0,16h8v32a16,16,0,0,0,16,16H48v8a16,16,0,0,0,16,16H88a16,16,0,0,0,16-16V136h48v56a16,16,0,0,0,16,16h24a16,16,0,0,0,16-16v-8h16a16,16,0,0,0,16-16V136h8a8,8,0,0,0,0-16ZM32,168V88H48v80Zm56,24H64V64H88V192Zm104,0H168V64h24V175.82c0,.06,0,.12,0,.18s0,.12,0,.18V192Zm32-24H208V88h16Z',
+  yoga: 'M245.83,121.63a15.53,15.53,0,0,0-9.52-7.33,73.51,73.51,0,0,0-22.17-2.22c4-19.85,1-35.55-2.06-44.86a16.15,16.15,0,0,0-18.79-10.88,85.53,85.53,0,0,0-28.55,12.12,94.58,94.58,0,0,0-27.11-33.25,16.05,16.05,0,0,0-19.26,0A94.48,94.48,0,0,0,91.26,68.46,85.53,85.53,0,0,0,62.71,56.34,16.15,16.15,0,0,0,43.92,67.22c-3,9.31-6,25-2.06,44.86a73.51,73.51,0,0,0-22.17,2.22,15.53,15.53,0,0,0-9.52,7.33,16,16,0,0,0-1.6,12.27c3.39,12.57,13.8,36.48,45.33,55.32S113.13,208,128.05,208s42.67,0,74-18.78c31.53-18.84,41.94-42.75,45.33-55.32A16,16,0,0,0,245.83,121.63ZM59.14,72.14a.2.2,0,0,1,.23-.15A70.43,70.43,0,0,1,85.18,83.66,118.65,118.65,0,0,0,80,119.17c0,18.74,3.77,34,9.11,46.28A123.59,123.59,0,0,1,69.57,140C51.55,108.62,55.3,84,59.14,72.14Zm3,103.35C35.47,159.57,26.82,140.05,24,129.7a59.82,59.82,0,0,1,22.5-1.17,129.08,129.08,0,0,0,9.15,19.41,142.28,142.28,0,0,0,34,39.56A114.92,114.92,0,0,1,62.1,175.49ZM128,190.4c-9.33-6.94-32-28.23-32-71.23C96,76.7,118.38,55.24,128,48c9.62,7.26,32,28.72,32,71.19C160,162.17,137.33,183.46,128,190.4ZM170.82,83.66A70.43,70.43,0,0,1,196.63,72a.2.2,0,0,1,.23.15C200.7,84,204.45,108.62,186.43,140a123.32,123.32,0,0,1-19.54,25.48c5.34-12.26,9.11-27.54,9.11-46.28A118.65,118.65,0,0,0,170.82,83.66ZM232,129.72c-2.77,10.25-11.4,29.81-38.09,45.77a114.92,114.92,0,0,1-27.55,12,142.28,142.28,0,0,0,34-39.56,129.08,129.08,0,0,0,9.15-19.41A59.69,59.69,0,0,1,232,129.71Z',
+  cardio: 'M128,40a96,96,0,1,0,96,96A96.11,96.11,0,0,0,128,40Zm0,176a80,80,0,1,1,80-80A80.09,80.09,0,0,1,128,216ZM173.66,90.34a8,8,0,0,1,0,11.32l-40,40a8,8,0,0,1-11.32-11.32l40-40A8,8,0,0,1,173.66,90.34ZM96,16a8,8,0,0,1,8-8h48a8,8,0,0,1,0,16H104A8,8,0,0,1,96,16Z',
+  outro: 'M72,144H32a8,8,0,0,1,0-16H67.72l13.62-20.44a8,8,0,0,1,13.32,0l25.34,38,9.34-14A8,8,0,0,1,136,128h24a8,8,0,0,1,0,16H140.28l-13.62,20.44a8,8,0,0,1-13.32,0L88,126.42l-9.34,14A8,8,0,0,1,72,144ZM178,40c-20.65,0-38.73,8.88-50,23.89C116.73,48.88,98.65,40,78,40a62.07,62.07,0,0,0-62,62c0,.75,0,1.5,0,2.25a8,8,0,1,0,16-.5c0-.58,0-1.17,0-1.75A46.06,46.06,0,0,1,78,56c19.45,0,35.78,10.36,42.6,27a8,8,0,0,0,14.8,0c6.82-16.67,23.15-27,42.6-27a46.06,46.06,0,0,1,46,46c0,53.61-77.76,102.15-96,112.8-10.83-6.31-42.63-26-66.68-52.21a8,8,0,1,0-11.8,10.82c31.17,34,72.93,56.68,74.69,57.63a8,8,0,0,0,7.58,0C136.21,228.66,240,172,240,102A62.07,62.07,0,0,0,178,40Z',
+};
+function iconeEsporte(nome, tam = 28) {
+  const el = h('span', { class: 'ic', 'aria-hidden': 'true' });
+  el.innerHTML = `<svg viewBox="0 0 256 256" width="${tam}" height="${tam}" fill="currentColor"><path d="${ICONES_ESPORTE[nome] || ICONES_ESPORTE.outro}"/></svg>`;
+  return el;
+}
 const ICONES = {"seta": ["M5 12h14m0 0-7-7m7 7-7 7"], "ok": ["M20 6 9 17l-5-5"], "clock": ["M12 6v6l4 2m6-2c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2s10 4.477 10 10Z"], "info": ["M12 16v-4m0-4h.01M22 12c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2s10 4.477 10 10Z"], "abrir": ["M7 17 17 7m0 0H7m10 0v10"], "search": ["m21 21-3.5-3.5m2.5-6a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0Z"], "printer": ["M18 7V5.2c0-1.12 0-1.68-.218-2.108a2 2 0 0 0-.874-.874C16.48 2 15.92 2 14.8 2H9.2c-1.12 0-1.68 0-2.108.218a2 2 0 0 0-.874.874C6 3.52 6 4.08 6 5.2V7m0 11c-.93 0-1.395 0-1.776-.102a3 3 0 0 1-2.122-2.121C2 15.395 2 14.93 2 14v-2.2c0-1.68 0-2.52.327-3.162a3 3 0 0 1 1.311-1.311C4.28 7 5.12 7 6.8 7h10.4c1.68 0 2.52 0 3.162.327a3 3 0 0 1 1.311 1.311C22 9.28 22 10.12 22 11.8V14c0 .93 0 1.395-.102 1.777a3 3 0 0 1-2.122 2.12C19.395 18 18.93 18 18 18m-3-7.5h3M9.2 22h5.6c1.12 0 1.68 0 2.108-.218a2 2 0 0 0 .874-.874C18 20.48 18 19.92 18 18.8v-1.6c0-1.12 0-1.68-.218-2.108a2 2 0 0 0-.874-.874C16.48 14 15.92 14 14.8 14H9.2c-1.12 0-1.68 0-2.108.218a2 2 0 0 0-.874.874C6 15.52 6 16.08 6 17.2v1.6c0 1.12 0 1.68.218 2.108a2 2 0 0 0 .874.874C7.52 22 8.08 22 9.2 22Z"], "edit": ["m18 10-4-4M2.5 21.5l3.384-.376c.414-.046.62-.069.814-.131a2 2 0 0 0 .485-.234c.17-.111.317-.259.61-.553L21 7a2.828 2.828 0 1 0-4-4L3.794 16.206c-.294.294-.442.442-.553.611a2 2 0 0 0-.234.485c-.062.193-.085.4-.131.814L2.5 21.5Z"], "trash": ["M16 6v-.8c0-1.12 0-1.68-.218-2.108a2 2 0 0 0-.874-.874C14.48 2 13.92 2 12.8 2h-1.6c-1.12 0-1.68 0-2.108.218a2 2 0 0 0-.874.874C8 3.52 8 4.08 8 5.2V6m2 5.5v5m4-5v5M3 6h18m-2 0v11.2c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C16.72 22 15.88 22 14.2 22H9.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C5 19.72 5 18.88 5 17.2V6"], "chevron-right": ["m9 18 6-6-6-6"], "upload": ["M21 15v1.2c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C18.72 21 17.88 21 16.2 21H7.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C3 18.72 3 17.88 3 16.2V15m14-7-5-5m0 0L7 8m5-5v12"], "download": ["M21 15v1.2c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C18.72 21 17.88 21 16.2 21H7.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C3 18.72 3 17.88 3 16.2V15m14-5-5 5m0 0-5-5m5 5V3"], "home": ["M9 21v-7.4c0-.56 0-.84.109-1.054a1 1 0 0 1 .437-.437C9.76 12 10.04 12 10.6 12h2.8c.56 0 .84 0 1.054.109a1 1 0 0 1 .437.437C15 12.76 15 13.04 15 13.6V21M11.018 2.764 4.235 8.039c-.453.353-.68.53-.843.75a2 2 0 0 0-.318.65C3 9.704 3 9.991 3 10.565V17.8c0 1.12 0 1.68.218 2.108a2 2 0 0 0 .874.874C4.52 21 5.08 21 6.2 21h11.6c1.12 0 1.68 0 2.108-.218a2 2 0 0 0 .874-.874C21 19.48 21 18.92 21 17.8v-7.235c0-.574 0-.861-.074-1.126a2.002 2.002 0 0 0-.318-.65c-.163-.22-.39-.397-.843-.75l-6.783-5.275c-.351-.273-.527-.41-.72-.462a1 1 0 0 0-.523 0c-.194.052-.37.189-.721.462Z"], "users": ["M22 21v-2a4.002 4.002 0 0 0-3-3.874M15.5 3.291a4.001 4.001 0 0 1 0 7.418M17 21c0-1.864 0-2.796-.305-3.53a4 4 0 0 0-2.164-2.165C13.796 15 12.864 15 11 15H8c-1.864 0-2.796 0-3.53.305a4 4 0 0 0-2.166 2.164C2 18.204 2 19.136 2 21M13.5 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"], "user": ["M20 21c0-1.396 0-2.093-.172-2.661a4 4 0 0 0-2.667-2.667c-.568-.172-1.265-.172-2.661-.172h-5c-1.396 0-2.093 0-2.661.172a4 4 0 0 0-2.667 2.667C4 18.907 4 19.604 4 21M16.5 7.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z"], "calendar": ["M21 10H3m13-8v4M8 2v4m-.2 16h8.4c1.68 0 2.52 0 3.162-.327a3 3 0 0 0 1.311-1.311C21 19.72 21 18.88 21 17.2V8.8c0-1.68 0-2.52-.327-3.162a3 3 0 0 0-1.311-1.311C18.72 4 17.88 4 16.2 4H7.8c-1.68 0-2.52 0-3.162.327a3 3 0 0 0-1.311 1.311C3 6.28 3 7.12 3 8.8v8.4c0 1.68 0 2.52.327 3.162a3 3 0 0 0 1.311 1.311C5.28 22 6.12 22 7.8 22Z"], "trend": ["m22 7-7.869 7.869c-.396.396-.594.594-.822.668a1 1 0 0 1-.618 0c-.228-.074-.426-.272-.822-.668L9.13 12.13c-.396-.396-.594-.594-.822-.668a1 1 0 0 0-.618 0c-.228.074-.426.272-.822.668L2 17M22 7h-7m7 0v7"], "flag": ["M14.111 6.722h6.03c.447 0 .67 0 .801.094a.5.5 0 0 1 .205.348c.019.16-.09.356-.307.747l-1.47 2.645c-.079.142-.118.213-.133.288a.499.499 0 0 0 0 .201c.015.075.054.146.133.288l1.47 2.645c.217.391.326.587.307.747a.5.5 0 0 1-.205.348c-.13.094-.354.094-.802.094h-7.596c-.56 0-.84 0-1.053-.11a1 1 0 0 1-.438-.436c-.109-.214-.109-.494-.109-1.054v-2.623M7.25 21.5 3.028 4.611m1.583 6.333h7.9c.56 0 .84 0 1.054-.109a1 1 0 0 0 .437-.437c.11-.213.11-.493.11-1.054V4.1c0-.56 0-.84-.11-1.054a1 1 0 0 0-.437-.437c-.214-.109-.494-.109-1.054-.109H4.55c-.698 0-1.048 0-1.286.145a1 1 0 0 0-.438.56c-.082.267.003.605.172 1.283l1.614 6.456Z"], "menu": ["M3 12h18M3 6h18M3 18h18"], "bell": ["M9.354 21c.705.622 1.632 1 2.646 1s1.94-.378 2.646-1M18 8A6 6 0 1 0 6 8c0 3.09-.78 5.206-1.65 6.605-.735 1.18-1.102 1.771-1.089 1.936.015.182.054.252.2.36.133.099.732.099 1.928.099H18.61c1.196 0 1.795 0 1.927-.098.147-.11.186-.179.2-.361.014-.165-.353-.755-1.088-1.936C18.78 13.206 18 11.09 18 8Z"], "logout": ["m16 17 5-5m0 0-5-5m5 5H9m0-9H7.8c-1.68 0-2.52 0-3.162.327a3 3 0 0 0-1.311 1.311C3 5.28 3 6.12 3 7.8v8.4c0 1.68 0 2.52.327 3.162a3 3 0 0 0 1.311 1.311C5.28 21 6.12 21 7.8 21H9"], "plus": ["M12 5v14m-7-7h14"], "check": ["m7.5 12 3 3 6-6m5.5 3c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2s10 4.477 10 10Z"], "clipboard": ["M16 4c.93 0 1.395 0 1.776.102a3 3 0 0 1 2.122 2.122C20 6.605 20 7.07 20 8v9.2c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C17.72 22 16.88 22 15.2 22H8.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C4 19.72 4 18.88 4 17.2V8c0-.93 0-1.395.102-1.776a3 3 0 0 1 2.122-2.122C6.605 4 7.07 4 8 4m1 11 2 2 4.5-4.5M9.6 6h4.8c.56 0 .84 0 1.054-.109a1 1 0 0 0 .437-.437C16 5.24 16 4.96 16 4.4v-.8c0-.56 0-.84-.109-1.054a1 1 0 0 0-.437-.437C15.24 2 14.96 2 14.4 2H9.6c-.56 0-.84 0-1.054.109a1 1 0 0 0-.437.437C8 2.76 8 3.04 8 3.6v.8c0 .56 0 .84.109 1.054a1 1 0 0 0 .437.437C8.76 6 9.04 6 9.6 6Z"], "file": ["M14 11H8m2 4H8m8-8H8m12-.2v10.4c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C17.72 22 16.88 22 15.2 22H8.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C4 19.72 4 18.88 4 17.2V6.8c0-1.68 0-2.52.327-3.162a3 3 0 0 1 1.311-1.311C6.28 2 7.12 2 8.8 2h6.4c1.68 0 2.52 0 3.162.327a3 3 0 0 1 1.311 1.311C20 4.28 20 5.12 20 6.8Z"], "activity": ["M22 12h-4l-3 9L9 3l-3 9H2"], "target": ["M16 8V5l3-3 1 2 2 1-3 3h-3Zm0 0-4 4m10 0c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2m5 10a5 5 0 1 1-5-5"], "clip": ["m21.152 10.9-9.015 9.015a5.25 5.25 0 0 1-7.425-7.425l9.016-9.015a3.5 3.5 0 1 1 4.95 4.95l-8.662 8.662a1.75 1.75 0 1 1-2.475-2.475l7.601-7.602"], "chevron": ["m6 9 6 6 6-6"], "x": ["M18 6 6 18M6 6l12 12"], "talher": ["M7 2v20M4 2v6a3 3 0 0 0 6 0V2M17 22V2c-1.7 0-3 2.2-3 5.5S15.3 12 17 12"], "halter": ["M6 6v12M18 6v12M3 9.5v5M21 9.5v5M6 12h12"], "play": ["M6.5 4.98c0-.93 0-1.4.2-1.66a1 1 0 0 1 .73-.39c.33-.02.72.24 1.5.76l9.98 6.65c.64.43.96.64 1.07.91a1 1 0 0 1 0 .76c-.11.27-.43.48-1.07.91L8.93 19.57c-.78.52-1.17.78-1.5.76a1 1 0 0 1-.73-.39c-.2-.26-.2-.73-.2-1.66V4.98Z"]};
 function icone(nome, tam = 20) {
   const el = h('span', { class: 'ic', 'aria-hidden': 'true' });
@@ -1517,7 +1535,7 @@ async function adminPainel() {
   const sinais = (await dadosEvolucao(ativos)).filter((x) => x.sinais.some((s2) => s2[0] !== 'info'));
   const compl = await dadosCompletude(ativos.map((x) => x.id));
   const dorAlta = checkins.filter((c) => (c.dor ?? 0) >= 5).length;
-  const link = (href, txt) => h('a', { href, class: 'acao' }, txt);
+  const link = (href, txt) => h('a', { href, class: 'botao leve mini' }, txt);
 
   // Precisa da sua atenção: uma lista só, do mais urgente para o menos
   const atencao = [
@@ -1637,7 +1655,7 @@ async function adminAtletas() {
     h('div', { class: 'cabeca' },
       h('div', null, h('div', { class: 'mudo eyebrow' }, `${lista.length} atleta${lista.length === 1 ? '' : 's'} · ${ativos} ativo${ativos === 1 ? '' : 's'}`), h('h1', null, 'Atletas')),
       h('div', { class: 'linha cabeca-acoes' },
-        h('a', { href: '#', class: 'acao-leve so-desktop', onclick: (e) => { e.preventDefault(); novo.style.display = 'block'; convite.style.display = 'none'; } }, 'Cadastrar manualmente'),
+        h('a', { href: '#', class: 'botao leve so-desktop', onclick: (e) => { e.preventDefault(); novo.style.display = 'block'; convite.style.display = 'none'; } }, 'Cadastrar manualmente'),
         h('button', { class: 'criar', 'aria-label': 'Convidar atleta', onclick: () => { convite.style.display = 'block'; novo.style.display = 'none'; } }, icone('plus', 16), h('span', { class: 'rot' }, 'Convidar atleta')))),
     convite, novo,
     h('div', { class: 'filtros' }, campoBusca, filtros),
@@ -1698,11 +1716,11 @@ async function adminAtleta(id, aba) {
   poe(corpo, esqueleto(aba));
   poe(limpa($app),
     h('nav', { class: 'crumbs' }, h('a', { href: '#/atletas', class: 'acao' }, 'Atletas'), h('span', null, '/'), h('span', { class: 'crumb-atual' }, a.nome),
-      h('a', { href: `#/a/${id}/ficha`, class: 'acao so-celular crumb-editar' }, 'Editar ficha')),
+      h('a', { href: `#/a/${id}/ficha`, class: 'botao leve mini so-celular crumb-editar' }, 'Editar ficha')),
     h('div', { class: 'cabeca ficha-cab' },
       h('h1', null, a.nome),
       h('div', { class: 'linha cabeca-acoes' },
-        h('a', { href: `#/a/${id}/ficha`, class: 'acao-leve so-desktop' }, 'Editar ficha'),
+        h('a', { href: `#/a/${id}/ficha`, class: 'botao leve so-desktop' }, 'Editar ficha'),
         h('a', { class: 'botao criar', href: `#/a/${id}/relatorios/novo`, 'aria-label': 'Novo relatório' }, icone('plus', 16), h('span', { class: 'rot' }, 'Novo relatório')))),
     h('div', { class: 'status-linha mudo' }, h('i', { class: 'ponto', style: `background:${statusCor}` }), resumo),
     barraAbas,
@@ -1758,7 +1776,7 @@ async function adminVisao(a, corpo) {
     c ? [
       linhaCi('Sono', c.sono, 4), linhaCi('Energia', c.energia, 4), linhaCi('Motivação', c.motivacao, 4), linhaCi('Esforço da semana', c.carga, 10), linhaCi('Dor', c.dor, 10, true),
       c.comentario && h('div', { class: 'comentario' }, c.comentario),
-      h('div', { class: 'linha entre', style: 'margin-top:12px' }, h('span', { class: 'mudo', style: 'font-size:12px' }, ant ? `Check-in anterior: dor ${ant.dor ?? '—'} (${fmtData(ant.data)})` : ''), h('a', { class: 'acao', href: `#/a/${a.id}/evolucao` }, 'Ver evolução')),
+      h('div', { class: 'linha entre', style: 'margin-top:12px' }, h('span', { class: 'mudo', style: 'font-size:12px' }, ant ? `Check-in anterior: dor ${ant.dor ?? '—'} (${fmtData(ant.data)})` : ''), h('a', { class: 'botao leve mini', href: `#/a/${a.id}/evolucao` }, 'Ver evolução')),
     ] : vazio('Ainda não fez check-in.'));
   const relat = h('section', { class: 'bloco' },
     h('div', { class: 'linha entre bloco-tit' }, h('h2', null, 'Relatórios recentes'), rels.length > 3 && h('a', { class: 'botao leve mini ver-mais', href: `#/a/${a.id}/relatorios` }, `Ver os ${rels.length}`, icone('chevron-right', 14))),
@@ -1785,7 +1803,7 @@ async function adminFicha(a, corpo) {
     h('div', null, h('div', { class: 'mudo', style: 'font-size:12px;font-weight:500;margin-bottom:4px' }, 'Serviços vigentes'),
       servicos.length ? h('div', { style: 'font-size:14px' }, Object.keys(DIREITOS).filter((d) => servicos.includes(d)).map((d) => DIREITOS[d]).join(' · '))
         : h('div', { style: 'font-size:14px' }, 'Nenhum produto vigente. Sem produto, não dá para vincular profissionais.')),
-    h('a', { class: servicos.length ? 'acao' : 'botao mini', href: `#/a/${a.id}/servicos` }, servicos.length ? 'Ver em Serviços' : 'Adicionar produto'));
+    h('a', { class: servicos.length ? 'botao leve mini serv-ver' : 'botao mini', href: `#/a/${a.id}/servicos` }, servicos.length ? 'Ver em Serviços' : 'Adicionar produto'));
   const banner = a.status === 'em_analise'
     ? h('div', { class: 'card briefing-box' }, h('h2', null, 'Cadastro enviado pelo atleta'),
         h('p', null, `Recebido em ${fmtDataHora(a.cadastro_enviado_em)}. Revise os dados abaixo, defina o tipo de acompanhamento e a condição, adicione o produto na aba Serviços e aprove.`),
@@ -1858,7 +1876,7 @@ async function adminEquipeAtleta(a, corpo) {
     const atual = vinculos.find((v) => v.area === area && v.ativo);
     if (!direitos.includes(area)) {
       poe(corpo, h('div', { class: 'card', style: 'opacity:.6' }, h('div', { class: 'linha entre' }, h('div', { class: 'linha' }, chipArea(area), h('span', { class: 'mudo' }, 'Não contratado')),
-        atual ? h('span', { class: 'chip alerta' }, `Vínculo ativo com ${atual.perfis?.nome || '—'} sem serviço contratado`) : h('a', { href: `#/a/${a.id}/servicos`, class: 'acao' }, 'Adicionar em Serviços'))));
+        atual ? h('span', { class: 'chip alerta' }, `Vínculo ativo com ${atual.perfis?.nome || '—'} sem serviço contratado`) : h('a', { href: `#/a/${a.id}/servicos`, class: 'botao leve mini' }, 'Adicionar em Serviços'))));
       continue;
     }
     const daArea = profs.filter((p) => areasDe(p).includes(area) && p.id !== atual?.profissional_id);
@@ -2002,7 +2020,7 @@ async function telaQuestionarios(a, { onb = false } = {}) {
     ? `Cadastro recebido, ${primeiroNome(a.nome)}. Antes da entrevista com a Daiane, responda dois questionários curtos (uns 10 minutos). As respostas vão só para ela e ficam salvas a cada clique.`
     : 'As respostas vão só para a Daiane e ficam salvas a cada clique: dá para parar e continuar depois. Depois de concluir, não é possível alterar.';
   poe(limpa($app), h('div', { class: 'onb onb-largo onb-quest' },
-    onb ? passosOnb(3) : h('a', { href: '#/eu', class: 'acao voltar' }, 'Voltar'),
+    onb ? passosOnb(3) : h('a', { href: '#/eu', class: 'botao leve mini voltar' }, 'Voltar'),
     h('h1', null, 'Questionários de perfil'),
     h('p', { class: 'onb-sub' }, sub), corpo,
     onb && pularDev(async () => { for (const k of ['investigando', 'riso']) await q(sb.from('questionario_respostas').upsert({ atleta_id: a.id, questionario: k, respostas: {}, concluido_em: new Date().toISOString() }, { onConflict: 'atleta_id,questionario' })); S.perfil = null; S.atleta = null; })));
@@ -2602,7 +2620,7 @@ async function quadroEvolucao(ativos) {
   const dados = await dadosEvolucao(ativos);
   if (!dados.length) return null;
   dados.sort((x, y) => y.sinais.filter((s) => s[0] !== 'info').length - x.sinais.filter((s) => s[0] !== 'info').length);
-  return h('div', { class: 'card' }, h('div', { class: 'linha entre' }, h('h2', null, 'Como estão os atletas'), h('a', { href: '#/evolucao', class: 'acao' }, 'Ver tudo')),
+  return h('div', { class: 'card' }, h('div', { class: 'linha entre' }, h('h2', null, 'Como estão os atletas'), h('a', { href: '#/evolucao', class: 'botao leve mini' }, 'Ver tudo')),
     h('p', { class: 'mudo', style: 'font-size:.85rem' }, 'Quem tem sinal de atenção aparece primeiro. Toque no atleta para abrir os gráficos completos.'),
     h('table', { class: 'tabela' }, h('thead', null, h('tr', null, CABECALHO_EVOLUCAO.map((t) => h('th', null, t)))), h('tbody', null, dados.slice(0, 8).map(linhaEvolucao))));
 }
@@ -2917,7 +2935,7 @@ function cartaoCompletude(a, c) {
     Object.entries(grupos).map(([g, lista]) => h('details', { class: 'guia', style: 'margin-top:10px' },
       h('summary', null, `${g} · ${lista.length} abaixo do mínimo`),
       h('ul', { class: 'falta-lista' }, lista.map((x) => h('li', null, x.rot, x.det && h('span', { class: 'mudo' }, ` · ${x.det}`)))),
-      h('a', { class: 'acao', href: `#/a/${a.id}/${destino[g]}` }, 'Preencher'))));
+      h('a', { class: 'botao leve mini', style: 'margin-top:8px', href: `#/a/${a.id}/${destino[g]}` }, 'Preencher'))));
 }
 
 // ── Matriz da temporada: só admin. Uma linha por fase da metodologia (Daiane, 08/12/2026), com o período de cada uma
@@ -3637,7 +3655,7 @@ async function secaoCheckins(a, corpo, podeEnviar) {
   const n4 = lista.filter((c) => c.data >= d28).length;
   const nota = (v, max) => h('span', { class: 'nota-n' }, h('b', null, v ?? '—'), `/${max}`);
   poe(corpo, h('div', { class: 'linha entre bloco-tit' }, h('h2', null, `${n4} check-in${n4 === 1 ? '' : 's'} nas últimas 4 semanas`),
-      h('a', { class: 'acao', href: podeEnviar ? '#/eu/evolucao' : `#/a/${a.id}/evolucao` }, 'Ver evolução')),
+      h('a', { class: 'botao leve mini', href: podeEnviar ? '#/eu/evolucao' : `#/a/${a.id}/evolucao` }, 'Ver evolução')),
     h('div', { class: 'rolar' }, h('table', { class: 'tabela com-rotulos checkins' },
       h('thead', null, h('tr', null, ['Semana', 'Sono', 'Energia', 'Motivação', 'Esforço', 'Dor', 'Comentário'].map((t) => h('th', null, t)))),
       h('tbody', null, lista.map((c) => h('tr', null, h('td', null, h('strong', null, fmtCurta(c.data))), h('td', null, nota(c.sono, 4)), h('td', null, nota(c.energia, 4)), h('td', null, nota(c.motivacao, 4)), h('td', null, nota(c.carga, 10)),
@@ -3882,7 +3900,7 @@ function blocoNotas(a, alvoTipo, alvoId, notas, { podeEditar, ehAtleta, padraoAt
     h('div', { class: 'brief-grade' + (ehAtleta ? ' um' : '') },
       (txtA || !ehAtleta) && h('div', { class: 'brief-item' }, h('div', { class: 'brief-rot' }, ehAtleta ? 'O que o profissional comentou' : 'Para o atleta'), h('div', { class: 'pre' }, txtA || h('span', { class: 'mudo' }, 'Sem comentário para o atleta.'))),
       !ehAtleta && h('div', { class: 'brief-item equipe' }, h('div', { class: 'brief-rot' }, 'Para a equipe'), h('div', { class: 'pre' }, txtE || h('span', { class: 'mudo' }, 'Sem comentário para a equipe.')))),
-    podeEditar && h('a', { href: '#', class: 'acao', style: 'display:inline-block;margin-top:8px', onclick: (e) => { e.preventDefault(); editar(); } }, txtA || txtE ? 'Editar comentários' : 'Escrever comentários'));
+    podeEditar && h('a', { href: '#', class: 'botao leve mini', style: 'margin-top:12px', onclick: (e) => { e.preventDefault(); editar(); } }, txtA || txtE ? 'Editar comentários' : 'Escrever comentários'));
   const editar = () => {
     const ta = h('textarea', { rows: 3, placeholder: 'Para o atleta: o que o resultado significa e o que ele deve fazer, em linguagem simples.' }); ta.value = txtA;
     const te = h('textarea', { rows: 3, placeholder: 'Para a equipe: o que treinador, fisio e nutri precisam saber ou ajustar.' }); te.value = txtE;
@@ -3994,7 +4012,7 @@ async function secaoExamesSono(a, box, recarregar) {
       h('button', { class: 'criar mini-criar', onclick: () => abrirForm() }, icone('plus', 16), h('span', { class: 'rot' }, 'Registrar exame'))),
     form,
     exs.length ? exs.map((ex, i) => painelExameSono(ex, { anterior: exs[i + 1], doc: docs.find((d) => d.id === ex.documento_id), total: exs.length, profissional: true, notas, a, podeEditar: true, aoSalvar: recarregar,
-      acoes: h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); abrirForm(ex); } }, 'Editar') }))
+      acoes: h('a', { href: '#', class: 'botao leve mini', onclick: (e) => { e.preventDefault(); abrirForm(ex); } }, 'Editar') }))
  : h('p', { class: 'mudo' }, 'Nenhum exame registrado ainda.'));
 }
 
@@ -4029,7 +4047,7 @@ async function secaoLaudos(a, corpo, area) {
         return h('div', { class: 'item rel-item sessao com-notas' },
           h('span', { class: 'data' }, h('b', null, String(dt.getDate()).padStart(2, '0')), MESES[dt.getMonth()].slice(0, 3)),
           h('div', { class: 'item-txt' }, h('strong', null, d.titulo), h('div', { class: 'mudo', style: 'font-size:13px;margin-top:2px' }, [TIPOS_DOC[d.tipo], d.enviado_por_nome && `enviado por ${d.enviado_por_nome}`].filter(Boolean).join(' · '))),
-          h('a', { href: '#', class: 'acao', onclick: (e) => { e.preventDefault(); abrirDocPresc(d)(); } }, 'Abrir'),
+          h('a', { href: '#', class: 'botao leve mini', onclick: (e) => { e.preventDefault(); abrirDocPresc(d)(); } }, 'Abrir'),
           h('div', { class: 'cheio' }, blocoNotas(a, 'documento', d.id, notasL, { podeEditar: true, ehAtleta: false, aoSalvar: recarregar })));
       })) : h('p', { class: 'mudo' }, 'Nenhum laudo enviado ainda.'),
       h('div', { class: 'comentario coment-form', style: 'margin-top:16px' }, h('strong', { style: 'display:block;margin-bottom:8px' }, 'Enviar arquivo'),
@@ -4360,7 +4378,7 @@ async function atletaInicio(a, corpo, leRelogio = true) {
         h('section', { class: 'bloco' }, h('h2', null, 'Próximas provas'),
           provas.length ? h('div', { class: 'lista-provas' }, provas.slice(0, 3).map((p2) => { const f = funcaoDe(p2); return h('a', { class: 'prova-mini', href: '#/eu/provas' }, logoProva(p2.nome, 48),
             h('div', null, h('strong', null, p2.nome), h('div', { class: f === 'alvo' ? 'alvo' : 'mudo' }, `${fmtCurta(p2.data)}${f ? ' · ' + FUNCOES[f].toLowerCase() : ''}`))); })) : h('div', { class: 'mudo', style: 'font-size:13px' }, 'Nenhuma prova no calendário.')),
-        planos[0] && h('section', { class: 'bloco' }, h('h2', null, 'Planejamento'), h('strong', { style: 'font-size:14px' }, planos[0].titulo), h('div', { class: 'mudo', style: 'font-size:13px;margin:2px 0 8px' }, `${fmtCurta(planos[0].periodo_inicio || hoje())} a ${fmtCurta(planos[0].periodo_fim || hoje())}`), h('a', { class: 'acao', href: '#/eu/plano' }, 'Ver planejamento')),
+        planos[0] && h('section', { class: 'bloco' }, h('h2', null, 'Planejamento'), h('strong', { style: 'font-size:14px' }, planos[0].titulo), h('div', { class: 'mudo', style: 'font-size:13px;margin:2px 0 12px' }, `${fmtCurta(planos[0].periodo_inicio || hoje())} a ${fmtCurta(planos[0].periodo_fim || hoje())}`), h('a', { class: 'botao leve mini', href: '#/eu/plano' }, 'Ver planejamento')),
         h('section', { class: 'bloco' }, h('h2', null, 'Sua equipe'), equipe.length ? h('div', { class: 'equipe-lista' }, equipe.map(([ar, nome]) => h('div', null, h('div', { class: 'mudo', style: 'font-size:12px' }, ar), h('div', { style: 'font-size:14px' }, nome)))) : h('div', { class: 'mudo', style: 'font-size:13px' }, 'Equipe em formação.')))));
   relogio?.then((r) => { if (r?.marcados > 0 && corpo.isConnected && !corpo.contains(document.activeElement)) atletaInicio(a, corpo, false); });
 }
@@ -4727,10 +4745,10 @@ async function telaEvento(id) {
   const [d, m] = diaMes(e.data);
   poe(limpa($app),
     h('nav', { class: 'crumbs' }, h('a', { href: '#/coletivos', class: 'acao' }, 'Coletivos'), h('span', null, '/'), h('span', { class: 'crumb-atual' }, e.titulo),
-      admin && h('a', { href: '#', class: 'acao so-celular crumb-editar', onclick: (ev2) => { ev2.preventDefault(); editar(); } }, 'Editar')),
+      admin && h('a', { href: '#', class: 'botao leve mini so-celular crumb-editar', onclick: (ev2) => { ev2.preventDefault(); editar(); } }, 'Editar')),
     h('div', { class: 'cabeca ficha-cab' },
       h('div', { class: 'linha', style: 'gap:20px;flex-wrap:nowrap;align-items:center' }, h('span', { class: 'data-quadro grande' }, h('b', null, d), m), h('h1', null, e.titulo)),
-      admin && h('a', { href: '#', class: 'acao-leve so-desktop', onclick: (ev2) => { ev2.preventDefault(); editar(); } }, 'Editar coletivo')),
+      admin && h('a', { href: '#', class: 'botao leve so-desktop', onclick: (ev2) => { ev2.preventDefault(); editar(); } }, 'Editar coletivo')),
     h('div', { class: 'status-linha mudo' }, h('i', { class: 'ponto', style: `background:${passou ? 'var(--cinza)' : e.publicado ? 'var(--verde)' : 'var(--dourado)'}` }),
       [passou ? 'Realizado' : e.publicado ? 'Publicado para os atletas' : 'Rascunho', 'Treino coletivo'].join(' · ')),
     corpo);
@@ -4814,7 +4832,7 @@ async function roteiroAtleta(a) {
     h('h2', null, `Roteiro ${String(feitos).padStart(2, '0')} de ${String(passos.length).padStart(2, '0')}`),
     h('span', { class: 'seg largo' }, passos.map((x) => h('i', { class: x[2] ? 'on verde' : '', title: x[1] }))),
     faltam.length ? h('div', { class: 'mudo', style: 'font-size:13px;margin-top:12px' }, 'Falta: ', txtFalta) : h('div', { class: 'mudo', style: 'font-size:13px;margin-top:12px' }, 'Roteiro completo.'),
-    faltam.length > 0 && h('a', { class: 'acao', style: 'display:inline-block;margin-top:8px', href: `#/a/${a.id}/${faltam[0][0]}` }, `Ir para ${faltam[0][1].toLowerCase()}`),
+    faltam.length > 0 && h('a', { class: 'botao leve mini', style: 'margin-top:12px', href: `#/a/${a.id}/${faltam[0][0]}` }, `Ir para ${faltam[0][1].toLowerCase()}`),
     !a.entrevista_em && h('div', { style: 'margin-top:16px' }, h('button', { class: 'sec mini', onclick: async () => { await q(sb.from('atletas').update({ entrevista_em: hoje() }).eq('id', a.id)); toast('Entrevista registrada.'); render(); } }, 'Marcar entrevista realizada')));
 }
 
@@ -5109,7 +5127,7 @@ async function adminCalendario(mes, filtroAtleta = '', diaSel, dir) {
         atl ? h('button', { type: 'button', class: 'sec mini ag-bt', onclick: () => levarParaAgenda(atl, agenda.provas, agenda.eventos, agenda.sessoes) }, icone('calendar', 16), h('span', { class: 'rot' }, 'Levar para a agenda'))
           : dropdown([['', 'Todos os atletas'], ...atletas.map((x) => [x.id, x.nome])], filtroAtleta, (v) => adminCalendario(mes, v), { rotulo: 'Todos os atletas', direita: true }))),
     h('div', { class: 'cal-topo2' }, h('div', { class: 'cal-legenda', style: 'margin:0' }, h('span', null, h('i', { class: 'ponto prova' }), atl ? 'Minhas provas' : 'Prova'), h('span', null, h('i', { class: 'ponto coletivo' }), 'Treino coletivo'), h('span', null, h('i', { class: 'ponto treino' }), atl ? 'Meu treino' : 'Treino da planilha')),
-      !atl && S.perfil?.papel === 'admin' && h('a', { href: '#/calendario/catalogo', class: 'acao-leve' }, 'Catálogo de provas')),
+      !atl && S.perfil?.papel === 'admin' && h('a', { href: '#/calendario/catalogo', class: 'botao leve mini' }, 'Catálogo de provas')),
     h('div', { class: 'cal' + (dir ? ' vem-' + dir : '') }, h('div', { class: 'cal-sem' }, ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map((d) => h('span', null, d))),
       semanas.map((w) => h('div', { class: 'cal-linha' }, w.map(celula)))),
     !atl && S.perfil?.papel === 'admin' && coincidentes.length > 0 && h('section', { class: 'bloco', style: 'margin-top:40px' }, h('h2', null, 'Onde vale um coletivo'),
@@ -5461,8 +5479,8 @@ function cartaoAlimentacao(a, p, { regs, coments = [], doc, ehDono, podeEditar, 
       const caixa = h('div', { class: 'ref-obs-box' });
       const mostra = () => poe(limpa(caixa), r?.obs
         ? h('div', { class: 'ref-obs' }, h('span', { class: 'ref-obs-rot' }, 'O que aconteceu'), h('span', { class: 'pre' }, r.obs),
-            h('button', { type: 'button', class: 'link-bt', onclick: edita }, 'Editar'))
-        : h('button', { type: 'button', class: 'link-bt ref-obs-add', onclick: edita }, '+ O que aconteceu nesta refeição?'));
+            h('button', { type: 'button', class: 'leve mini', onclick: edita }, 'Editar'))
+        : h('button', { type: 'button', class: 'leve mini ref-obs-add', onclick: edita }, icone('plus', 14), 'O que aconteceu nesta refeição?'));
       const edita = () => {
         const ta = h('textarea', { rows: 2, placeholder: 'Ex.: comi na padaria, pão na chapa com manteiga; tomei um refrigerante; troquei o arroz por macarrão.' });
         ta.value = r?.obs || '';
@@ -5716,7 +5734,8 @@ function editorPrescricao(a, caixa, p, podeAreas, recarrega) {
       h('div', { class: 'acoes' }, h('button', { type: 'button', class: 'leve', onclick: () => limpa(caixa) }, 'Cancelar'))));
     if (modo === 'pdf') return poe(limpa(caixa), h('div', { class: 'card novo-rel presc-editor' }, ...cab(),
       zonaArq(), grade(), h('h4', null, 'Recado para o atleta (opcional)'), texto,
-      h('p', { class: 'mudo', style: 'font-size:13px' }, 'Com o PDF, o atleta marca o dia inteiro como feito. ', h('button', { type: 'button', class: 'link-bt', onclick: () => { modo = 'form'; desenhaTela(); } }, 'Preferir preencher no app')),
+      h('p', { class: 'mudo', style: 'font-size:13px' }, 'Com o PDF, o atleta marca o dia inteiro como feito.'),
+      h('button', { type: 'button', class: 'leve mini', onclick: () => { modo = 'form'; desenhaTela(); } }, 'Preencher no app'),
       rodape()));
     poe(limpa(caixa), h('div', { class: 'card novo-rel presc-editor' }, ...cab(),
     zonaArq(),
@@ -6281,7 +6300,7 @@ function painelFisio(a, av, { anterior, doc, notas, podeEditar, editar, recarreg
     blocoNotas(a, 'avaliacao_fisio', av.id, notas, { podeEditar, ehAtleta, aoSalvar: recarregar }),
     !compacto && h('div', { class: 'brief-grade', style: 'margin-top:12px' }, campo('Queixa principal', av.queixa), campo('Dor', dor), campo('Histórico de lesões', av.historico), campo('Achados nos testes', av.achados), campo('Hipótese funcional', av.hipotese), campo('Conduta e plano', av.conduta)),
     !compacto && tabelaForca(av.forca, anterior) && [h('h3', { class: 'presc-sub' }, 'Testes de força'), tabelaForca(av.forca, anterior)],
-    compacto && h('a', { class: 'acao', style: 'font-size:13px', href: ehAtleta ? '#/eu/avaliacao' : `#/a/${a.id}/fisio_aval` }, ehAtleta ? '' : 'Ver a avaliação completa'));
+    compacto && !ehAtleta && h('a', { class: 'botao leve mini', style: 'margin-top:12px', href: `#/a/${a.id}/fisio_aval` }, 'Ver a avaliação completa'));
 }
 
 function formAvalFisio(a, box, av, recarregar) {
@@ -6510,7 +6529,8 @@ function avisoVoltaIntervals() {
 // atividades do relógio na semana mostrada: preenche os espaços que cada treino deixou (sem segurar a tela)
 const fmtKm = (m) => (m / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' km';
 const fmtDur = (s) => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${m} min`; };
-const TIPOS_ATV = { Run: 'Corrida', TrailRun: 'Trail', VirtualRun: 'Corrida (esteira)', Walk: 'Caminhada', Hike: 'Trilha', Ride: 'Pedal', VirtualRide: 'Pedal (rolo)', WeightTraining: 'Musculação', Workout: 'Cardio · força', Swim: 'Natação', Yoga: 'Yoga' };
+const ICONE_ATV = { Run: 'corrida', TrailRun: 'trail', VirtualRun: 'corrida', Walk: 'caminhada', Hike: 'trilha', Snowshoe: 'trilha', Ride: 'pedal', VirtualRide: 'pedal', MountainBikeRide: 'pedal', GravelRide: 'pedal', EBikeRide: 'pedal', EMountainBikeRide: 'pedal', TrackRide: 'pedal', Swim: 'natacao', OpenWaterSwim: 'natacao', WeightTraining: 'musculacao', Crossfit: 'musculacao', Yoga: 'yoga', Pilates: 'yoga', Workout: 'cardio', HighIntensityIntervalTraining: 'cardio' };
+const TIPOS_ATV = { Run: 'Corrida', TrailRun: 'Trail', VirtualRun: 'Corrida (esteira)', Walk: 'Caminhada', Hike: 'Trilha', Ride: 'Pedal', VirtualRide: 'Pedal (rolo)', WeightTraining: 'Musculação', Workout: 'Cardio · força', Swim: 'Natação', Yoga: 'Yoga', OpenWaterSwim: 'Natação no mar', MountainBikeRide: 'Mountain bike', GravelRide: 'Gravel', EBikeRide: 'Pedal elétrico', EMountainBikeRide: 'Mountain bike elétrica', TrackRide: 'Pedal na pista', Crossfit: 'Crossfit', Pilates: 'Pilates', HighIntensityIntervalTraining: 'Intervalado de alta intensidade', Elliptical: 'Elíptico', Rowing: 'Remo', VirtualRow: 'Remo (máquina)', StairStepper: 'Escada', Other: 'Atividade' };
 // ── Cartão do treino sincronizado (Daiane, 27/12/2026): leitura do que o relógio mandou, para atleta e equipe.
 // Resumo · coração (FC e zonas) · previsto × feito em uma frase · tiros e voltas · link para o intervals.
 const ritmoTxt = (sPorKm) => { if (!sPorKm) return null; const t = Math.round(sPorKm); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}/km`; };
@@ -6566,22 +6586,23 @@ function resumoSemanaRelogio(sessoes, atividades, ehDono) {
   return h('div', { class: 'resumo-sem' },
     h('div', { class: 'sem-eyebrow' }, 'Resumo da semana'),
     h('div', { class: 'atv-nums' },
-      h('div', null, h('b', null, `${fmt1(kmFeito)} km`), h('span', null, kmPrev ? `feitos de ${fmt1(kmPrev)} previstos${pct != null ? ` (${pct}%)` : ''}` : 'corridos')),
-      subida > 0 ? h('div', null, h('b', null, `${Math.round(subida)} m`), h('span', null, 'de subida')) : null,
-      !ehDono && carga > 0 ? h('div', null, h('b', null, String(Math.round(carga))), h('span', null, 'carga (intervals)')) : null,
+      h('div', null, h('b', null, fmt1(kmFeito), h('small', null, 'km')), h('span', null, kmPrev ? `feitos de ${fmt1(kmPrev)} previstos${pct != null ? ` (${pct}%)` : ''}` : 'corridos')),
+      subida > 0 ? h('div', null, h('b', null, String(Math.round(subida)), h('small', null, 'm')), h('span', null, 'de subida')) : null,
+      !ehDono && carga > 0 ? h('div', null, h('b', null, String(Math.round(carga))), h('span', null, 'de carga no intervals')) : null,
       h('div', null, h('b', null, String(comp.length)), h('span', null, comp.length === 1 ? 'treino fora do previsto' : 'treinos fora do previsto'))),
     kmPrev > 0 && h('div', { class: 'resumo-barra', title: `${pct}% do volume previsto` }, h('i', { style: `width:${Math.min(100, pct || 0)}%` }), pct > 100 && h('i', { class: 'excesso', style: `width:${Math.min(50, pct - 100)}%` })),
     comp.length > 0 && h('ul', { class: 'resumo-fora' }, comp.map((c) => h('li', null, h('strong', null, `${dia(c.sessao.data)} · ${TIPOS_TREINO[c.sessao.tipo] || c.sessao.tipo}: `), c.leitura.texto))),
     kmManual > 0 && h('div', { class: 'mudo', style: 'font-size:12px' }, `Inclui ${fmt1(kmManual)} km registrados à mão.`));
 }
-function barraZonas(z) {
+function barraZonas(z, fcMax) {
   const tot = z.reduce((s2, n) => s2 + (n || 0), 0);
   if (!tot) return null;
   const cores = ['#E9D9D2', '#D3AD9F', '#B97A68', '#9A4A3A', '#6E2418', '#4A140C', '#2E0904'];
   const pcts = z.map((n) => Math.round(((n || 0) / tot) * 100));
   return h('div', { class: 'zonas-fc', title: 'Tempo em cada zona de frequência cardíaca' },
+    h('div', { class: 'zonas-cab' }, h('strong', null, 'Zonas cardíacas'), fcMax && h('span', null, `Máxima de ${Math.round(fcMax)} bpm`)),
     h('div', { class: 'zonas-barra' }, z.map((n, i) => (n ? h('i', { style: `flex:${n};background:${cores[i] || cores[cores.length - 1]}`, title: `Z${i + 1}: ${pcts[i]}%` }) : null))),
-    h('div', { class: 'zonas-leg' }, z.map((n, i) => pcts[i] >= 3 && h('span', null, h('b', null, `Z${i + 1}`), ` ${pcts[i]}%`))));
+    h('div', { class: 'zonas-leg' }, z.map((n, i) => n > 0 && h('span', null, h('i', { style: `background:${cores[i] || cores[cores.length - 1]}` }), h('b', null, `Z${i + 1}`), `${pcts[i]}%`))));
 }
 function cartaoAtividade(atv, sessao, a, ehDono) {
   const ritmo = ritmoTxt(ritmoAtv(atv));
@@ -6608,27 +6629,36 @@ function cartaoAtividade(atv, sessao, a, ehDono) {
   };
   const btVoltas = (atv.voltas > 1 || ['intervalado', 'tempo', 'prova'].includes(sessao?.tipo)) && h('button', { type: 'button', class: 'leve mini', onclick: (e) => verVoltas(e.currentTarget) }, 'Ver tiros e voltas');
   const extra = [atv.carga != null && `carga ${Math.round(atv.carga)}`, atv.rpe != null && `esforço ${atv.rpe}/10`, atv.calorias && `${Math.round(atv.calorias)} kcal`].filter(Boolean);
+  const esporte = ICONE_ATV[atv.tipo] || 'outro';
+  const temZonas = atv.zonas_fc && atv.zonas_fc.some((n) => n > 0);
+  const num = (valor, un, rot) => h('div', null, h('b', null, valor, un && h('small', null, un)), h('span', null, rot));
   return h('div', { class: 'atv-card' },
-    h('div', { class: 'atv-topo' }, icone('activity', 14), h('strong', null, TIPOS_ATV[atv.tipo] || atv.tipo), atv.hora && h('span', { class: 'mudo' }, atv.hora), atv.aparelho && h('span', { class: 'atv-ap' }, atv.aparelho)),
+    h('div', { class: 'atv-topo' },
+      h('span', { class: 'atv-ic' }, iconeEsporte(esporte)),
+      h('div', { class: 'atv-nome' }, h('strong', null, TIPOS_ATV[atv.tipo] || atv.tipo), h('span', null, [atv.hora, atv.aparelho].filter(Boolean).join(' · '))),
+      h('div', { class: 'atv-bts' }, btVoltas, h('a', { class: 'botao leve mini', href: `https://intervals.icu/activities/${encodeURIComponent(atv.id)}`, target: '_blank', rel: 'noopener' }, 'Abrir no intervals'))),
     h('div', { class: 'atv-nums' },
-      atv.distancia_m ? h('div', null, h('b', null, fmtKm(atv.distancia_m)), h('span', null, 'distância')) : null,
-      atv.tempo_s ? h('div', null, h('b', null, tempoVolta(atv.tempo_s)), h('span', null, 'tempo')) : null,
-      ritmo && atv.distancia_m ? h('div', null, h('b', null, ritmo), h('span', null, 'ritmo médio')) : null,
-      atv.subida_m ? h('div', null, h('b', null, `${Math.round(atv.subida_m)} m`), h('span', null, 'subida')) : null),
-    (atv.fc_media || atv.cadencia) && h('div', { class: 'atv-fc' },
-      atv.fc_media && h('span', null, `${Math.round(atv.fc_media)} bpm média`, atv.fc_max ? ` · ${Math.round(atv.fc_max)} máx` : ''),
-      atv.cadencia && h('span', null, `${cadenciaPassos(atv.cadencia)} passos/min`)),
-    atv.zonas_fc && barraZonas(atv.zonas_fc),
+      atv.distancia_m ? num(fmtKm(atv.distancia_m).replace(' km', ''), 'km', 'Distância') : null,
+      atv.tempo_s ? num(tempoVolta(atv.tempo_s), null, 'Tempo') : null,
+      !ritmo || !atv.distancia_m ? null
+        : esporte === 'pedal' ? num((3600 / ritmoAtv(atv)).toLocaleString('pt-BR', { maximumFractionDigits: 1 }), 'km/h', 'Velocidade média')
+        : esporte === 'natacao' ? num(tempoVolta(ritmoAtv(atv) / 10), '/100 m', 'Ritmo médio')
+        : num(ritmo.replace('/km', ''), '/km', 'Ritmo médio'),
+      atv.subida_m ? num(String(Math.round(atv.subida_m)), 'm', 'Subida') : null,
+      atv.fc_media ? num(String(Math.round(atv.fc_media)), 'bpm', !temZonas && atv.fc_max ? `FC média, máx. ${Math.round(atv.fc_max)}` : 'FC média') : null,
+      // a cadência só vira passos em corrida e caminhada; no pedal são giros
+      !atv.cadencia ? null : esporte === 'pedal' ? num(String(Math.round(atv.cadencia)), 'rpm', 'Cadência')
+        : ['corrida', 'trail', 'caminhada', 'trilha'].includes(esporte) ? num(String(cadenciaPassos(atv.cadencia)), null, 'Passos por min') : null),
+    temZonas && barraZonas(atv.zonas_fc, atv.fc_max),
     leitura && h('div', { class: 'atv-leitura ' + (leitura.ok ? 'ok' : 'fora') }, leitura.ok && icone('ok', 14), h('span', null, leitura.texto)),
-    !ehDono && extra.length > 0 && h('div', { class: 'mudo', style: 'font-size:12px' }, extra.join(' · ')),
-    h('div', { class: 'linha atv-bts' }, btVoltas, h('a', { class: 'botao leve mini', href: `https://intervals.icu/activities/${encodeURIComponent(atv.id)}`, target: '_blank', rel: 'noopener' }, 'Abrir no intervals')),
+    !ehDono && extra.length > 0 && h('div', { class: 'mudo', style: 'font-size:13px' }, extra.join(' · ')),
     caixaVoltas);
 }
 async function preencheAtividades(card, a, sem, ehDono, sessoes = [], recarregar = null) {
   const slots = [...card.querySelectorAll('.atv-slot')];
   if (!slots.length && !card.querySelector('.resumo-slot')) return;
   let r;
-  try { r = await chamaIntervals({ acao: 'atividades', atleta_id: a.id, de: sem.inicio, ate: somaDias(sem.inicio, 6) }); } catch { return; }
+  try { r = await chamaIntervals({ acao: 'atividades', atleta_id: a.id, de: sem.inicio, ate: somaDias(sem.inicio, 6) }); } catch { card.querySelector('.resumo-slot')?.remove(); return; }
   // para a equipe: diz por que o relógio não aparece (o atleta não vê esses avisos técnicos)
   const motivo = { sem_chave: 'Leitura do intervals.icu desligada: falta a chave da Daiane no servidor.', sem_permissao: 'O intervals.icu recusou: confira se o atleta adicionou a Daiane como treinadora e se o ID está certo.', sem_id: 'O atleta ainda não informou o ID do intervals.icu.' }[r?.erro];
   if (motivo && !ehDono && !card.querySelector('.atv-aviso')) card.querySelector('h2, h3')?.after(h('div', { class: 'atv-aviso mudo', style: 'font-size:12px;margin:4px 0 8px' }, motivo));
@@ -6642,12 +6672,9 @@ async function preencheAtividades(card, a, sem, ehDono, sessoes = [], recarregar
     const lista = porDia[slot.dataset.data] || [];
     if (!lista.length) return;
     const sessao = sessoes.find((x) => x.id === slot.dataset.sessao);
-    const ck = slot.closest('.sessao')?.querySelector('.dz-input');
     // com mais de uma atividade no dia, só a corrida mais longa é comparada com o previsto
     const principal = lista.filter((x) => ATV_CORRIDA.includes(x.tipo)).sort((p1, p2) => (p2.distancia_m || 0) - (p1.distancia_m || 0))[0];
-    poe(limpa(slot), lista.map((x) => cartaoAtividade(x, x === principal ? sessao : null, a, ehDono)),
-      // registrou no relógio e ainda não marcou: sugere, não marca sozinho
-      ehDono && ck && !ck.checked && sessao?.feito == null && h('button', { type: 'button', class: 'leve mini atv-marcar', onclick: () => { ck.checked = true; ck.dispatchEvent(new Event('change')); } }, 'Marcar como feito'));
+    poe(limpa(slot), lista.map((x) => cartaoAtividade(x, x === principal ? sessao : null, a, ehDono)));
   });
 }
 
@@ -7073,6 +7100,8 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
           podeLancar && h('button', { type: 'button', class: 'leve mini ver-original', onclick: () => formSemana(a, card, sem, sessoes, recarregar) }, icone('edit', 16), 'Editar semana'))),
       nav || null),
     sem.observacoes && h('div', { class: 'comentario', style: 'margin:0 0 16px' }, sem.observacoes),
+    // resumo do relógio logo abaixo do recado da semana; o bloco vazio guarda o lugar até a resposta chegar
+    relogioLigado(a) && sessoes.length > 0 && h('div', { class: 'resumo-slot' }, h('div', { class: 'resumo-espera sk-pulsa' })),
     sessoes.length ? listaSemanaHojePrimeiro(sessoes, (x) => {
       const dt = new Date(x.data + 'T12:00:00');
       // Três desfechos (pedido da Daiane, 06/12/2026): feito, adaptado (o que fez e por quê) e não feito (justificativa).
@@ -7158,13 +7187,13 @@ function cartaoSemana(a, sem, sessoes, { podeLancar, ehDono, recarregar, nav }) 
           !ehDono && podeLancar && x.feito === true && x.adaptado && h('div', { class: 'linha avalia-ad' },
             h('span', { class: 'mudo' }, 'A adaptação faz sentido?'),
             h('button', { type: 'button', class: 'leve mini' + (x.adaptacao_ok === true ? ' on' : ''), 'aria-pressed': String(x.adaptacao_ok === true), onclick: async () => { await q(sb.from('sessoes_treino').update({ adaptacao_ok: true }).eq('id', x.id)); toast('Conta como feito.'); recarregar(); } }, x.adaptacao_ok === true && icone('ok', 14), 'Sim, conta como feito'),
-            h('button', { type: 'button', class: 'leve mini' + (x.adaptacao_ok === false ? ' on' : ''), 'aria-pressed': String(x.adaptacao_ok === false), onclick: async () => { await q(sb.from('sessoes_treino').update({ adaptacao_ok: false }).eq('id', x.id)); toast('Não conta como feito.'); recarregar(); } }, x.adaptacao_ok === false && icone('ok', 14), 'Não, não conta')),
-          relogioLigado(a) && x.tipo !== 'descanso' && h('div', { class: 'atv-slot', 'data-data': x.data, 'data-sessao': x.id })),
-        direita);
+            h('button', { type: 'button', class: 'leve mini' + (x.adaptacao_ok === false ? ' on' : ''), 'aria-pressed': String(x.adaptacao_ok === false), onclick: async () => { await q(sb.from('sessoes_treino').update({ adaptacao_ok: false }).eq('id', x.id)); toast('Não conta como feito.'); recarregar(); } }, x.adaptacao_ok === false && icone('ok', 14), 'Não, não conta'))),
+        direita,
+        // o que o relógio registrou: embaixo do treino, na largura toda
+        relogioLigado(a) && x.tipo !== 'descanso' && h('div', { class: 'atv-slot', 'data-data': x.data, 'data-sessao': x.id }));
       if (x.data === hoje()) linhaDia.classList.add('hoje-dia');
       return cxDia ? h('div', { class: 'sessao-wrap' }, linhaDia, cxDia) : linhaDia;
-    }) : vazio('Semana sem sessões.'),
-    relogioLigado(a) && sessoes.length > 0 && h('div', { class: 'resumo-slot' }));
+    }) : vazio('Semana sem sessões.'));
   ver();
   if (relogioLigado(a)) preencheAtividades(card, a, sem, ehDono, sessoes, recarregar);
   return card;
