@@ -2248,6 +2248,34 @@ button.chip-sel { height: 36px; padding: 0 14px; font-size: 14px; }
   .sessao-outro-form textarea { font-size: 16px; }   /* menos que isso o iPhone dá zoom ao tocar */
 }
 
+/* Esqueleto das telas enquanto os dados chegam */
+.sk, #app > .sk, .entra-filhos > .sk { animation: sk-entra .2s ease .12s both; }
+.sk.seguido, #app > .sk.seguido, .entra-filhos > .sk.seguido { animation: none; }
+.sk-pulsa { animation: sk-pulsa 1.6s ease-in-out infinite; }
+.sk-aviso { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.sk-b { display: block; max-width: 100%; border-radius: 12px; background: #F0EAE1; }
+.sk-b[style*="height:12px"], .sk-b[style*="height:14px"], .sk-b[style*="height:16px"] { border-radius: 6px; }
+.sk-b.pil { border-radius: 999px; }
+.sk-tile { display: grid; gap: 12px; }
+.sk-tile .sk-b { background: #E8E0D4; }
+.sk-tit { margin-bottom: 12px; }
+.sk-longe { margin-top: 40px; }
+.sk-b.bloco-sk { margin-bottom: 24px; border-radius: 16px; background: var(--fundo); }
+.sk-linha { display: flex; align-items: center; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--linha); }
+.sk-linha > .sk-b { flex: none; }
+.sk-txt { display: grid; flex: 1; gap: 8px; min-width: 0; }
+.sk-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 24px; }
+.sk-par { display: grid; gap: 12px; margin-bottom: 40px; }
+.sk-cabeca { display: grid; gap: 12px; margin-bottom: 32px; }
+.sk-abas { display: flex; gap: 8px; margin-bottom: 32px; overflow: hidden; }
+.sk-abas .sk-b { flex: none; }
+.sk-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.sk-cal .sk-b { height: 112px; background: var(--fundo); }
+@keyframes sk-entra { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sk-pulsa { 50% { opacity: .55; } }
+@media (max-width: 640px) { .sk-form { grid-template-columns: 1fr; } .sk-cal { gap: 4px; } .sk-cal .sk-b { height: 56px; } }
+@media (prefers-reduced-motion: reduce) { .sk-pulsa { animation: none; } }
+
 /* equipe: editar o dia e avaliar a adaptação, em pílulas */
 .editar-dia { margin-top: 12px; gap: 6px; }
 .sessao.hoje-dia .editar-dia, .sessao.hoje-dia .avalia-ad .leve { background: #fff; }

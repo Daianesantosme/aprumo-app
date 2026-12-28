@@ -143,9 +143,10 @@ const S = { session: null, perfil: null, atleta: null };
 const $app = document.getElementById('app');
 const $topo = document.getElementById('topo');
 const CASCA_SALVA = 'aprumo_casca';
+let cascaSalva = null;
 try {
   const c = JSON.parse(localStorage.getItem(CASCA_SALVA) || 'null');
-  if (c?.html) { $topo.innerHTML = c.html; document.body.classList.add(...c.classes); }
+  if (c?.html) { cascaSalva = c; $topo.innerHTML = c.html; document.body.classList.add(...c.classes); }
 } catch { /* sem armazenamento: abre sem a barra até o login responder */ }
 
 // ---------------------------------------------------------------------
@@ -189,9 +190,60 @@ function h(tag, attrs, ...kids) {
   if (valor !== undefined) el.value = valor;
   return el;
 }
-const limpa = (el) => { el.replaceChildren(); return el; };
+// o esqueleto fica até entrar conteúdo de verdade: algumas telas limpam a área e só depois buscam o resto
+const skDe = (el) => (el.firstElementChild?.classList.contains('sk') ? el.firstElementChild : null);
+const limpa = (el) => { const sk = skDe(el); el.replaceChildren(...(sk ? [sk] : [])); return el; };
 // append que ignora null/false/undefined (evita "undefined" na tela)
-function poe(el, ...kids) { el.append(...kids.flat(Infinity).filter((k) => k != null && k !== false)); return el; }
+function poe(el, ...kids) {
+  const nos = kids.flat(Infinity).filter((k) => k != null && k !== false), sk = skDe(el);
+  el.append(...nos);
+  if (sk && nos.some((k) => k !== sk && (!k.nodeType || k.textContent.trim() || k.querySelector?.('input, img, svg')))) sk.remove();
+  return el;
+}
+
+// ---------------------------------------------------------------------
+// Esqueleto: o desenho da tela enquanto os dados não chegam (nada de página em branco)
+// ---------------------------------------------------------------------
+// Cada tela tem um tipo. Quem desenha a tela limpa a área antes, e o esqueleto sai junto.
+const SK_TIPO = { inicio: 'inicio', visao: 'visao', evolucao: 'graficos', avaliacao: 'graficos', fisio_aval: 'graficos', plano: 'texto', seuperfil: 'texto', historia: 'texto', mural: 'texto',
+  perfil: 'form', checkin: 'form', ficha: 'form', briefings: 'form', diagnostico: 'form', questionarios: 'form', calendario: 'calendario' };
+const skB = (larg, alt, cls = '') => h('i', { class: 'sk-b ' + cls, style: `width:${larg};height:${alt}px` });
+const skLinha = (i, dir = true) => h('div', { class: 'sk-linha' }, skB('40px', 40), h('div', { class: 'sk-txt' }, skB(['40%', '52%', '34%'][i % 3], 14), skB(['68%', '46%', '58%'][i % 3], 12)), dir && skB('96px', 36, 'pil'));
+const skLista = (n, dir) => Array.from({ length: n }, (_, i) => skLinha(i, dir));
+const skTiles = (n, cls = '') => h('div', { class: 'tiles ' + cls }, Array.from({ length: n }, () => h('div', { class: 'tile sk-tile' }, skB('60%', 12), skB('44%', 28))));
+const skColunas = (n) => h('div', { class: 'colunas', style: 'margin-top:40px' }, h('div', { class: 'col-principal' }, skB('140px', 16, 'sk-tit'), skLista(n)), h('aside', null, skB('120px', 16, 'sk-tit'), skLista(3, false)));
+const SK_DESENHO = {
+  lista: () => [skB('180px', 16, 'sk-tit'), skLista(6)],
+  inicio: () => [skTiles(3, 'tiles-inicio'), skColunas(5)],
+  painel: () => [skTiles(4), skColunas(5)],
+  visao: () => skColunas(5),
+  graficos: () => [skTiles(4), skB('180px', 16, 'sk-tit sk-longe'), skB('100%', 260, 'bloco-sk'), skB('100%', 180, 'bloco-sk')],
+  form: () => [skB('180px', 16, 'sk-tit'), h('div', { class: 'sk-form' }, Array.from({ length: 8 }, () => skB('100%', 56))), skB('140px', 48, 'pil')],
+  texto: () => [0, 1, 2].map((k) => h('div', { class: 'sk-par' }, skB(['200px', '160px', '220px'][k], 16), skB('100%', 12), skB('94%', 12), skB('72%', 12))),
+  calendario: () => h('div', { class: 'sk-cal' }, Array.from({ length: 35 }, () => h('i', { class: 'sk-b' }))),
+};
+function esqueleto(tipo, { cabeca = false, abas: comAbas = false } = {}) {
+  // trocando um esqueleto por outro: já aparece aceso, sem piscar
+  const seguido = !!$app.querySelector('.sk');
+  return h('div', { class: 'sk' + (seguido ? ' seguido' : '') }, h('span', { class: 'sk-aviso', role: 'status' }, 'Carregando…'),
+    h('div', { class: 'sk-pulsa', 'aria-hidden': 'true' },
+      cabeca && h('div', { class: 'sk-cabeca' }, skB('140px', 12), skB('260px', 32)),
+      comAbas && h('div', { class: 'sk-abas' }, [88, 72, 96, 80, 64].map((w) => skB(w + 'px', 36, 'pil'))),
+      (SK_DESENHO[tipo] || SK_DESENHO.lista)()));
+}
+// Telas que só se desenham depois de buscar os dados: o esqueleto entra na hora do clique.
+function esqueletoDaRota(papel) {
+  const [r0, r1, r2] = rota();
+  if (r0 === 'conta') return;
+  if (r0 === 'a' && r1) {
+    const tipo = SK_TIPO[r2 || 'visao'], area = S.ultimaFicha === r1 && $app.querySelector(':scope > .entra-filhos');
+    if (area) { const sk = esqueleto(tipo); poe(limpa(area), sk); return; }   // mesma ficha: cabeçalho e abas ficam
+    const sk = esqueleto(tipo, { cabeca: true, abas: true }); poe(limpa($app), sk); return;
+  }
+  const tipo = papel === 'atleta' ? SK_TIPO[r1 || 'inicio'] : r0 === 'calendario' && !r1 ? 'calendario' : r0 === 'evolucao' ? 'graficos' : r0 === 'ev' ? 'texto' : !r0 && papel === 'admin' ? 'painel' : 'lista';
+  const sk = esqueleto(tipo, { cabeca: true });
+  poe(limpa($app), sk);
+}
 
 function toast(msg, erro = false) {
   const t = document.getElementById('toast');
@@ -837,7 +889,8 @@ function abas(lista, atual, base) {
 // Roteamento
 // ---------------------------------------------------------------------
 const rota = () => (location.hash.replace(/^#\/?/, '') || '').split('/').filter(Boolean);
-window.addEventListener('hashchange', () => { $app.scrollTo?.(0, 0); render(); });
+let navegou = true;   // só ao trocar de tela (não ao redesenhar depois de salvar)
+window.addEventListener('hashchange', () => { $app.scrollTo?.(0, 0); navegou = true; render(); });
 
 async function iniciar() {
   if (SUPABASE_URL.startsWith('COLE_') || SUPABASE_ANON_KEY.startsWith('COLE_')) {
@@ -845,12 +898,14 @@ async function iniciar() {
       h('p', null, 'Preencha js/config.js com a URL e a chave anon do Supabase.')));
     return;
   }
+  // já entrou neste aparelho: a barra volta salva e a área abre com o esqueleto da tela
+  if (cascaSalva) esqueletoDaRota(cascaSalva.papel);
   const { data } = await sb.auth.getSession();
   S.session = data.session;
   sb.auth.onAuthStateChange(async (ev, sess) => {
     const mudou = (sess?.user?.id || null) !== (S.session?.user?.id || null);
     S.session = sess;
-    if (mudou) { S.perfil = null; S.atleta = null; await render(); }
+    if (mudou) { S.perfil = null; S.atleta = null; navegou = true; await render(); }
   });
   await render();
 }
@@ -874,8 +929,11 @@ function atualizaTitulo() {
 }
 new MutationObserver(() => { clearTimeout(atualizaTitulo._t); atualizaTitulo._t = setTimeout(atualizaTitulo, 60); }).observe($app, { childList: true, subtree: true });
 
+let vezRender = 0;
 async function render() {
   avisoVoltaIntervals();
+  const vez = ++vezRender, hash0 = location.hash;
+  let naTela = false;
   try {
     if (!S.session) { desenhaTopo(); return telaLogin(); }
     await carregarPerfil();
@@ -883,12 +941,22 @@ async function render() {
     const p = S.perfil;
     if (rota()[0] === 'conta') return telaConta();
     if (!p || p.papel === 'pendente' || !p.ativo) return telaPendente();
-    if (p.papel === 'admin') return rotasAdmin();
-    if (p.papel === 'profissional') return rotasProfissional();
-    if (p.papel === 'atleta') return rotasAtleta();
-    if (p.papel === 'parceiro') return rotasParceiro();
+    // o atleta monta o próprio cabeçalho na hora; as outras telas (e o calendário dele) esperam os dados
+    const espera = p.papel !== 'atleta' || (rota()[1] === 'calendario' && !['pre_cadastro', 'em_analise'].includes(S.atleta?.status)) || rota()[1] === 'questionarios';
+    if (navegou && espera) esqueletoDaRota(p.papel);
+    navegou = false; naTela = true;
+    const rotas = { admin: rotasAdmin, profissional: rotasProfissional, atleta: rotasAtleta, parceiro: rotasParceiro }[p.papel];
+    await rotas?.();
+    if (vez === vezRender) $app.querySelectorAll('.sk').forEach((x) => x.remove());
+    // saiu desta tela antes de ela terminar: se ela se desenhou por cima da atual, redesenha a atual
+    if (vez !== vezRender && location.hash !== hash0 && espera && !hash0.startsWith('#/a/')) render();
   } catch (e) {
     console.error(e);
+    if (vez !== vezRender) return;
+    const sk = $app.querySelector('.sk');
+    if (sk) return sk.replaceWith(h('div', { class: 'vazio-tela' }, h('span', { class: 'vazio-ic' }, icone('info', 24)), h('strong', null, 'Não deu para carregar'), h('p', { class: 'mudo' }, 'Confira a sua internet e tente de novo.'),
+      h('button', { type: 'button', onclick: () => { navegou = true; render(); } }, 'Tentar de novo')));
+    if (naTela) return;   // parte da tela já apareceu: fica o aviso do erro, sem apagar o resto
     poe(limpa($app), h('div', { class: 'card' }, h('h2', null, 'Algo deu errado'), h('p', { class: 'mudo' }, traduzErro(e.message || String(e)))));
   }
 }
@@ -961,7 +1029,7 @@ function desenhaTopo() {
       resto.length > 0 && mais));
   }
   const b = avisoInstalar(); if (b) $app.before(b);
-  try { localStorage.setItem(CASCA_SALVA, JSON.stringify({ html: $topo.innerHTML, classes: ['com-casca', ...(links.length ? ['com-nav'] : [])] })); } catch { /* ok */ }
+  try { localStorage.setItem(CASCA_SALVA, JSON.stringify({ papel: p?.papel, html: $topo.innerHTML, classes: ['com-casca', ...(links.length ? ['com-nav'] : [])] })); } catch { /* ok */ }
 }
 
 // ---- Tabelas no celular: cada célula recebe o nome da coluna (o CSS empilha as linhas como cartões).
@@ -1315,7 +1383,6 @@ async function rotasAdmin() {
 }
 
 async function adminPainel() {
-  poe(limpa($app), h('p', { class: 'carregando' }, 'Carregando painel…'));
   const [parceiros, coletivos] = await Promise.all([
     q(sb.from('atualizacoes_parceiro').select('*,atletas(nome)').is('lido_em', null).order('criado_em', { ascending: false }).limit(20)),
     q(sb.from('eventos').select('*').gte('data', hoje()).order('data').limit(6)),
@@ -1504,13 +1571,15 @@ function abasComMais(principais, mais, atual, base) {
 const COR_AREA = { treino: 'var(--terra)', nutri: 'var(--dourado)', fisio: 'var(--verde)', sono: '#5B6BA8', recuperacao: '#3E8A93', mentoria: '#7A5A8C', perfil: '#7A5A8C', planejamento: 'var(--terra)' };
 
 async function adminAtleta(id, aba) {
-  const a = await q(sb.from('atletas').select('*').eq('id', id).maybeSingle());
+  const hash0 = location.hash, a = await q(sb.from('atletas').select('*').eq('id', id).maybeSingle());
+  if (location.hash !== hash0) return;   // já foi para outra tela
   if (!a) { poe(limpa($app), vazio('Atleta não encontrado.')); return; }
   const corpo = h('div', { class: 'entra-filhos' });
   const mesmo = S.ultimaFicha === id; S.ultimaFicha = id;
   const statusCor = { ativo: 'var(--verde)', em_analise: 'var(--dourado)', pre_cadastro: 'var(--dourado)', pausado: 'var(--cinza)', encerrado: 'var(--cinza)' }[a.status];
   const resumo = [STATUS[a.status], categoriaCBAT(a.nascimento, a.sexo)?.cat, MODALIDADES[a.modalidade], PLANOS[a.plano], CONDICOES[a.condicao]].filter(Boolean).join(' · ');
   const barraAbas = abasComMais(ABAS_FICHA, ABAS_FICHA_MAIS, aba, `#/a/${id}`);
+  poe(corpo, esqueleto(SK_TIPO[aba]));
   poe(limpa($app),
     h('nav', { class: 'crumbs' }, h('a', { href: '#/atletas', class: 'acao' }, 'Atletas'), h('span', null, '/'), h('span', { class: 'crumb-atual' }, a.nome),
       h('a', { href: `#/a/${id}/ficha`, class: 'acao so-celular crumb-editar' }, 'Editar ficha')),
@@ -2422,7 +2491,6 @@ async function quadroEvolucao(ativos) {
     h('table', { class: 'tabela' }, h('thead', null, h('tr', null, CABECALHO_EVOLUCAO.map((t) => h('th', null, t)))), h('tbody', null, dados.slice(0, 8).map(linhaEvolucao))));
 }
 async function telaEvolucaoGeral() {
-  poe(limpa($app), h('p', { class: 'carregando' }, 'Carregando evolução…'));
   const atletas = await q(sb.from('atletas').select('id,nome,status,intervals_id,intervals_conectado_em').eq('status', 'ativo').order('nome'));
   const dados = await dadosEvolucao(atletas);
   const comSinal = dados.filter((x) => x.sinais.some((s2) => s2[0] !== 'info'));
@@ -3486,7 +3554,6 @@ async function rotasProfissional() {
 }
 
 async function profInicio() {
-  poe(limpa($app), h('p', { class: 'carregando' }, 'Carregando o seu painel…'));
   const vinculos = await q(sb.from('vinculos').select('area,inicio,atleta_id,atletas(id,nome,modalidade,plano,status,intervals_id,intervals_conectado_em)').eq('profissional_id', S.perfil.id).eq('ativo', true));
   const meus = [...new Map(vinculos.filter((v) => v.atletas).map((v) => [v.atleta_id, v])).values()];
   const areas = minhasAreas();
@@ -3860,12 +3927,14 @@ async function secaoLaudos(a, corpo, area) {
 }
 
 async function profAtleta(id, aba) {
-  const a = await q(sb.from('atletas').select('*').eq('id', id).maybeSingle());
+  const hash0 = location.hash, a = await q(sb.from('atletas').select('*').eq('id', id).maybeSingle());
+  if (location.hash !== hash0) return;   // já foi para outra tela
   if (!a) { poe(limpa($app), vazio('Atleta não encontrado ou sem vínculo com você.')); return; }
   const corpo = h('div', { class: 'entra-filhos' });
   const mesmo = S.ultimaFicha === id; S.ultimaFicha = id;
   // as abas nascem antes de limpar a tela: assim o marcador novo continua de onde o velho está (desliza)
   const barraAbas = abas(abasProfissional(), aba, `#/a/${id}`);
+  poe(corpo, esqueleto(SK_TIPO[aba]));
   poe(limpa($app), h('nav', { class: 'crumbs' }, h('a', { href: '#/', class: 'acao' }, 'Meus atletas'), h('span', null, '/'), h('span', { class: 'crumb-atual' }, a.nome)), h('h1', null, a.nome),
     barraAbas, corpo);
   // mesma ficha, outra aba: só o conteúdo entra; cabeçalho e abas ficam (o marcador desliza)
@@ -3986,6 +4055,7 @@ async function rotasAtleta() {
   const eyebrow = h('div', { class: 'mudo eyebrow' }, atual === 'inicio' ? dataLonga() : atual === 'evolucao' ? 'Últimas 12 semanas' : '');
   const acao = h('div', { class: 'linha cabeca-acoes' });
   S.cabAtleta = { eyebrow, acao };
+  if (!['relatorios', 'documentos'].includes(atual)) poe(corpo, esqueleto(SK_TIPO[atual]));
   poe(limpa($app), h('div', { class: 'cabeca' }, h('div', null, eyebrow, h('h1', null, TITULOS[atual] || TITULOS.inicio)), acao), corpo);
   corpo.classList.add('entra-filhos');
   if (atual === 'avaliacao') return secaoAvaliacoes(a, corpo, false);
@@ -4003,10 +4073,9 @@ async function rotasAtleta() {
   if (atual === 'checkin') return secaoCheckins(a, corpo, true);
   if (atual === 'relatorios' || atual === 'documentos') {
     // Relatórios e documentos num lugar só para o atleta: tudo é documento.
-    const cRel = h('div'), cDoc = h('div');
+    const cRel = h('div', null, esqueleto('lista')), cDoc = h('div', null, esqueleto('lista'));
     poe(corpo, h('h2', { class: 'secao-tit' }, 'Relatórios da equipe'), cRel, h('h2', { class: 'secao-tit', style: 'margin-top:28px' }, 'Documentos e arquivos'), cDoc);
-    secaoRelatorios(a, cRel, { podeEscrever: false, areas: [], admin: false });
-    return secaoDocumentos(a, cDoc, { podeEnviar: true, admin: false });
+    return Promise.all([secaoRelatorios(a, cRel, { podeEscrever: false, areas: [], admin: false }), secaoDocumentos(a, cDoc, { podeEnviar: true, admin: false })]);
   }
   return atletaInicio(a, corpo);
 }
@@ -4114,24 +4183,25 @@ function blocoTresSemanas(sess3, ini) {
   desenha(1);
   return sec;
 }
-async function atletaInicio(a, corpo) {
+async function atletaInicio(a, corpo, leRelogio = true) {
   const ini = segunda(hoje()), fim = somaDias(ini, 6);
-  // relógio ligado: lê os últimos dias antes (marca como feito o que o relógio registrou); sem resposta em 5 s, segue sem
-  if (relogioLigado(a)) await Promise.race([chamaIntervals({ acao: 'atividades', atleta_id: a.id, de: somaDias(hoje(), -6), ate: hoje() }).catch(() => null), new Promise((ok) => setTimeout(ok, 5000))]);
-  let [provas, ultimo, planos, sess, eq] = await Promise.all([
+  // relógio ligado: lê os últimos dias em paralelo, sem segurar a tela. Se ele marcou algum treino como feito, redesenha no fim.
+  const relogio = leRelogio && relogioLigado(a) ? chamaIntervals({ acao: 'atividades', atleta_id: a.id, de: somaDias(hoje(), -6), ate: hoje() }).catch(() => null) : null;
+  let [provas, ultimo, planos, sess, eq, diags, qok, avisoCiclo, abertas] = await Promise.all([
     q(sb.from('provas').select('*').eq('atleta_id', a.id).gte('data', hoje()).order('data').limit(10)),
     q(sb.from('checkins').select('data').eq('atleta_id', a.id).order('data', { ascending: false }).limit(1)),
     q(sb.from('planos').select('titulo,periodo_inicio,periodo_fim').eq('atleta_id', a.id).order('periodo_inicio', { ascending: false, nullsFirst: false }).limit(1)),
     q(sb.from('sessoes_treino').select('*').eq('atleta_id', a.id).gte('data', somaDias(ini, -7)).lte('data', somaDias(fim, 7)).order('data')),
     sb.rpc('equipe', { p_atleta: a.id }),
+    q(sb.from('documentos').select('*').eq('atleta_id', a.id).eq('tipo', 'diagnostico').order('criado_em', { ascending: false }).limit(1)),
+    questionariosConcluidos(a),
+    lembreteCiclo(a, () => atletaInicio(a, corpo)),
+    ocorrenciasAbertas(a.id),
   ]);
   // semana anterior, esta e a seguinte (Daiane, 27/12/2026); os números do topo continuam sendo só desta semana
   const sess3 = sess; sess = sess3.filter((x) => x.data >= ini && x.data <= fim);
   const dias = ultimo[0] ? Math.floor((Date.now() - new Date(ultimo[0].data + 'T12:00:00')) / 864e5) : null;
-  const diag = (await q(sb.from('documentos').select('*').eq('atleta_id', a.id).eq('tipo', 'diagnostico').order('criado_em', { ascending: false }).limit(1)))[0];
-  const qok = await questionariosConcluidos(a);
-  const avisoCiclo = await lembreteCiclo(a, () => atletaInicio(a, corpo));
-  const abertas = await ocorrenciasAbertas(a.id), caixaOcorr = h('div');
+  const diag = diags[0], caixaOcorr = h('div');
   const blocoAvisar = h('div', null,
     cartaoOcorrencias(a, abertas, { podeResolver: true, aoMudar: () => atletaInicio(a, corpo) }),
     h('div', { class: 'avisar-equipe' }, h('div', null, h('strong', null, 'Aconteceu alguma coisa?'), h('div', { class: 'mudo', style: 'font-size:13px' }, 'Lesão, dor, gripe, imprevisto: avise e toda a sua equipe fica sabendo na hora.')),
@@ -4172,6 +4242,7 @@ async function atletaInicio(a, corpo) {
             h('div', null, h('strong', null, p2.nome), h('div', { class: f === 'alvo' ? 'alvo' : 'mudo' }, `${fmtCurta(p2.data)}${f ? ' · ' + FUNCOES[f].toLowerCase() : ''}`))); })) : h('div', { class: 'mudo', style: 'font-size:13px' }, 'Nenhuma prova no calendário.')),
         planos[0] && h('section', { class: 'bloco' }, h('h2', null, 'Planejamento'), h('strong', { style: 'font-size:14px' }, planos[0].titulo), h('div', { class: 'mudo', style: 'font-size:13px;margin:2px 0 8px' }, `${fmtCurta(planos[0].periodo_inicio || hoje())} a ${fmtCurta(planos[0].periodo_fim || hoje())}`), h('a', { class: 'acao', href: '#/eu/plano' }, 'Ver planejamento')),
         h('section', { class: 'bloco' }, h('h2', null, 'Sua equipe'), equipe.length ? h('div', { class: 'equipe-lista' }, equipe.map(([ar, nome]) => h('div', null, h('div', { class: 'mudo', style: 'font-size:12px' }, ar), h('div', { style: 'font-size:14px' }, nome)))) : h('div', { class: 'mudo', style: 'font-size:13px' }, 'Equipe em formação.')))));
+  relogio?.then((r) => { if (r?.marcados > 0 && corpo.isConnected && !corpo.contains(document.activeElement)) atletaInicio(a, corpo, false); });
 }
 
 // Cabeçalho dos passos de entrada do atleta (aceite, cadastro, questionários, entrevista)
@@ -6604,13 +6675,12 @@ async function secaoTreino(a, corpo, idx, focoId) {
   const podeLancar = papel === 'admin' || (papel === 'profissional' && minhasAreas().includes('treino')) || (ehDono && a.treino_origem === 'autoprescrito');
   const semanas = await q(sb.from('semanas_treino').select('*').eq('atleta_id', a.id).order('inicio', { ascending: false }).limit(12));
   const sessoes = semanas.length ? await q(sb.from('sessoes_treino').select('*').in('semana_id', semanas.map((x) => x.id)).order('data')) : [];
+  const [exFisio, ciclo] = await Promise.all([lembreteExercicios(a, ehDono), avisoCicloTreino(a)]);
   limpa(corpo);
   const recarregar = (k) => secaoTreino(a, corpo, typeof k === 'number' ? k : idx);
   // o treino (com o dia de hoje no topo) vem primeiro; relógio, exercícios e ciclo ficam logo depois
   const apoio = h('div', { class: 'treino-apoio' });
-  poe(apoio, cartaoRelogio(a, ehDono));
-  poe(apoio, await lembreteExercicios(a, ehDono));
-  poe(apoio, await avisoCicloTreino(a));
+  poe(apoio, cartaoRelogio(a, ehDono), exFisio, ciclo);
   if (!a.treino_origem && papel === 'admin') poe(corpo, h('div', { class: 'card briefing-box' }, 'Defina quem prescreve o treino deste atleta na aba ', h('a', { href: `#/a/${a.id}/equipe`, class: 'acao' }, 'Equipe'), '.'));
   const caixa = h('div', { class: 'card', style: 'display:none' });
   const lancar = podeLancar && h('button', { class: 'criar mini-criar', onclick: () => { caixa.style.display = 'block'; formSemana(a, caixa, null, [], (salvo) => secaoTreino(a, corpo, undefined, salvo?.id)); } }, icone('plus', 16), h('span', { class: 'rot' }, 'Lançar semana'));
